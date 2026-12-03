@@ -6,4 +6,5 @@ package-lock.json
 openspec
 docs
 electron/dist
+guide/.vitepress/cache
 release

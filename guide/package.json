@@ -1,0 +1,19 @@
+{
+  "name": "boxelino-guide",
+  "private": true,
+  "version": "0.0.0",
+  "description": "The Boxelino user guide.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vitepress dev",
+    "typecheck": "tsc",
+    "build": "tsc && vitepress build",
+    "preview": "vitepress preview"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "typescript": "^7.0.2",
+    "vitepress": "1.6.4"
+  }
+}

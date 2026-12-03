@@ -2,6 +2,7 @@ node_modules
 dist
 *.local
 electron/dist
+guide/.vitepress/cache
 release
 openspec/
 CLAUDE.local.md

@@ -9,5 +9,5 @@
     // `new Array(n)` is a length (a preallocated array), not a one-element array.
     "unicorn/no-new-array": "off"
   },
-  "ignorePatterns": ["dist", "node_modules"]
+  "ignorePatterns": ["dist", "node_modules", "guide/.vitepress/cache"]
 }
