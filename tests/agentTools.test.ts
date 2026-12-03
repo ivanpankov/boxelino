@@ -1,0 +1,648 @@
+import { Vector3 } from 'three';
+import { describe, expect, it } from 'vitest';
+import { describeCall } from '../src/agent/describe';
+import { type EditReport, ModelApi } from '../src/agent/ModelApi';
+import { AGENT_TOOLS, resultText, runTool } from '../src/agent/tools';
+import { unsupportedKeywords } from '../src/agent/validate';
+import type { Model } from '../src/core/Model';
+import { containerBounds, curveEdges } from '../src/core/ops/query';
+import { snapshotModel } from '../src/core/serialize';
+import { MoveTool } from '../src/tools/MoveTool';
+import { PushPullTool } from '../src/tools/PushPullTool';
+import { RotateTool } from '../src/tools/RotateTool';
+import { buildOutline } from '../src/ui/panels/viewModels';
+import { UnitSettings } from '../src/units/UnitSettings';
+import { P, World, headlessHost } from './helpers';
+
+function setup() {
+  const host = headlessHost();
+  const api = new ModelApi(host);
+  /** Runs a tool and returns its value, failing the test on an error result. */
+  const call = async <T = EditReport>(name: string, input: object = {}): Promise<T> => {
+    const result = await runTool(api, name, input);
+    if (!result.ok) throw new Error(`${name}: ${result.error}`);
+    return result.value as T;
+  };
+  /** Runs a tool that should fail and returns its message. */
+  const fail = async (name: string, input: object = {}): Promise<string> => {
+    const result = await runTool(api, name, input);
+    if (result.ok) throw new Error(`${name} should have failed`);
+    return result.error;
+  };
+  return { host, api, model: host.model, history: host.history, call, fail };
+}
+
+type Setup = ReturnType<typeof setup>;
+
+/** The model as JSON with entity lists sorted by id (undo does not always keep their order). */
+function state(model: Model): string {
+  const sortById = (value: unknown): unknown => {
+    if (Array.isArray(value)) {
+      const items = value.map(sortById);
+      const id = (item: unknown) => (item as { id?: unknown } | null)?.id;
+      return items.every((item) => typeof id(item) === 'number')
+        ? items.sort((a, b) => (id(a) as number) - (id(b) as number))
+        : items;
+    }
+    if (value && typeof value === 'object')
+      return Object.fromEntries(Object.entries(value).map(([key, v]) => [key, sortById(v)]));
+    return value;
+  };
+  return JSON.stringify(sortById(snapshotModel(model)));
+}
+
+/** A box on the ground from a rectangle and a push: returns the reports of both steps. */
+async function box({ call }: Setup, [x, y, z]: [number, number, number], [w, d, h]: [number, number, number]) {
+  const rect = await call('draw_rectangle', { corner: [x, y, z], side_a: [w, 0, 0], side_b: [0, d, 0] });
+  const face = rect.created.faces[0]!;
+  const push = await call('push_pull', { face: face.id, distance: face.normal[2] > 0 ? h : -h });
+  return { rect, push, face: face.id };
+}
+
+/** The same model, numbers compared to a millionth of a mm (two paths may round differently). */
+function expectSameGeometry(a: Model, b: Model): void {
+  const differ = (x: unknown, y: unknown, path: string): string | null => {
+    if (typeof x === 'number' && typeof y === 'number') return Math.abs(x - y) < 1e-6 ? null : path;
+    if (Array.isArray(x) && Array.isArray(y)) {
+      if (x.length !== y.length) return `${path}.length`;
+      for (let i = 0; i < x.length; i++) {
+        const d = differ(x[i], y[i], `${path}[${i}]`);
+        if (d) return d;
+      }
+      return null;
+    }
+    if (x && y && typeof x === 'object' && typeof y === 'object') {
+      const keys = new Set([...Object.keys(x), ...Object.keys(y)]);
+      for (const k of keys) {
+        const d = differ((x as Record<string, unknown>)[k], (y as Record<string, unknown>)[k], `${path}.${k}`);
+        if (d) return d;
+      }
+      return null;
+    }
+    return x === y ? null : path;
+  };
+  expect(differ(JSON.parse(state(a)), JSON.parse(state(b)), 'model')).toBeNull();
+}
+
+const near = (a: readonly number[], b: readonly number[]) =>
+  a.every((value, i) => Math.abs(value - b[i]!) < 1e-6) && a.length === b.length;
+
+// ------------------------------------------------------------------------------------------------
+
+describe('model API and reports', () => {
+  it('Box faces reported: the push reports a top face facing up at 750 mm', async () => {
+    const s = setup();
+    const { rect, push } = await box(s, [0, 0, 0], [1000, 500, 750]);
+    expect(rect.changed).toBe(true);
+    expect(rect.created.faces).toHaveLength(1);
+    expect(rect.created.edges).toHaveLength(4);
+    const top = push.created.faces.find((f) => near(f.normal, [0, 0, 1]));
+    expect(top).toBeDefined();
+    expect(top!.center[2]).toBeCloseTo(750);
+    expect(top!.area).toBeCloseTo(500_000);
+    expect(s.model.root.faces.size).toBe(6);
+    for (const f of push.created.faces) expect(s.model.root.faces.has(f.id)).toBe(true);
+  });
+
+  it('Unknown face: an error naming the id, and the model and history unchanged', async () => {
+    const s = setup();
+    await box(s, [0, 0, 0], [1000, 1000, 1000]);
+    const before = state(s.model);
+    const position = s.history.position;
+    expect(await s.fail('push_pull', { face: 999, distance: 100 })).toBe('There is no face 999 in the top level');
+    expect(state(s.model)).toBe(before);
+    expect(s.history.position).toBe(position);
+  });
+
+  it('Nothing changed: a move by [0, 0, 0] says so and adds no step', async () => {
+    const s = setup();
+    const { face } = await box(s, [0, 0, 0], [1000, 1000, 1000]);
+    const group = (await s.call('make_group', { connected_to_face: face })).created.groups[0]!;
+    const position = s.history.position;
+    const report = await s.call('move', { groups: [group], vector: [0, 0, 0] });
+    expect(report.changed).toBe(false);
+    expect(report.note).toBe('Nothing changed');
+    expect(s.history.position).toBe(position);
+  });
+
+  it('Editing inside a group: the rectangle goes into the group and the top level is unchanged', async () => {
+    const s = setup();
+    const { face } = await box(s, [0, 0, 0], [1000, 1000, 1000]);
+    const group = (await s.call('make_group', { connected_to_face: face, name: 'Box' })).created.groups[0]!;
+    const summary = await s.call<{ edit_context: { path: number[]; name: string } }>('enter_context', { id: group });
+    expect(summary.edit_context).toEqual({ path: [group], name: `"Box" (${group})` });
+    const topLevel = { faces: s.model.root.faces.size, edges: s.model.root.edges.size };
+    await s.call('draw_rectangle', { corner: [3000, 0, 0], side_a: [500, 0, 0], side_b: [0, 500, 0] });
+    const contents = s.model.root.groups.get(group)!.entities;
+    expect(contents.faces.size).toBe(7);
+    expect({ faces: s.model.root.faces.size, edges: s.model.root.edges.size }).toEqual(topLevel);
+    // An id from the top level is not one of the group's.
+    expect(await s.fail('erase', { groups: [group] })).toBe(`There is no group ${group} in "Box" (${group})`);
+    await s.call('leave_context');
+    expect(s.model.activeContext).toEqual([]);
+    expect(await s.fail('leave_context')).toBe('Already editing the top level');
+  });
+});
+
+// ------------------------------------------------------------------------------------------------
+
+describe('reading and drawing tools', () => {
+  it('Summary of an empty model', async () => {
+    const s = setup();
+    expect(await s.call('get_model_summary')).toEqual({
+      counts: { faces: 0, edges: 0, groups: 0, instances: 0, materials: s.model.registry.materials.size },
+      bounds: null,
+      edit_context: { path: [], name: 'the top level' },
+      display_unit: 'm',
+      selected: 0,
+    });
+  });
+
+  it('Display unit does not matter, and Rectangle becomes a face: 1000 × 500 is 1 m × 0.5 m', async () => {
+    const s = setup();
+    expect(s.host.units.unit).toBe('m');
+    const report = await s.call('draw_rectangle', { corner: [0, 0, 0], side_a: [1000, 0, 0], side_b: [0, 500, 0] });
+    expect(report.created.faces).toHaveLength(1);
+    expect(report.created.faces[0]!.area).toBe(500_000); // 0.5 m²
+    expect(report.created.edges).toHaveLength(4);
+    const summary = await s.call<{ bounds: unknown }>('get_model_summary');
+    expect(summary.bounds).toEqual({ min: [0, 0, 0], max: [1000, 500, 0] });
+  });
+
+  it('a rectangle whose sides are not perpendicular is an error', async () => {
+    const s = setup();
+    expect(await s.fail('draw_rectangle', { corner: [0, 0, 0], side_a: [1000, 0, 0], side_b: [100, 500, 0] })).toMatch(
+      /not perpendicular/,
+    );
+    expect(s.model.root.edges.size).toBe(0);
+  });
+
+  it('Circle default segments: 24 edges from Preferences, one curve', async () => {
+    const s = setup();
+    expect(s.host.preferences.circleSegments).toBe(24);
+    const report = await s.call('draw_circle', { center: [0, 0, 0], normal: [0, 0, 1], radius: 500 });
+    expect(report.created.edges).toHaveLength(24);
+    expect(report.created.faces).toHaveLength(1);
+    const curve = s.model.root.edges.get(report.created.edges[0]!)!.curveId!;
+    expect(curve).toBeDefined();
+    expect(curveEdges(s.model.root, curve)).toHaveLength(24);
+    const radii = [...s.model.root.vertices.values()].map((v) => v.position.length());
+    for (const r of radii) expect(r).toBeCloseTo(500);
+    const explicit = await s.call('draw_circle', {
+      center: [2000, 0, 0],
+      normal: [0, 0, 1],
+      radius: 100,
+      segments: 8,
+    });
+    expect(explicit.created.edges).toHaveLength(8);
+  });
+
+  it('polygons, arcs and closed lines', async () => {
+    const s = setup();
+    const hexagon = await s.call('draw_polygon', { center: [0, 0, 0], normal: [0, 0, 1], radius: 300 });
+    expect(hexagon.created.edges).toHaveLength(6);
+    expect(hexagon.created.faces).toHaveLength(1);
+
+    const arc = await s.call('draw_arc', {
+      center: [2000, 0, 0],
+      start: [2500, 0, 0],
+      angle_degrees: 90,
+      normal: [0, 0, 1],
+    });
+    expect(arc.created.edges).toHaveLength(12); // arcSegments
+    const end = [...s.model.root.vertices.values()].find((v) => v.position.distanceTo(P(2000, 500)) < 1e-6);
+    expect(end).toBeDefined();
+    expect(
+      await s.fail('draw_arc', { center: [0, 0, 0], start: [0, 0, 500], angle_degrees: 90, normal: [0, 0, 1] }),
+    ).toMatch(/plane through the centre/);
+
+    const triangle = await s.call('draw_lines', {
+      points: [
+        [5000, 0, 0],
+        [6000, 0, 0],
+        [5000, 1000, 0],
+      ],
+      closed: true,
+    });
+    expect(triangle.created.faces).toHaveLength(1);
+    expect(triangle.created.faces[0]!.area).toBeCloseTo(500_000);
+  });
+
+  it('lists faces, groups and materials, and finds faces by direction and place', async () => {
+    const s = setup();
+    const { face } = await box(s, [0, 0, 0], [1000, 1000, 1000]);
+    const faces = await s.call<{ total: number; items: { id: number }[] }>('list_entities', { kind: 'faces' });
+    expect(faces.total).toBe(6);
+    const page = await s.call<{ items: unknown[] }>('list_entities', { kind: 'faces', offset: 4, limit: 10 });
+    expect(page.items).toHaveLength(2);
+
+    const up = await s.call<{ id: number; center: number[] }[]>('find_faces', { normal: [0, 0, 1] });
+    expect(up).toHaveLength(1);
+    expect(up[0]!.center).toEqual([500, 500, 1000]);
+    const nearest = await s.call<{ id: number; normal: number[] }[]>('find_faces', { near: [500, -100, 500], max: 1 });
+    expect(nearest[0]!.normal).toEqual([0, -1, 0]);
+
+    await s.call('make_group', { connected_to_face: face, name: 'Cube' });
+    const groups = await s.call<{ items: { name: string; bounds: unknown }[] }>('list_entities', { kind: 'groups' });
+    expect(groups.items).toEqual([
+      expect.objectContaining({ name: 'Cube', bounds: { min: [0, 0, 0], max: [1000, 1000, 1000] } }),
+    ]);
+  });
+
+  it('reading tools leave the undo history and the selection unchanged', async () => {
+    const s = setup();
+    const { face } = await box(s, [0, 0, 0], [1000, 1000, 1000]);
+    s.host.selection.set([], [face]);
+    const position = s.history.position;
+    const before = state(s.model);
+    await s.call('get_model_summary');
+    for (const kind of ['faces', 'edges', 'groups', 'instances', 'materials']) await s.call('list_entities', { kind });
+    expect(await s.call('get_selection')).toEqual({
+      faces: [face],
+      edges: [],
+      groups: [],
+      instances: [],
+      sections: [],
+    });
+    await s.call('find_faces', { normal: [0, 0, 1], near: [0, 0, 0] });
+    expect(s.history.position).toBe(position);
+    expect([...s.host.selection.faces]).toEqual([face]);
+    expect(state(s.model)).toBe(before);
+  });
+});
+
+// ------------------------------------------------------------------------------------------------
+
+describe('modifying tools', () => {
+  it('Push blocked: the error gives the largest distance', async () => {
+    const s = setup();
+    await box(s, [0, 0, 0], [1000, 1000, 1000]);
+    const top = (await s.call<{ id: number }[]>('find_faces', { normal: [0, 0, 1] }))[0]!.id;
+    const before = state(s.model);
+    expect(await s.fail('push_pull', { face: top, distance: -1500 })).toBe(
+      `Face ${top} can be pushed in at most 1000 mm before it cuts through the solid`,
+    );
+    expect(state(s.model)).toBe(before);
+    expect((await s.call('push_pull', { face: top, distance: -400 })).changed).toBe(true);
+  });
+
+  it('Array of copies: three copies of a group, 600 mm apart', async () => {
+    const s = setup();
+    const { face } = await box(s, [0, 0, 0], [500, 500, 500]);
+    const group = (await s.call('make_group', { connected_to_face: face })).created.groups[0]!;
+    const report = await s.call('move', { groups: [group], vector: [600, 0, 0], copy: true, copies: 3 });
+    expect(report.created.groups).toHaveLength(3);
+    const xs = [...s.model.root.groups.values()]
+      .map((g) => new Vector3().setFromMatrixPosition(g.transform).x)
+      .sort((a, b) => a - b);
+    expect(xs).toEqual([0, 600, 1200, 1800]);
+    // divide: two copies between the original and 600
+    const divided = await s.call('move', { groups: [group], vector: [0, 600, 0], copy: true, copies: 2, divide: true });
+    const ys = divided.created.groups
+      .map((id) => new Vector3().setFromMatrixPosition(s.model.root.groups.get(id)!.transform).y)
+      .sort((a, b) => a - b);
+    expect(ys).toEqual([300, 600]);
+  });
+
+  it("Rotate about an axis: a quarter turn about Z turns the group's bounds", async () => {
+    const s = setup();
+    const { face } = await box(s, [0, 0, 0], [1000, 500, 100]);
+    const group = (await s.call('make_group', { connected_to_face: face })).created.groups[0]!;
+    await s.call('rotate', { groups: [group], origin: [0, 0, 0], axis: [0, 0, 1], angle_degrees: 90 });
+    const g = s.model.root.groups.get(group)!;
+    const bounds = containerBounds(g.entities)!.applyMatrix4(g.transform);
+    expect(bounds.min.x).toBeCloseTo(-500);
+    expect(bounds.max.x).toBeCloseTo(0);
+    expect(bounds.min.y).toBeCloseTo(0);
+    expect(bounds.max.y).toBeCloseTo(1000);
+  });
+
+  it('scale, erase with connected_to_face, offset and follow me', async () => {
+    const s = setup();
+    const { face } = await box(s, [0, 0, 0], [1000, 1000, 1000]);
+    const group = (await s.call('make_group', { connected_to_face: face })).created.groups[0]!;
+    await s.call('scale', { groups: [group], origin: [0, 0, 0], factors: [1, 1, 2] });
+    const g = s.model.root.groups.get(group)!;
+    expect(containerBounds(g.entities)!.applyMatrix4(g.transform).max.z).toBeCloseTo(2000);
+    expect(await s.fail('scale', { groups: [group], origin: [0, 0, 0], factors: [1, 0, 1] })).toMatch(/flatten/);
+
+    const loose = await box(s, [3000, 0, 0], [500, 500, 500]);
+    const erased = await s.call('erase', { connected_to_face: loose.face });
+    expect(erased.removed.faces).toHaveLength(6);
+    expect(s.model.root.faces.size).toBe(0);
+
+    const square = (
+      await s.call('draw_rectangle', { corner: [0, 3000, 0], side_a: [1000, 0, 0], side_b: [0, 1000, 0] })
+    ).created.faces[0]!.id;
+    const inner = await s.call('offset', { face: square, distance: -100 });
+    expect(s.model.root.faces.size).toBe(2);
+    expect(inner.created.faces.map((f) => f.area)).toEqual([640_000]); // the outer face stays, as a ring
+    expect(s.model.root.faces.get(square)).toBeDefined();
+
+    // Follow Me: a 100 mm square profile standing at the start of a 2 m path along X.
+    const path = await s.call('draw_lines', {
+      points: [
+        [0, 6000, 0],
+        [2000, 6000, 0],
+      ],
+    });
+    const profile = await s.call('draw_rectangle', { corner: [0, 6000, 0], side_a: [0, 100, 0], side_b: [0, 0, 100] });
+    const swept = await s.call('follow_me', { profile: profile.created.faces[0]!.id, path: path.created.edges });
+    expect(swept.changed).toBe(true);
+    expect(swept.created.faces.length).toBeGreaterThanOrEqual(5);
+    expect(await s.fail('follow_me', { profile: 12345, path: path.created.edges })).toMatch(/no face 12345/);
+  });
+
+  it('a target with nothing in it is an error', async () => {
+    const s = setup();
+    expect(await s.fail('move', { vector: [1, 0, 0] })).toMatch(/Nothing to act on/);
+    expect(await s.fail('erase', {})).toMatch(/Nothing to act on/);
+  });
+
+  describe('gives the same geometry as the interactive tool', () => {
+    const square = () => {
+      const w = new World('top');
+      w.draw(P(0, 0), P(1000, 0), P(1000, 1000), P(0, 1000), P(0, 0));
+      return w;
+    };
+    const agentOn = (w: World) => new ModelApi(headlessHost(w.model, w.history));
+
+    it('push/pull', async () => {
+      const byTool = new World('iso');
+      byTool.units.setUnit('m');
+      byTool.draw(P(0, 0), P(1000, 0), P(1000, 1000), P(0, 1000), P(0, 0));
+      const tool = new PushPullTool();
+      byTool.use(tool);
+      byTool.click(P(500, 500, 0));
+      expect(tool.onVcbInput('0.75')).toBe(true);
+
+      const byAgent = square();
+      const result = await runTool(agentOn(byAgent), 'push_pull', { face: byAgent.faces[0]!.id, distance: 750 });
+      expect(result.ok).toBe(true);
+      expectSameGeometry(byAgent.model, byTool.model);
+    });
+
+    it('move', async () => {
+      const byTool = square();
+      byTool.selection.set([], [byTool.faces[0]!.id]);
+      const tool = new MoveTool();
+      byTool.use(tool);
+      byTool.click(P(500, 500));
+      expect(tool.onVcbInput('0,0,500mm')).toBe(true);
+
+      const byAgent = square();
+      await runTool(agentOn(byAgent), 'move', { faces: [byAgent.faces[0]!.id], vector: [0, 0, 500] });
+      expectSameGeometry(byAgent.model, byTool.model);
+    });
+
+    it('rotate', async () => {
+      const byTool = square();
+      byTool.selection.set([], [byTool.faces[0]!.id]);
+      const tool = new RotateTool();
+      byTool.use(tool);
+      byTool.click(P(500, 500));
+      byTool.click(P(1500, 500));
+      expect(tool.onVcbInput('90')).toBe(true);
+
+      const byAgent = square();
+      const face = byAgent.faces[0]!;
+      await runTool(agentOn(byAgent), 'rotate', {
+        faces: [face.id],
+        origin: [500, 500, 0],
+        axis: face.normal.toArray(),
+        angle_degrees: 90,
+      });
+      expectSameGeometry(byAgent.model, byTool.model);
+    });
+  });
+});
+
+// ------------------------------------------------------------------------------------------------
+
+describe('organising, material and context tools', () => {
+  it('Group the legs: a group named "Leg" holding the leg', async () => {
+    const s = setup();
+    const { face } = await box(s, [0, 0, 0], [50, 50, 710]);
+    const report = await s.call('make_group', { connected_to_face: face, name: 'Leg' });
+    expect(report.created.groups).toHaveLength(1);
+    expect(report.removed.faces).toHaveLength(6);
+    const outline = buildOutline(s.model);
+    expect(outline.children.map((n) => n.name)).toEqual(['Leg']);
+    expect(s.model.root.groups.get(report.created.groups[0]!)!.entities.faces.size).toBe(6);
+  });
+
+  it('Paint the top: a material "Oak" painted on a group', async () => {
+    const s = setup();
+    const { face } = await box(s, [0, 0, 710], [1800, 900, 40]);
+    const group = (await s.call('make_group', { connected_to_face: face, name: 'Top' })).created.groups[0]!;
+    const created = await s.call<EditReport & { material: string }>('create_material', {
+      name: 'Oak',
+      color: '#B5835A',
+    });
+    expect(created.material).toMatch(/^m\d+$/);
+    expect(s.model.registry.materials.get(created.material)).toMatchObject({
+      name: 'Oak',
+      color: '#b5835a',
+      opacity: 1,
+    });
+    const again = await s.call<{ material: string; changed: boolean }>('create_material', {
+      name: 'Oak',
+      color: '#000000',
+    });
+    expect(again).toMatchObject({ material: created.material, changed: false });
+
+    await s.call('paint', { material: created.material, groups: [group] });
+    expect(s.model.root.groups.get(group)!.material).toBe(created.material);
+    const materials = await s.call<{ items: { name: string }[] }>('list_entities', { kind: 'materials' });
+    expect(materials.items.map((m) => m.name)).toContain('Oak');
+
+    expect(await s.fail('paint', { material: 'm999', groups: [group] })).toBe('There is no material m999');
+    expect(await s.fail('create_material', { name: 'Bad', color: 'brown' })).toMatch(/#rrggbb/);
+  });
+
+  it('paints faces on the front, the back or both sides', async () => {
+    const s = setup();
+    const face = (await s.call('draw_rectangle', { corner: [0, 0, 0], side_a: [100, 0, 0], side_b: [0, 100, 0] }))
+      .created.faces[0]!.id;
+    const red = (await s.call<{ material: string }>('create_material', { name: 'Red', color: '#ff0000' })).material;
+    await s.call('paint', { material: red, faces: [face], side: 'back' });
+    const f = s.model.root.faces.get(face)!;
+    expect([f.frontMaterial, f.backMaterial]).toEqual([undefined, red]);
+    await s.call('paint', { material: red, faces: [face], side: 'both' });
+    expect([f.frontMaterial, f.backMaterial]).toEqual([red, red]);
+  });
+
+  it('components, explode and rename', async () => {
+    const s = setup();
+    const { face } = await box(s, [0, 0, 0], [500, 500, 500]);
+    const instance = (await s.call('make_component', { connected_to_face: face, name: 'Block' })).created.instances[0]!;
+    expect(s.model.root.instances.get(instance)!.name).toBe('Block');
+    await s.call('rename', { kind: 'instance', id: instance, name: 'Big block' });
+    expect(s.model.root.instances.get(instance)!.name).toBe('Big block');
+    expect(await s.fail('rename', { kind: 'group', id: instance, name: 'x' })).toBe(
+      `There is no group ${instance} in the top level`,
+    );
+    const exploded = await s.call('explode', { instances: [instance] });
+    expect(exploded.removed.instances).toEqual([instance]);
+    expect(s.model.root.faces.size).toBe(6);
+  });
+});
+
+// ------------------------------------------------------------------------------------------------
+
+describe('the tool list', () => {
+  it('Listing the tools: every tool, in a fixed order, with a description', () => {
+    expect(AGENT_TOOLS.map((t) => t.name)).toEqual([
+      'get_model_summary',
+      'list_entities',
+      'get_selection',
+      'find_faces',
+      'draw_lines',
+      'draw_rectangle',
+      'draw_circle',
+      'draw_polygon',
+      'draw_arc',
+      'push_pull',
+      'offset',
+      'follow_me',
+      'move',
+      'rotate',
+      'scale',
+      'erase',
+      'make_group',
+      'make_component',
+      'explode',
+      'rename',
+      'enter_context',
+      'leave_context',
+      'create_material',
+      'paint',
+      'set_view',
+      'capture_view',
+    ]);
+    for (const tool of AGENT_TOOLS) expect(tool.description.length, tool.name).toBeGreaterThan(20);
+  });
+
+  it('every schema is an object with no extra properties and only supported keywords', () => {
+    for (const tool of AGENT_TOOLS) {
+      expect(tool.input_schema.type, tool.name).toBe('object');
+      expect(tool.input_schema.additionalProperties, tool.name).toBe(false);
+      expect(unsupportedKeywords(tool.input_schema), tool.name).toEqual([]);
+      for (const key of tool.input_schema.required ?? [])
+        expect(tool.input_schema.properties?.[key], `${tool.name}.${key}`).toBeDefined();
+    }
+  });
+
+  it('Headless use: setting or capturing the view without a viewport is an error', async () => {
+    const s = setup();
+    const message = 'No view is available here, so the view cannot be set or captured';
+    expect(await s.fail('capture_view')).toBe(message);
+    expect(await s.fail('set_view', { view: 'iso' })).toBe(message);
+  });
+
+  it('returns a capture as an image beside the value', async () => {
+    const host = headlessHost();
+    const image = { mediaType: 'image/png' as const, base64: 'AAAA', width: 2, height: 1 };
+    const views: string[] = [];
+    const api = new ModelApi({
+      ...host,
+      view: { setView: (v) => views.push(v), zoomExtents: () => views.push('extents'), capture: async () => image },
+    });
+    expect(await runTool(api, 'capture_view', {})).toEqual({ ok: true, value: { captured: true }, image });
+    expect(await runTool(api, 'set_view', { view: 'top', zoom_extents: true })).toMatchObject({ ok: true });
+    expect(views).toEqual(['top', 'extents']);
+  });
+
+  it('builds a table only through the tools: a top and four legs, each grouped, the top painted', async () => {
+    const s = setup();
+    // One leg, grouped, then copied to the other three corners.
+    const leg = await box(s, [0, 0, 0], [50, 50, 710]);
+    const legGroup = (await s.call('make_group', { connected_to_face: leg.face, name: 'Leg' })).created.groups[0]!;
+    const second = (await s.call('move', { groups: [legGroup], vector: [1750, 0, 0], copy: true })).created.groups[0]!;
+    await s.call('move', { groups: [legGroup, second], vector: [0, 850, 0], copy: true });
+    // The top sits on the legs; grouped legs do not stick to it.
+    const top = await box(s, [0, 0, 710], [1800, 900, 40]);
+    const topGroup = (await s.call('make_group', { connected_to_face: top.face, name: 'Top' })).created.groups[0]!;
+    const oak = (await s.call<{ material: string }>('create_material', { name: 'Oak', color: '#b5835a' })).material;
+    await s.call('paint', { material: oak, groups: [topGroup] });
+
+    const summary = await s.call<{ counts: { faces: number; groups: number }; bounds: unknown }>('get_model_summary');
+    expect(summary.counts).toMatchObject({ faces: 0, groups: 5 });
+    expect(summary.bounds).toEqual({ min: [0, 0, 0], max: [1800, 900, 750] });
+    const outline = buildOutline(s.model);
+    expect(outline.children.map((n) => n.name).sort()).toEqual(['Leg', 'Leg', 'Leg', 'Leg', 'Top']);
+    for (const g of s.model.root.groups.values()) expect(g.entities.faces.size, g.name).toBe(6);
+    expect(s.model.root.groups.get(topGroup)!.material).toBe(oak);
+    const legCorners = [...s.model.root.groups.values()]
+      .filter((g) => g.name === 'Leg')
+      .map((g) => {
+        const b = containerBounds(g.entities)!.applyMatrix4(g.transform);
+        return [b.min.x, b.min.y];
+      })
+      .sort((a, b) => a[0]! - b[0]! || a[1]! - b[1]!);
+    expect(legCorners).toEqual([
+      [0, 0],
+      [0, 850],
+      [1750, 0],
+      [1750, 850],
+    ]);
+  });
+});
+
+describe('tool-call summaries for the pane', () => {
+  const metres = new UnitSettings();
+  const format = (mm: number) => metres.format(mm);
+
+  it('gives lengths in the display unit', () => {
+    expect(describeCall('push_pull', { face: 12, distance: 750 }, format)).toBe('Push/pull face 12 by 0.750m');
+    const cm = new UnitSettings();
+    cm.setUnit('cm');
+    expect(describeCall('push_pull', { face: 12, distance: 750 }, (mm) => cm.format(mm))).toBe(
+      'Push/pull face 12 by 75.0cm',
+    );
+    expect(
+      describeCall('draw_rectangle', { corner: [0, 0, 0], side_a: [1800, 0, 0], side_b: [0, 900, 0] }, format),
+    ).toBe('Draw a rectangle 1.800m × 0.900m');
+    expect(describeCall('draw_circle', { center: [0, 0, 0], normal: [0, 0, 1], radius: 25 }, format)).toBe(
+      'Draw a circle, radius 0.025m',
+    );
+  });
+
+  it('names what a call acts on', () => {
+    expect(describeCall('move', { groups: [4], vector: [600, 0, 0], copy: true, copies: 3 }, format)).toBe(
+      'Copy group 4 by 0.600m (×3)',
+    );
+    expect(
+      describeCall(
+        'rotate',
+        { faces: [1, 2], groups: [3], origin: [0, 0, 0], axis: [0, 0, 1], angle_degrees: 90 },
+        format,
+      ),
+    ).toBe('Rotate 2 faces and group 3 by 90°');
+    expect(describeCall('make_group', { connected_to_face: 9, name: 'Leg' }, format)).toBe(
+      'Make group "Leg" of the solid of face 9',
+    );
+    expect(describeCall('set_view', { view: 'iso', zoom_extents: true }, format)).toBe('Set the iso view, zoom to fit');
+    expect(describeCall('capture_view', {}, format)).toBe('Look at the view');
+  });
+
+  it('has a summary for every tool, and survives odd input', () => {
+    for (const tool of AGENT_TOOLS) expect(describeCall(tool.name, {}, format), tool.name).not.toBe(tool.name);
+    expect(describeCall('push_pull', 'nonsense', format)).toBe('Push/pull face ? by 0.000m');
+    expect(describeCall('unknown_tool', {}, format)).toBe('unknown_tool');
+  });
+});
+
+describe('result text', () => {
+  it("is the value's JSON for a success and the message for a failure", () => {
+    expect(resultText({ ok: true, value: { created: { faces: [{ id: 3 }] } } })).toBe(
+      '{"created":{"faces":[{"id":3}]}}',
+    );
+    expect(resultText({ ok: false, error: 'There is no face 99 in Model' })).toBe('There is no face 99 in Model');
+  });
+
+  it('leaves an image out of the text', () => {
+    const image = { mediaType: 'image/png' as const, base64: 'AAAA', width: 2, height: 1 };
+    expect(resultText({ ok: true, value: { captured: true }, image })).toBe('{"captured":true}');
+  });
+});

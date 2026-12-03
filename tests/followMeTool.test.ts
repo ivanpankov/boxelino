@@ -1,0 +1,34 @@
+import { describe, expect, it } from 'vitest';
+import { addPolyline } from '../src/core/ops/addPolyline';
+import { FollowMeTool } from '../src/tools/FollowMeTool';
+import { P, World } from './helpers';
+
+describe('Follow Me tool', () => {
+  it('sweeps the selected path with the clicked profile in one undo step', () => {
+    const w = new World('iso');
+    w.draw(P(0, 0), P(2000, 0), P(2000, 0, 2000));
+    const path = w.edges.map((e) => e.id);
+    w.history.run('Profile', (e) => {
+      addPolyline(e, [P(0, -100, -100), P(0, 100, -100), P(0, 100, 100), P(0, -100, 100)], { closed: true });
+    });
+    w.use(new FollowMeTool());
+    w.selection.set(path, []);
+    const profile = w.faces[0]!;
+    const c = profile.outer.reduce((s, v) => s.add(v.position), P(0, 0)).multiplyScalar(0.25);
+    w.click(c.clone().add(P(0, 20, 20)));
+    expect(w.faces.length).toBe(4 * 2 + 2);
+    expect(w.faces.some((f) => f.id === profile.id)).toBe(false);
+    w.history.undo();
+    expect(w.faces).toHaveLength(1);
+  });
+
+  it('does nothing without a selected path', () => {
+    const w = new World('iso');
+    w.history.run('Profile', (e) => {
+      addPolyline(e, [P(0, -100, -100), P(0, 100, -100), P(0, 100, 100), P(0, -100, 100)], { closed: true });
+    });
+    w.use(new FollowMeTool());
+    w.click(P(0, 20, 20));
+    expect(w.faces).toHaveLength(1);
+  });
+});

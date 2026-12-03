@@ -1,0 +1,40 @@
+# Desktop installers: `npm run desktop:build`
+# makes them for the system it runs on, into release/.
+appId: app.boxelino.desktop # placeholder, to confirm before a first release
+productName: Boxelino
+directories:
+  output: release
+  buildResources: electron/resources
+# Only the built app: the page (dist/) and the bundled shell. Vite and esbuild already bundled
+# every dependency, so no node_modules ship.
+files:
+  - dist/**
+  - electron/dist/main.cjs
+  - electron/dist/preload.cjs
+  - '!node_modules/**'
+asar: true
+fileAssociations:
+  - ext: boxe
+    name: Boxelino model
+    description: Boxelino model
+    mimeType: application/x-boxelino
+    role: Editor
+linux:
+  target: [deb, AppImage]
+  executableName: boxelino
+  synopsis: Push/pull 3D modeller
+  syncDesktopName: true # window association: WM_CLASS matches the .desktop entry
+  category: Graphics
+  icon: icon.png
+  maintainer: Boxelino <noreply@boxelino.invalid> # placeholder: a .deb needs a maintainer
+win:
+  target: nsis
+  icon: icon.ico
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+mac: # configured, not checked
+  target: dmg
+  category: public.app-category.graphics-design
+  icon: icon.icns

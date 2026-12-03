@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Boxelino's app mark for small sizes (tab icon, 16-32 px): the box of app-icon.svg with less margin, a taller body and wider gaps. Export with `npm run icons`. -->
+  <rect x="32" y="32" width="960" height="960" rx="200" fill="#2f6fed"/>
+  <g stroke="#2f6fed" stroke-linejoin="round">
+    <g stroke-width="44">
+      <polygon points="132,540 512,730 512,950 132,760" fill="#0f2557"/>
+      <polygon points="512,730 892,540 892,760 512,950" fill="#a9c4fb"/>
+      <polygon points="512,350 892,540 512,730 132,540" fill="#ffffff"/>
+    </g>
+    <polygon points="512,80 892,270 512,460 132,270" fill="#ffffff" stroke-width="56"/>
+  </g>
+</svg>

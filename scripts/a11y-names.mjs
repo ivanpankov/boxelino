@@ -1,0 +1,201 @@
+// The name, role and announcement checks of `npm run check:a11y`.
+import { focusPageStart, mouse, press, settle, waitFor } from './a11y-cdp.mjs';
+
+/**
+ * `checkNames(where)` reports the unnamed nodes of what is on screen; `axTree` is the page as
+ * assistive technology gets it; `menu(item)` runs a menu item by its label.
+ */
+export async function nameChecks({ browser, check, checkNames, axTree, menu }) {
+  const { evaluate } = browser;
+  const nodes = async () => axTree(browser);
+  const named = (list, role) => list.filter((n) => n.role?.value === role).map((n) => String(n.name?.value ?? ''));
+
+  // ------------------------------------------------ the 3D view and the roles
+  let tree = await nodes();
+  const views = tree.filter((n) => n.name?.value === '3D view');
+  check(
+    'One node is named "3D view" (Reaching the 3D view)',
+    views.length === 1 && /^(img|image)$/.test(views[0].role.value),
+    views.map((n) => n.role.value).join(),
+  );
+  const roles = {
+    menubar: ['Menu'],
+    toolbar: ['View bar', 'Tools'],
+    region: ['Entity Info', 'Outliner', 'Materials', 'Tags', 'Styles', 'Shadows'],
+    tree: ['Outliner'],
+    tablist: ['Scenes'],
+    listbox: ['Materials'],
+  };
+  for (const [role, wanted] of Object.entries(roles)) {
+    const have = named(tree, role);
+    check(
+      `Exposes the ${role} roles by name: ${wanted.join(', ')}`,
+      wanted.every((w) => have.includes(w)),
+      have.join(', '),
+    );
+  }
+  const state = (role, name, property) =>
+    tree.find((n) => n.role?.value === role && n.name?.value === name)?.properties?.find((p) => p.name === property)
+      ?.value.value;
+  check(
+    'The Push/Pull button is named for its command and says whether it is active (Icon button name)',
+    String(state('button', 'Push/Pull', 'pressed')) === 'false' &&
+      String(state('button', 'Select', 'pressed')) === 'true',
+    `Push/Pull pressed=${state('button', 'Push/Pull', 'pressed')}, Select pressed=${state('button', 'Select', 'pressed')}`,
+  );
+  await menu(browser, 'Hidden Geometry');
+  await settle(browser);
+  tree = await nodes();
+  check(
+    'The Hidden Geometry icon toggle is named and reports that it is on (Hidden toggle state)',
+    String(state('button', 'Hidden Geometry', 'pressed')) === 'true',
+    String(state('button', 'Hidden Geometry', 'pressed')),
+  );
+  await menu(browser, 'Hidden Geometry');
+
+  // ------------------------------------------------ what appears only on use
+  const clickButton = (name) =>
+    evaluate(
+      `(() => { const el = [...document.querySelectorAll('button')].find((e) => (e.getAttribute('aria-label') ?? e.textContent) === ${JSON.stringify(name)}); el?.click(); return !!el; })()`,
+    );
+  await clickButton('Front'); // a current scene shows its buttons
+  await settle(browser);
+  await checkNames(browser, 'With a current scene');
+  await evaluate(
+    `document.querySelector('.swatch.current').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`,
+  );
+  await settle(browser);
+  await checkNames(browser, 'With the material editor open');
+  await clickButton('Done');
+  await evaluate(`document.querySelectorAll('.outline-row [data-part="Rename"]')[0].click()`);
+  await settle(browser);
+  await checkNames(browser, 'While renaming in the Outliner');
+  await press(browser, 'Escape');
+  await focusPageStart(browser);
+
+  await sectionPlaneChecks({ browser, check, checkNames, axTree });
+
+  for (const [item, title] of [
+    ['Preferences…', 'Preferences'],
+    ['Keyboard Shortcuts…', 'Keyboard Shortcuts'],
+    ['About Boxelino', 'About'],
+    ['Export…', 'Export'],
+    ['Customize Toolbar…', 'Customize Toolbar'],
+  ]) {
+    await menu(browser, item);
+    await waitFor(browser, `!!document.querySelector('dialog')`);
+    await settle(browser, 4); // a menu that took the focus back would have done so by now
+    const dialogs = named(await nodes(), 'dialog');
+    check(`The ${title} dialog is named by its title`, dialogs.includes(title), dialogs.join(', ') || 'no dialog');
+    await checkNames(browser, `In the ${title} dialog`);
+    if (title === 'About') {
+      const images = (await nodes())
+        .filter((n) => /^(img|image)$/.test(n.role?.value))
+        .map((n) => String(n.name?.value ?? ''));
+      check(
+        'The About dialog’s image is named as the logo (About box shows the mark)',
+        images.includes('Boxelino logo: a box with its top pulled up'),
+        images.join(', ') || 'no image',
+      );
+    }
+    // The menu that opened it must not take the focus back: keys would then be shortcuts.
+    const inside = await evaluate(`!!document.activeElement.closest('dialog')`);
+    check(`The ${title} dialog, opened from the menu, has the focus`, inside);
+    await evaluate(
+      `(() => { const d = document.querySelector('dialog'); d?.dispatchEvent(new Event('cancel', { cancelable: true })); })()`,
+    );
+    await waitFor(browser, `!document.querySelector('dialog')`);
+  }
+
+  // ------------------------------------------------ announcements
+  const live = (selector) =>
+    evaluate(
+      `!!document.querySelector(${JSON.stringify(selector)})?.closest('[role=status], [role=log], [role=alert], [aria-live]')`,
+    );
+  const canvas = await evaluate(
+    `(() => { const r = document.querySelector('.viewport-canvas').getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; })()`,
+  );
+  await focusPageStart(browser);
+  await press(browser, 'l');
+  await mouse(browser, canvas.x + canvas.width * 0.3, canvas.y + canvas.height * 0.85);
+  const values = [];
+  for (const fx of [0.5, 0.6, 0.7]) {
+    await mouse(browser, canvas.x + canvas.width * fx, canvas.y + canvas.height * 0.9, { event: 'mouseMoved' });
+    await settle(browser);
+    values.push(await evaluate(`document.querySelector('.vcb-value').textContent`));
+  }
+  check(
+    'The live value that follows the pointer is in no live region (Moving the pointer)',
+    new Set(values).size > 1 && !(await live('.vcb-value')),
+    values.join(' → '),
+  );
+  const status = () => evaluate(`document.querySelector('.status-text[role=status]').textContent`);
+  const before = await status();
+  for (const key of ['5', 'x', 'x']) await press(browser, key); // not a length
+  await press(browser, 'Enter');
+  await waitFor(
+    browser,
+    `document.querySelector('.status-text[role=status]').textContent.includes('Value not accepted')`,
+    {
+      timeout: 2000,
+    },
+  );
+  const after = await status();
+  check(
+    'A rejected value is announced through the status region (Rejected value)',
+    !before.includes('Value not accepted') && after.includes('Value not accepted'),
+    `before: "${before}"\nafter: "${after}"`,
+  );
+  await press(browser, 'Escape');
+  await press(browser, ' ');
+}
+
+/** A section plane's Outliner row and Entity Info. The fixture has one, inactive. */
+async function sectionPlaneChecks({ browser, check, checkNames, axTree }) {
+  const { evaluate } = browser;
+  const ROW = '.outline-row[aria-label="Section 1"]';
+  /** The names of the buttons under `selector` with their pressed state, as "Cut=false". */
+  const states = (selector) =>
+    evaluate(
+      `[...document.querySelectorAll(${JSON.stringify(selector)} + ' button')].map((b) => b.getAttribute('aria-label') + (b.hasAttribute('aria-pressed') ? '=' + b.getAttribute('aria-pressed') : '')).join(', ')`,
+    );
+  const clickIn = async (selector) => {
+    await evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
+    await settle(browser);
+  };
+
+  const row = await states(ROW);
+  check(
+    "A section plane's row has named buttons, and Visible and Cut say which way they are",
+    row === 'Rename, Delete, Visible=true, Cut=false',
+    row,
+  );
+  const items = (await axTree(browser)).filter((n) => n.role?.value === 'treeitem').map((n) => n.name?.value);
+  check('The plane is a tree item named after it', items.includes('Section 1'), items.join(', '));
+  await clickIn(`${ROW} [data-part="Cut"]`);
+  const cut = await states(ROW);
+  check('Pressing Cut changes the state it reports', cut.endsWith('Cut=true'), cut);
+  await clickIn(`${ROW} [data-part="Cut"]`);
+
+  // The arrow keys, from the Model row down to the plane, which is the last row.
+  await evaluate(`document.querySelector('.outline-row').focus()`);
+  const focused = () => evaluate(`document.activeElement.getAttribute('aria-label')`);
+  const walked = [await focused()];
+  for (let i = 0; i < 12 && walked.at(-1) !== 'Section 1'; i++) {
+    await press(browser, 'ArrowDown');
+    walked.push(await focused());
+  }
+  check("The arrow keys reach a section plane's row", walked.at(-1) === 'Section 1', walked.join(' → '));
+  await press(browser, 'Enter');
+  await settle(browser);
+  const selected = await evaluate(`document.querySelector(${JSON.stringify(ROW)}).getAttribute('aria-selected')`);
+  const info = await states('#panel-entity-info + .panel-body');
+  check(
+    'Enter selects the plane, and Entity Info offers Rename, Hidden and Active with their states',
+    selected === 'true' && info === 'Rename, Hidden=false, Active=false',
+    `row selected=${selected}; Entity Info: ${info}`,
+  );
+  await checkNames(browser, 'With a section plane selected');
+  await focusPageStart(browser);
+  await press(browser, 'Escape'); // nothing stays selected for the checks that follow
+}

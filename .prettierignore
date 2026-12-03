@@ -1,0 +1,9 @@
+node_modules
+dist
+package-lock.json
+# Prose is written by hand, not formatted.
+*.md
+openspec
+docs
+electron/dist
+release

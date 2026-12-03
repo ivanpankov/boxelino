@@ -1,0 +1,332 @@
+import { Vector3 } from 'three';
+import { describe, expect, it } from 'vitest';
+import { drawingBasis } from '../src/core/geometry';
+import { curveEdges } from '../src/core/ops/query';
+import { ArcTool } from '../src/tools/ArcTool';
+import { CircleTool } from '../src/tools/CircleTool';
+import { EraserTool } from '../src/tools/EraserTool';
+import { PolygonTool } from '../src/tools/PolygonTool';
+import { RectangleTool } from '../src/tools/RectangleTool';
+import { SelectTool } from '../src/tools/SelectTool';
+import { P, World } from './helpers';
+
+function area(outer: { position: { x: number; y: number; z: number } }[]): number {
+  let s = 0;
+  for (let i = 0; i < outer.length; i++) {
+    const a = outer[i]!.position;
+    const b = outer[(i + 1) % outer.length]!.position;
+    s += a.x * b.y - b.x * a.y;
+  }
+  return Math.abs(s) / 2;
+}
+
+describe('RectangleTool', () => {
+  it('two clicks on the ground make a rectangular face', () => {
+    const w = new World('top');
+    const tool = new RectangleTool();
+    w.use(tool);
+    w.click(P(0, 0));
+    w.click(P(1000, 500));
+    expect(w.edges).toHaveLength(4);
+    expect(w.faces).toHaveLength(1);
+    expect(area(w.faces[0]!.outer)).toBeCloseTo(5e5, 3);
+  });
+
+  it('can start from an axis, which holds no geometry', () => {
+    const w = new World('top');
+    w.use(new RectangleTool());
+    const near = w.px(P(1500, 0));
+    w.click({ x: near.x, y: near.y + 4 }); // a few pixels off the red axis: it snaps onto it
+    w.click(P(2500, 800));
+    expect(w.faces).toHaveLength(1);
+    const corners = w.faces[0]!.outer.map((v) => v.position);
+    expect(corners.filter((p) => Math.abs(p.y) < 1e-6)).toHaveLength(2); // one side lies on the axis
+    expect(Math.max(...corners.map((p) => p.y))).toBeCloseTo(800, 3);
+  });
+
+  it('one drag draws the same rectangle', () => {
+    const w = new World('top');
+    w.use(new RectangleTool());
+    w.drag([P(0, 0), P(500, 300), P(1000, 500)]);
+    expect(w.edges).toHaveLength(4);
+    expect(w.faces).toHaveLength(1);
+  });
+
+  it('drawn on a face, makes a hole and an island', () => {
+    const w = new World('top');
+    w.draw(P(0, 0), P(2000, 0), P(2000, 2000), P(0, 2000), P(0, 0));
+    w.use(new RectangleTool());
+    w.click(P(500, 500));
+    w.click(P(1000, 1000));
+    expect(w.faces).toHaveLength(2);
+    const host = w.faces.find((f) => f.inner.length > 0)!;
+    expect(host.inner).toHaveLength(1);
+    const island = w.faces.find((f) => f.inner.length === 0)!;
+    expect(area(island.outer)).toBeCloseTo(2.5e5, 3);
+  });
+
+  it('overlapping a face edge makes three faces', () => {
+    const w = new World('top');
+    w.draw(P(0, 0), P(1000, 0), P(1000, 1000), P(0, 1000), P(0, 0));
+    w.use(new RectangleTool());
+    w.click(P(500, 0));
+    w.click(P(1500, 500));
+    expect(w.faces).toHaveLength(3);
+  });
+
+  it('types w,h for exact sizes in the display unit', () => {
+    const w = new World('top');
+    const tool = new RectangleTool();
+    w.use(tool);
+    w.click(P(0, 0));
+    w.send('move', P(100, 50)); // live drag direction: +x, +y
+    expect(tool.onVcbInput('3,2')).toBe(true);
+    expect(w.faces).toHaveLength(1);
+    expect(area(w.faces[0]!.outer)).toBeCloseTo(3000 * 2000, 3);
+  });
+
+  it('the → arrow lock draws a vertical rectangle', () => {
+    const w = new World('iso');
+    const tool = new RectangleTool();
+    w.use(tool);
+    w.click(P(0, 0, 0));
+    tool.onAction({ type: 'lockAxis', axis: 'x' });
+    w.click(P(0, 500, 500));
+    expect(w.faces).toHaveLength(1);
+    expect(Math.abs(w.faces[0]!.normal.x)).toBeCloseTo(1, 6);
+  });
+});
+
+describe('CircleTool', () => {
+  it('has 24 edges by default, one curve and one face', () => {
+    const w = new World('top');
+    w.use(new CircleTool());
+    w.click(P(500, 500));
+    w.click(P(1000, 500));
+    expect(w.edges).toHaveLength(24);
+    expect(w.model.root.curves.size).toBe(1);
+    const curveId = w.edges[0]!.curveId!;
+    expect(curveId).toBeDefined();
+    expect(curveEdges(w.model.root, curveId)).toHaveLength(24);
+    expect(w.faces).toHaveLength(1);
+  });
+
+  it('on a rectangle, splits it into two faces (acceptance)', () => {
+    const w = new World('top');
+    w.draw(P(0, 0), P(2000, 0), P(2000, 2000), P(0, 2000), P(0, 0));
+    w.use(new CircleTool());
+    w.click(P(1000, 1000));
+    w.click(P(1300, 1000));
+    expect(w.faces).toHaveLength(2);
+  });
+
+  it('clicking one segment selects the whole circle, and erasing one heals the hole', () => {
+    const w = new World('top');
+    w.draw(P(0, 0), P(2000, 0), P(2000, 2000), P(0, 2000), P(0, 0));
+    const circle = new CircleTool();
+    w.use(circle);
+    w.click(P(1000, 1000));
+    w.click(P(1300, 1000));
+    expect(w.faces).toHaveLength(2);
+
+    const edge = w.edges.find((e) => e.curveId)!;
+    const onCircle = edge.start.position.clone();
+
+    w.use(new SelectTool());
+    w.click(onCircle);
+    expect(w.selection.edges.size).toBe(24);
+
+    w.use(new EraserTool());
+    w.click(onCircle);
+    expect(w.model.root.curves.size).toBe(0);
+    expect(w.faces).toHaveLength(1);
+    expect(w.faces[0]!.inner).toHaveLength(0);
+  });
+
+  it('Ns sets the segment count, and a typed radius commits exactly', () => {
+    const w = new World('top');
+    const tool = new CircleTool();
+    w.use(tool);
+    w.click(P(0, 0));
+    expect(tool.onVcbInput('12s')).toBe(true);
+    w.send('move', P(1000, 0)); // gives the direction; the origin would snap a 1 mm move back onto itself
+    expect(tool.onVcbInput('500mm')).toBe(true);
+    expect(w.edges).toHaveLength(12);
+    const r = w.edges[0]!.start.position.distanceTo(P(0, 0));
+    expect(r).toBeCloseTo(500, 3);
+  });
+});
+
+describe('PolygonTool', () => {
+  it('has 6 edges by default', () => {
+    const w = new World('top');
+    w.use(new PolygonTool());
+    w.click(P(0, 0));
+    w.click(P(500, 0));
+    expect(w.edges).toHaveLength(6);
+  });
+
+  it('a Ctrl tap switches between circumscribed and inscribed radius', () => {
+    const circumscribed = new World('top');
+    const a = new PolygonTool();
+    circumscribed.use(a);
+    circumscribed.click(P(0, 0));
+    circumscribed.click(P(500, 0)); // circumscribed (the default): vertex at the typed radius
+    expect(circumscribed.edges[0]!.start.position.distanceTo(P(0, 0))).toBeCloseTo(500, 3);
+
+    const inscribed = new World('top');
+    const b = new PolygonTool();
+    inscribed.use(b);
+    b.onAction({ type: 'toggleFromCenter' });
+    inscribed.click(P(0, 0));
+    inscribed.click(P(500, 0)); // inscribed: vertex further out than the typed radius
+    expect(inscribed.edges[0]!.start.position.distanceTo(P(0, 0))).toBeGreaterThan(500);
+  });
+});
+
+describe('ArcTool', () => {
+  it('starts and ends exactly at the clicked points', () => {
+    const w = new World('top');
+    w.use(new ArcTool());
+    w.click(P(0, 0));
+    w.click(P(1000, 0));
+    w.click(P(500, 300));
+    expect(w.edges).toHaveLength(12);
+    const starts = w.edges.map((e) => e.start.position).concat(w.edges.map((e) => e.end.position));
+    expect(starts.some((p) => p.distanceTo(P(0, 0)) < 1e-6)).toBe(true);
+    expect(starts.some((p) => p.distanceTo(P(1000, 0)) < 1e-6)).toBe(true);
+  });
+
+  it('0.6r gives the exact radius (acceptance)', () => {
+    const w = new World('top');
+    const tool = new ArcTool();
+    w.use(tool);
+    w.click(P(0, 0));
+    w.click(P(1000, 0));
+    w.send('move', P(500, 300));
+    expect(tool.onVcbInput('0.6r')).toBe(true);
+    const curve = [...w.model.root.curves.values()][0]!;
+    expect(curve.radius).toBeCloseTo(600, 3);
+  });
+
+  it('cuts a rectangle corner into two faces (acceptance)', () => {
+    // A small World (zoomed in) so the bulge point at (350,20) clears the inference
+    // pick/line radius around the rectangle's edges and the start point's axis guides.
+    const w = new World('top', 200);
+    w.draw(P(0, 0), P(400, 0), P(400, 400), P(0, 400), P(0, 0));
+    w.use(new ArcTool());
+    w.click(P(300, 0));
+    w.click(P(400, 100));
+    w.click(P(350, 20));
+    expect(w.faces).toHaveLength(2);
+  });
+
+  it('snaps the bulge to the tangent of the edge at the start point', () => {
+    const w = new World('top');
+    w.draw(P(-1000, 0), P(0, 0)); // an edge ending at the origin, pointing along +x
+    const tool = new ArcTool();
+    w.use(tool);
+    w.click(P(0, 0));
+    w.click(P(0, 1000));
+    // The tangent circle at (0,0) tangent to the x-axis through (0,1000) has its center
+    // at (0,500), radius 500; (520,480) sits close to that circle on the bulging side.
+    w.send('move', P(520, 480));
+    w.click(P(520, 480));
+    const curve = [...w.model.root.curves.values()][0]!;
+    expect(curve.center.distanceTo(P(0, 500))).toBeLessThan(5);
+    expect(curve.radius).toBeCloseTo(500, 0);
+  });
+});
+
+describe('Shapes stick their sides to the axes', () => {
+  const unit = (x: number, y: number, z: number) => new Vector3(x, y, z).normalize();
+  const dirs = (basis: { u: Vector3; v: Vector3 }) => [basis.u, basis.v];
+
+  it('keeps the world axes on the ground, a wall and a roof tilted about one axis', () => {
+    const o = new Vector3();
+    const ground = drawingBasis(unit(0, 0, 1), o);
+    expect([ground.u.toArray(), ground.v.toArray()]).toEqual([
+      [1, 0, 0],
+      [0, 1, 0],
+    ]);
+    const roof = drawingBasis(unit(1, 0, 1), o); // tilted about Y: level along Y, the slope along X and Z
+    expect(roof.u.distanceTo(unit(0, 1, 0))).toBeLessThan(1e-9);
+    expect(Math.abs(roof.v.y)).toBeLessThan(1e-9);
+  });
+
+  it('on a roof tilted both ways, the first side runs along an axis seen from above', () => {
+    const n = unit(-0.25, -0.1, 1);
+    const b = drawingBasis(n, new Vector3());
+    // The normal leans less away from Y, so the first side lies in the vertical plane through Y: x is constant.
+    expect(b.u.x).toBeCloseTo(0, 9);
+    expect(Math.abs(b.u.y)).toBeGreaterThan(0.5);
+    // An orthonormal frame in the plane, right-handed about the normal.
+    expect(b.u.dot(n)).toBeCloseTo(0, 9);
+    expect(b.v.dot(n)).toBeCloseTo(0, 9);
+    expect(b.u.dot(b.v)).toBeCloseTo(0, 9);
+    expect(b.u.clone().cross(b.v).distanceTo(n)).toBeLessThan(1e-9);
+    // A steep roof (where the old frame was level + slope) is framed the same way.
+    const steep = drawingBasis(unit(-0.5, -0.2, 1), new Vector3());
+    expect(steep.u.x).toBeCloseTo(0, 9);
+    expect(Math.abs(steep.u.y)).toBeGreaterThan(0.5);
+    // And the other lean picks the other axis.
+    const c = drawingBasis(unit(-0.1, -0.25, 1), new Vector3());
+    expect(c.u.y).toBeCloseTo(0, 9);
+    expect(Math.abs(c.u.x)).toBeGreaterThan(0.5);
+    expect(dirs(c)).toHaveLength(2);
+  });
+
+  it('on an angled wall, the sides are horizontal and vertical', () => {
+    const b = drawingBasis(unit(1, 1, 0), new Vector3());
+    expect(b.u.z).toBeCloseTo(0, 9);
+    expect(Math.abs(b.v.z)).toBeCloseTo(1, 9);
+  });
+
+  it('a rectangle drawn on a roof tilted both ways has a side along an axis seen from above', () => {
+    const w = new World('iso');
+    const tool = new RectangleTool();
+    w.use(tool);
+    // A 4 m roof, z = (x + 0.4 y) / 2, about 27° steep: it falls towards +x and +y, and leans more towards x.
+    const roof = (x: number, y: number) => P(x, y, (x + 0.4 * y) / 2);
+    w.draw(roof(0, 0), roof(4000, 0), roof(4000, 4000), roof(0, 4000), roof(0, 0));
+    expect(w.faces).toHaveLength(1);
+    w.click(roof(1000, 1000));
+    w.click(roof(2500, 2000));
+    const rectangle = w.faces.find((f) => f.inner.length === 0);
+    expect(rectangle).toBeDefined();
+    const p = rectangle!.outer.map((v) => v.position);
+    const sides = p.map((a, i) => a.clone().sub(p[(i + 1) % 4]!));
+    // The normal leans less away from Y, so two sides lie in vertical planes through Y (x constant),
+    // which seen from above run along Y. The other two are perpendicular to them, in the face.
+    expect(sides.filter((s) => Math.abs(s.x) < 1e-6)).toHaveLength(2);
+    expect(sides.filter((s) => s.length() > 1 && Math.abs(s.x) < 1e-6).every((s) => Math.abs(s.y) > 100)).toBe(true);
+    const roofNormal = rectangle!.normal;
+    for (const s of sides) expect(Math.abs(s.dot(roofNormal))).toBeLessThan(1e-6);
+    for (let i = 0; i < 4; i++) expect(Math.abs(sides[i]!.dot(sides[(i + 1) % 4]!))).toBeLessThan(1e-3);
+  });
+});
+
+describe('shape preview colours', () => {
+  it('previews a shape in ink, and in the axis colour while its corner runs along an axis from the start', () => {
+    const w = new World('top');
+    w.use(new RectangleTool());
+    w.click(P(500, 500));
+    w.hoverAt(P(1700, 1300));
+    expect(w.overlay.preview!.role).toBe('ink');
+    w.use(new CircleTool());
+    w.click(P(500, 500));
+    w.hoverAt(P(1700, 500));
+    expect(w.overlay.preview!.role).toBe('axisX');
+  });
+
+  it("previews an arc's chord and bulge in ink", () => {
+    const w = new World('top');
+    w.use(new ArcTool());
+    w.click(P(500, 500));
+    w.hoverAt(P(1500, 900));
+    expect(w.overlay.preview!.role).toBe('ink');
+    w.click(P(1500, 900));
+    w.hoverAt(P(800, 1100));
+    expect(w.overlay.preview!.role).toBe('ink');
+  });
+});

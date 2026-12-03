@@ -1,0 +1,1554 @@
+/*
+ * The themes. The light tokens sit on :root. The dark ones apply when the person chose Dark
+ * (data-theme="dark", set by app/Theme), and, before any script runs or with System chosen, when the
+ * operating system asks for dark. The two dark blocks must be the same; the axis and accent values
+ * are also in render/theme.ts (tests/themeCss.test.ts checks both).
+ */
+:root {
+  color-scheme: light;
+  --hit-size: 32px;
+  --ui-scale: 1; /* set from Preferences (app/UiScale) */
+  --bg: #f4f5f7;
+  --panel: #ffffff;
+  --border: #d5d9e0;
+  --text: #1f2430;
+  --text-secondary: #475569;
+  --muted: #646b78;
+  --accent: #2f6fed;
+  --accent-soft: #e3ecfd;
+  --accent-text: #1a4fc9; /* the accent as text, on --accent-soft too */
+  --focus: var(--accent); /* the keyboard focus outline */
+  --on-accent: #ffffff;
+  --control-bg: #f1f5f9;
+  --control-border: #94a3b8;
+  --success: #15803d;
+  --danger: #b91c1c;
+  --axis-x: #c8402a;
+  --axis-y: #17845b;
+  --axis-z: #2b5fd9;
+  --vc-face: #b9c2cf;
+  --vc-border: #7d8794;
+  --vc-label: #2b3340;
+  --vc-hover: #5b9cf6;
+  --vc-icon: #97a2b2;
+  /* Between groups of bar buttons: darker than --border, which is too faint for a short 1 px line. */
+  --separator: color-mix(in srgb, var(--muted) 45%, var(--panel));
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  font-size: 14px;
+  color: var(--text);
+}
+
+@media (pointer: coarse) {
+  :root {
+    --hit-size: 44px;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --bg: #15181e;
+    --panel: #1d2128;
+    --border: #323844;
+    --text: #e6e9ef;
+    --text-secondary: #b6bfcd;
+    --muted: #9aa3b2;
+    --accent: #6c9bff;
+    --accent-soft: #263554;
+    --accent-text: #8ab0ff;
+    --on-accent: #15181e;
+    --control-bg: #2a303a;
+    --control-border: #4b5466;
+    --success: #4ade80;
+    --danger: #f87171;
+    --axis-x: #f0644c;
+    --axis-y: #3cc48a;
+    --axis-z: #6b8fff;
+    --vc-face: #3a4252;
+    --vc-border: #5b6577;
+    --vc-label: #e6e9ef;
+    --vc-hover: #355fa8;
+    --vc-icon: #7b879b;
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #15181e;
+  --panel: #1d2128;
+  --border: #323844;
+  --text: #e6e9ef;
+  --text-secondary: #b6bfcd;
+  --muted: #9aa3b2;
+  --accent: #6c9bff;
+  --accent-soft: #263554;
+  --accent-text: #8ab0ff;
+  --on-accent: #15181e;
+  --control-bg: #2a303a;
+  --control-border: #4b5466;
+  --success: #4ade80;
+  --danger: #f87171;
+  --axis-x: #f0644c;
+  --axis-y: #3cc48a;
+  --axis-z: #6b8fff;
+  --vc-face: #3a4252;
+  --vc-border: #5b6577;
+  --vc-label: #e6e9ef;
+  --vc-hover: #355fa8;
+  --vc-icon: #7b879b;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/*
+ * The one focus outline: for every control reached by keyboard, and never for a mouse click on a
+ * button. Only the canvas takes it away below.
+ */
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+/* Where a ring outside would be cut off by a scrolling or clipping parent, it goes inside. */
+.menu-title:focus-visible,
+.menu-item:focus-visible,
+.panel-header:focus-visible,
+.outline-row:focus-visible,
+.assistant-thinking summary:focus-visible,
+.assistant-tool summary:focus-visible {
+  outline-offset: -2px;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+#app {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto minmax(0, 1fr) auto; /* the main row shrinks; its own content scrolls */
+  grid-template-areas:
+    'view view'
+    'tools main'
+    'status status';
+  height: 100%;
+}
+
+.viewbar {
+  grid-area: view;
+}
+.toolbar {
+  grid-area: tools;
+}
+.viewport {
+  grid-area: main;
+}
+.statusbar {
+  grid-area: status;
+}
+
+.viewbar,
+.toolbar,
+.statusbar {
+  background: var(--panel);
+  border: 0 solid var(--border);
+}
+
+.viewbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-bottom-width: 1px;
+  overflow-x: auto;
+}
+.viewbar-sep {
+  width: 1px;
+  align-self: stretch;
+  margin: 4px 6px;
+  background: var(--separator);
+}
+
+.toolbar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 6px;
+  border-right-width: 1px;
+  overflow-x: hidden;
+  overflow-y: auto; /* on a short window, rather than pushing the layout past it */
+}
+/* A slim scrollbar, so it does not widen the tool column much. Chrome ignores these
+   rules when scrollbar-width is set, so that is only the fallback where they do not exist. */
+.toolbar::-webkit-scrollbar {
+  width: 6px;
+}
+.toolbar::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background: var(--border);
+}
+.toolbar::-webkit-scrollbar-thumb:hover {
+  background: var(--muted);
+}
+@supports not selector(::-webkit-scrollbar) {
+  .toolbar {
+    scrollbar-width: thin;
+  }
+}
+.toolbar-sep {
+  flex-shrink: 0; /* when the column scrolls, it would otherwise squeeze the line to 0 px */
+  width: 70%;
+  height: 1px;
+  margin: 4px 0;
+  background: var(--separator);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+.tool-button,
+.bar-button {
+  min-width: var(--hit-size);
+  min-height: var(--hit-size);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.bar-icon {
+  padding: 0;
+}
+.tool-button {
+  padding: 0;
+}
+.tool-button:hover,
+.bar-button:hover {
+  background: var(--bg);
+}
+.tool-button.active,
+.bar-button.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.viewport {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.scene-tabs {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  right: calc(120px * var(--ui-scale)); /* clear of the view cube, which is scaled */
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  pointer-events: none;
+}
+.scene-tabs > * {
+  pointer-events: auto;
+}
+/* The tabs lay out in the strip as its own children would. */
+.scene-tablist {
+  display: contents;
+}
+.scene-button {
+  min-height: calc(var(--hit-size) - 6px);
+  padding: 0 10px;
+  font: inherit;
+  color: var(--text);
+  background: color-mix(in srgb, var(--panel) 88%, transparent);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.scene-button:hover {
+  border-color: var(--accent);
+}
+.scene-tab.active {
+  color: var(--accent-text);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+.scene-rename input {
+  min-height: calc(var(--hit-size) - 6px);
+  font: inherit;
+  color: inherit;
+  background: var(--panel);
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+}
+.viewport-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  touch-action: none;
+  outline: none;
+}
+
+.statusbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 4px 12px;
+  min-height: calc(var(--hit-size) + 4px);
+  border-top-width: 1px;
+}
+.status-text {
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Read by assistive technology, not shown. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.status-bridge {
+  margin-left: auto;
+  flex: none;
+  max-width: 40%;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.status-bridge[hidden] {
+  display: none;
+}
+
+.vcb {
+  display: flex;
+  align-items: stretch;
+  flex: none;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.vcb-label {
+  padding: 4px 10px;
+  background: var(--bg);
+  color: var(--muted);
+  border-right: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+}
+.vcb.idle .vcb-label {
+  opacity: 0.6;
+}
+.vcb-value {
+  min-width: 9ch;
+  padding: 4px 10px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  display: flex;
+  align-items: center;
+}
+.vcb.typing {
+  border-color: var(--accent);
+}
+.vcb.typing .vcb-value::after {
+  content: '';
+  width: 1px;
+  height: 1.1em;
+  margin-left: 1px;
+  background: var(--accent);
+}
+/*
+ * Everything that moves is here, for those who did not ask for less motion (tests/a11yCss.test.ts
+ * keeps it so). The camera follows the same setting.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .vcb.typing .vcb-value::after {
+    animation: blink 1s steps(1) infinite;
+  }
+  .vcb.rejected {
+    animation: reject 0.35s ease;
+  }
+}
+/* A rejected value, marked still: one change, which goes with the class after 600 ms. */
+@media (prefers-reduced-motion: reduce) {
+  .vcb.rejected {
+    border-color: var(--danger);
+    background: color-mix(in srgb, var(--danger) 25%, transparent);
+  }
+}
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes reject {
+  25% {
+    transform: translateX(-3px);
+  }
+  75% {
+    transform: translateX(3px);
+  }
+}
+
+.bar-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.bar-button:disabled:hover {
+  background: transparent;
+}
+
+.overlay-tooltip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 12px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.overlay-marquee {
+  position: absolute;
+  z-index: 2;
+  border: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  pointer-events: none;
+}
+.overlay-marquee.crossing {
+  border-style: dashed;
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+[hidden] {
+  display: none !important;
+}
+
+.vcb.live .vcb-value {
+  color: var(--muted);
+}
+.viewbar-spacer {
+  flex: 1;
+}
+.bar-select {
+  min-height: var(--hit-size);
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.bar-label {
+  color: var(--muted);
+  margin-right: 4px;
+}
+
+/* ---- view cube ---- */
+.viewcube {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 3;
+  width: 124px;
+  height: 124px;
+  user-select: none;
+}
+.vc-scene {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  perspective: 360px;
+  cursor: grab;
+}
+.vc-scene:active {
+  cursor: grabbing;
+}
+.vc-cube {
+  position: absolute;
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+}
+.vc-face {
+  position: absolute;
+  left: calc(var(--vc-size) / -2);
+  top: calc(var(--vc-size) / -2);
+  width: var(--vc-size);
+  height: var(--vc-size);
+  display: grid;
+  grid-template: 24% 52% 24% / 24% 52% 24%;
+  backface-visibility: hidden;
+  background: var(--vc-face);
+  border: 1px solid var(--vc-border);
+  box-sizing: border-box;
+  font:
+    900 10px/1 system-ui,
+    sans-serif;
+  color: var(--vc-label);
+}
+/* Edges on the axes: the colours of the scene's red, green and blue axes (render/theme.ts). */
+.vc-face-front {
+  border-left-color: var(--axis-z);
+  border-bottom-color: var(--axis-x);
+}
+.vc-face-bottom {
+  border-top-color: var(--axis-x);
+  border-left-color: var(--axis-y);
+}
+.vc-face-left {
+  border-right-color: var(--axis-z);
+  border-bottom-color: var(--axis-y);
+}
+.vc-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+.vc-center {
+  z-index: 1; /* a label wider than the face's middle stays readable over the edge cells */
+  white-space: nowrap;
+}
+
+.vc-cell.hover {
+  background: var(--vc-hover);
+}
+.vc-arrow {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--vc-icon);
+  cursor: pointer;
+}
+.vc-arrow:hover {
+  color: var(--accent);
+}
+.vc-arrow::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  background: currentColor;
+}
+.vc-arrow-up {
+  left: 51px;
+  top: 0;
+}
+.vc-arrow-down {
+  left: 51px;
+  bottom: 0;
+}
+.vc-arrow-left {
+  left: 0;
+  top: 51px;
+}
+.vc-arrow-right {
+  right: 0;
+  top: 51px;
+}
+.vc-arrow-up::before {
+  clip-path: polygon(50% 10%, 95% 90%, 5% 90%);
+}
+.vc-arrow-down::before {
+  clip-path: polygon(50% 90%, 95% 10%, 5% 10%);
+}
+.vc-arrow-left::before {
+  clip-path: polygon(10% 50%, 90% 5%, 90% 95%);
+}
+.vc-arrow-right::before {
+  clip-path: polygon(90% 50%, 10% 5%, 10% 95%);
+}
+.vc-home,
+.vc-zoom,
+.vc-parallel,
+.vc-grid {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--vc-icon);
+  cursor: pointer;
+}
+.vc-home {
+  right: 4px;
+  bottom: 4px;
+}
+.vc-zoom {
+  left: 4px;
+  bottom: 4px;
+}
+.vc-parallel {
+  left: 4px;
+  top: 4px;
+}
+.vc-grid {
+  right: 4px;
+  top: 4px;
+}
+.vc-parallel.active,
+.vc-grid.active {
+  color: var(--accent);
+}
+.vc-home:hover,
+.vc-zoom:hover,
+.vc-parallel:hover,
+.vc-grid:hover {
+  border-color: var(--border);
+  color: var(--accent);
+}
+
+.dialog {
+  border: 0;
+  min-width: 260px;
+  /* Window sizes are divided by the scale, which zooms them back up (UI scale). */
+  max-width: min(calc(90vw / var(--ui-scale)), 380px);
+  max-height: calc(90vh / var(--ui-scale));
+  overflow: auto;
+  padding: 16px 18px;
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  font: inherit;
+}
+.dialog p {
+  margin: 0 0 14px;
+}
+.dialog-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.dialog-buttons button {
+  padding: 5px 14px;
+  border: 1px solid var(--control-border);
+  border-radius: 5px;
+  background: var(--control-bg);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.dialog-buttons button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.dialog::backdrop {
+  background: rgba(15, 23, 42, 0.35);
+}
+
+.dimension-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--panel) 85%, transparent);
+  color: var(--text);
+  font-size: 12px;
+  white-space: nowrap;
+  user-select: none;
+}
+.dimension-label input {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--accent);
+}
+
+/* ------------------------------------------------------- menu bar and dock */
+
+#app {
+  grid-template-columns: auto 1fr auto auto;
+  grid-template-rows: auto auto minmax(0, 1fr) auto; /* the main row shrinks; its own content scrolls */
+  grid-template-areas:
+    'menu menu menu menu'
+    'view view view view'
+    'tools main dock assistant'
+    'status status status status';
+}
+/* The desktop app shows the menus natively: no second menu bar. */
+.native-menus .menubar {
+  display: none;
+}
+.menubar {
+  grid-area: menu;
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  padding: 0 8px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+}
+.dock {
+  grid-area: dock;
+  width: min(var(--dock-width, 260px), 50vw);
+  overflow-y: auto;
+  background: var(--panel);
+  border-left: 1px solid var(--border);
+}
+.dock-resize {
+  grid-area: dock;
+  justify-self: start;
+  width: 6px;
+  margin-left: -3px;
+  cursor: ew-resize;
+  touch-action: none;
+  z-index: 2;
+}
+.dock-resize:hover,
+.dock-resize:active {
+  background: var(--accent-soft);
+}
+.dock[hidden] + .dock-resize {
+  display: none;
+}
+.menu {
+  position: relative;
+}
+.menu-title {
+  min-height: calc(var(--hit-size) - 4px);
+  padding: 0 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+}
+.menu-title:hover,
+.menu:focus-within .menu-title {
+  background: var(--bg);
+}
+.menu-dropdown {
+  display: none;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 30;
+  min-width: 220px;
+  /* A long menu scrolls, in a short window or at a large UI scale. */
+  max-height: calc(100vh / var(--ui-scale) - 48px);
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+}
+.menu:focus-within .menu-dropdown {
+  display: block;
+}
+/* Beside the item that opened it (ui/MenuBar.ts places it), over everything the menu is over. */
+.menu-submenu {
+  display: none;
+  position: absolute;
+  z-index: 31;
+  width: max-content;
+  min-width: 180px;
+  max-width: min(360px, calc(100vw / var(--ui-scale) - 16px));
+  max-height: calc(100vh / var(--ui-scale) - 16px);
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+}
+.menu-submenu.open {
+  display: block;
+}
+/* A long file name stays on one line and ends in an ellipsis; its tooltip has all of it. */
+.menu-submenu .menu-item {
+  grid-template-columns: 1.4em minmax(0, 1fr) auto;
+}
+.menu-submenu .menu-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.menu-item {
+  display: grid;
+  grid-template-columns: 1.4em 1fr auto;
+  gap: 6px;
+  align-items: center;
+  width: 100%;
+  min-height: var(--hit-size);
+  padding: 0 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.menu-item:hover:not(:disabled),
+.menu-item:focus-visible,
+.menu-item[aria-expanded='true'] {
+  background: var(--accent-soft);
+}
+.menu-item:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.menu-shortcut {
+  color: var(--muted);
+  font-size: 12px;
+}
+.menu-sep {
+  height: 1px;
+  margin: 4px 2px;
+  background: var(--border);
+}
+
+.panel {
+  border-bottom: 1px solid var(--border);
+}
+.panel-header {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: var(--hit-size);
+  padding: 0 10px;
+  border: 0;
+  background: var(--bg);
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.panel-header::before {
+  content: '▾';
+  margin-right: 6px;
+}
+.panel.collapsed .panel-header::before {
+  content: '▸';
+}
+.panel-body {
+  padding: 8px 10px;
+}
+.panel-title {
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+.panel-rows {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 10px;
+  margin: 0 0 8px;
+}
+.panel-rows dt {
+  color: var(--muted);
+}
+.panel-rows dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.panel-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.panel-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.panel-field input:not([type='checkbox']),
+.panel-field select {
+  width: 9.5rem;
+  min-height: calc(var(--hit-size) - 8px);
+  font: inherit;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+.panel-empty {
+  margin-bottom: 6px;
+  color: var(--muted);
+}
+.panel-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.panel-chips .panel-button {
+  border-color: var(--border);
+}
+.panel-chips .panel-button.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.panel-button {
+  min-width: var(--hit-size);
+  min-height: calc(var(--hit-size) - 6px);
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+.panel-button:hover:not(:disabled) {
+  background: var(--bg);
+}
+.panel-button.active {
+  color: var(--accent-text);
+}
+/* Sized with the text, so it follows the UI scale. */
+.panel-button svg {
+  display: block;
+  width: 1.35em;
+  height: 1.35em;
+  margin: auto;
+}
+.panel-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.panel-edit input {
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+}
+.outline,
+.outline ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.outline-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: calc(var(--hit-size) - 4px);
+  border-radius: 4px;
+}
+/* The fill means selected; the group being edited has a bar at its left instead. */
+.outline-row.selected {
+  background: var(--accent-soft);
+}
+.outline-row.active {
+  border-radius: 0 4px 4px 0; /* a straight bar */
+  box-shadow: inset 3px 0 0 var(--accent);
+  font-weight: 600;
+}
+.outline-row.on-context {
+  font-weight: 600;
+}
+.outline {
+  user-select: none; /* dragging a row must not select text */
+}
+.outline-row.drop-ok {
+  background: var(--accent-soft);
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.outline-row.drop-no {
+  outline: 2px dashed var(--muted);
+  outline-offset: -2px;
+  opacity: 0.6;
+}
+/* Two classes, to win over the rows' own pointer cursor. */
+.panel-body.drag-ok,
+.panel-body.drag-ok * {
+  cursor: grabbing;
+}
+.panel-body.drag-no,
+.panel-body.drag-no * {
+  cursor: not-allowed;
+}
+.outline-drag-label {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 40;
+  max-width: 260px;
+  padding: 2px 8px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  background: var(--panel);
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  pointer-events: none; /* the row under the pointer is what counts */
+}
+.outline-toggle {
+  flex: none;
+  width: 1.4em;
+}
+.outline-row .panel-button.outline-toggle {
+  min-width: 0;
+  padding: 0;
+  color: var(--muted);
+}
+.outline-icon {
+  width: 1.4em;
+  text-align: center;
+  color: var(--muted);
+}
+.outline-name {
+  flex: 1;
+  /* Never squeezed away by the row's buttons: at a large UI scale the dock scrolls sideways. */
+  min-width: 4em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.panel-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 8px;
+}
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(34px, 1fr));
+  gap: 6px;
+}
+.swatch {
+  position: relative;
+  aspect-ratio: 1;
+  min-width: calc(var(--hit-size) - 4px);
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: conic-gradient(#d0d3d9 25%, #fff 0 50%, #d0d3d9 0 75%, #fff 0) 0 0 / 10px 10px; /* shows through translucent colours */
+  cursor: pointer;
+}
+/* The current material: its own ring, inside where the focus outline goes. */
+.swatch.current {
+  border-color: var(--accent);
+  box-shadow:
+    inset 0 0 0 2px var(--accent),
+    0 0 0 1px var(--accent);
+}
+.swatch-fill {
+  position: absolute;
+  inset: 3px;
+  border-radius: 3px;
+}
+.material-editor {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.material-editor .panel-field span {
+  min-width: 5em;
+}
+.material-editor input[type='text'] {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.dialog-group {
+  margin: 0 0 10px;
+  padding: 6px 10px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.dialog-group label {
+  display: block;
+  padding: 2px 0;
+}
+
+.dialog-wide {
+  max-width: min(calc(92vw / var(--ui-scale)), 560px);
+  max-height: calc(86vh / var(--ui-scale));
+}
+/* The app mark in the About box; its size is set here so that the dialog does not jump when it loads. */
+.about-mark {
+  display: block;
+  width: 8rem;
+  height: 8rem;
+  margin: 0 auto;
+}
+.dialog h2 {
+  margin: 0 0 8px;
+  font-size: 1.1em;
+}
+.dialog h3 {
+  margin: 12px 0 4px;
+  font-size: 0.95em;
+  color: var(--text-secondary);
+}
+.dialog-note {
+  color: var(--text-secondary);
+}
+.dialog-message:empty {
+  display: none;
+}
+.dialog-message button,
+.shortcut-row button {
+  padding: 2px 10px;
+  border: 1px solid var(--control-border);
+  border-radius: 5px;
+  background: var(--control-bg);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.shortcut-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  border-bottom: 1px solid var(--border);
+}
+.shortcut-label {
+  flex: 1;
+}
+.shortcut-row kbd,
+.shortcut-sheet kbd {
+  min-width: 4em;
+  padding: 1px 6px;
+  font:
+    600 0.9em/1.6 ui-monospace,
+    monospace;
+  text-align: center;
+  background: var(--control-bg);
+  border: 1px solid var(--control-border);
+  border-radius: 4px;
+}
+/* Customize Toolbar: each group's tools in two columns, so that the list stays short. */
+.toolbar-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(10rem, 1fr));
+  column-gap: 16px;
+}
+.toolbar-choices label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  cursor: pointer;
+}
+.toolbar-choices label:has(:disabled) {
+  color: var(--muted);
+  cursor: default;
+}
+.toolbar-choices svg {
+  flex-shrink: 0;
+}
+.toolbar-dialog-buttons {
+  margin-top: 14px;
+}
+.dialog-form {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 12px;
+  align-items: center;
+  margin: 0 0 14px;
+}
+.dialog-form input,
+.dialog-form select {
+  width: 8rem;
+  font: inherit;
+}
+.dialog-form .dialog-error {
+  grid-column: 1 / -1;
+  color: var(--danger);
+}
+.dialog-form .dialog-span {
+  grid-column: 1 / -1;
+  max-width: 34rem;
+}
+.dialog-form h3.dialog-span {
+  margin: 10px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.dialog-row {
+  display: flex;
+  gap: 6px;
+}
+.dialog-form .dialog-row input,
+.dialog-form #pref-model {
+  width: 14rem;
+}
+.dialog-row button {
+  padding: 2px 10px;
+  font: inherit;
+}
+.dialog-form input[type='checkbox'] {
+  width: auto;
+  justify-self: start;
+}
+
+.empty-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  max-width: min(90%, 460px);
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+  border: 1px solid var(--border);
+  color: var(--text);
+  text-align: center;
+  pointer-events: none;
+}
+.empty-hint[hidden] {
+  display: none;
+}
+
+/* ------------------------------------------------------- assistant pane */
+
+.assistant {
+  grid-area: assistant;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  /* Where it does not fit, at a large UI scale in a short window, it scrolls in its own place. */
+  overflow: hidden auto;
+  background: var(--panel);
+  border-left: 1px solid var(--border);
+}
+.assistant[hidden] {
+  display: none;
+}
+.assistant-resize {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 6px;
+  cursor: ew-resize;
+  touch-action: none;
+  z-index: 2;
+}
+.assistant-resize:hover {
+  background: var(--accent-soft);
+}
+.assistant-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.assistant-header h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 1em;
+}
+.assistant button {
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.assistant button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.assistant button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+.assistant .assistant-close {
+  padding: 0 8px;
+  font-size: 1.2em;
+  line-height: 1.4;
+}
+.assistant-log {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 10px;
+}
+.assistant-turn {
+  margin-bottom: 14px;
+}
+.assistant-user {
+  margin: 0 0 8px auto;
+  max-width: 85%;
+  width: fit-content;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.assistant-text {
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+.assistant-text p,
+.assistant-text ul,
+.assistant-text ol,
+.assistant-text pre {
+  margin: 0 0 8px;
+}
+.assistant-text ul,
+.assistant-text ol {
+  padding-left: 1.4em;
+}
+.assistant-text h3,
+.assistant-text h4,
+.assistant-text h5 {
+  margin: 10px 0 4px;
+  font-size: 1em;
+}
+.assistant code,
+.assistant pre {
+  font:
+    0.9em/1.4 ui-monospace,
+    monospace;
+}
+.assistant-text code {
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--bg);
+}
+.assistant pre {
+  overflow-x: auto;
+  padding: 6px 8px;
+  border-radius: 5px;
+  background: var(--bg);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.assistant-thinking,
+.assistant-tool {
+  margin: 4px 0;
+  color: var(--muted);
+}
+.assistant-thinking summary,
+.assistant-tool summary {
+  cursor: pointer;
+  padding: 2px 0;
+}
+.assistant-thinking-body {
+  padding: 4px 0 4px 14px;
+  border-left: 2px solid var(--border);
+  white-space: pre-wrap;
+  font-style: italic;
+}
+.assistant-tool summary {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  color: var(--text);
+}
+.assistant-tool-state::before {
+  display: inline-block;
+  width: 1em;
+  text-align: center;
+}
+.assistant-tool.running .assistant-tool-state::before {
+  content: '…';
+  color: var(--accent);
+}
+.assistant-tool.done .assistant-tool-state::before {
+  content: '✓';
+  color: var(--success);
+}
+.assistant-tool.failed .assistant-tool-state::before {
+  content: '✕';
+  color: var(--danger);
+}
+.assistant-tool.failed summary {
+  color: var(--danger);
+}
+.assistant-working {
+  color: var(--muted);
+  font-style: italic;
+}
+.assistant-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+.assistant-footer[hidden] {
+  display: none;
+}
+.assistant-note {
+  color: var(--muted);
+}
+.assistant-error {
+  color: var(--danger);
+}
+.assistant-notice {
+  margin: 0 10px 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+}
+.assistant-notice[hidden] {
+  display: none;
+}
+.assistant-notice p {
+  margin: 0 0 6px;
+}
+.assistant-input {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--border);
+}
+.assistant-input textarea {
+  resize: vertical;
+  min-height: 3.5em;
+  max-height: calc(40vh / var(--ui-scale));
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+}
+.assistant-input button {
+  align-self: flex-end;
+  min-width: 5em;
+}
+
+/* ------------------------------------------------------------- UI scale */
+
+/*
+ * The interface areas, zoomed by the person's UI scale. The viewport, its canvas, the labels in the
+ * view and the tool overlays are not: the model, markers and pick distances keep their size. The dock
+ * and the assistant pane keep their widths on screen, and what is inside them is zoomed.
+ */
+.menubar,
+.viewbar,
+.toolbar,
+.statusbar,
+.dock > *,
+.assistant > :not(.assistant-resize),
+.dialog,
+.viewcube {
+  zoom: var(--ui-scale);
+}
+
+/* ------------------------------------------------------- forced colours */
+
+/*
+ * Windows high contrast. The system takes backgrounds, shadows and the page's colours away: borders
+ * show where controls and panels are, and pressed and selected things are marked in the highlight
+ * colour. The 3D view is a canvas and keeps its own.
+ */
+@media (forced-colors: active) {
+  button:not(.viewcube button, .swatch),
+  .panel,
+  .dialog,
+  .menu-dropdown,
+  .menu-submenu {
+    border: 1px solid ButtonText;
+  }
+  /* A swatch is its colour, and the view cube's axis colours are the 3D view's. */
+  .swatch,
+  .viewcube {
+    forced-color-adjust: none;
+  }
+  .swatch {
+    border: 1px solid ButtonText;
+  }
+  .tool-button.active,
+  .bar-button.active,
+  .scene-tab.active,
+  .panel-button.active,
+  .panel-chips .panel-button.active,
+  .outline-row.selected,
+  .outline-row.drop-ok,
+  .menu-item:hover:not(:disabled),
+  .menu-item:focus-visible,
+  .menu-item[aria-expanded='true'] {
+    /* As written here: left to itself, the system paints a plate behind the text. */
+    forced-color-adjust: none;
+    background: Highlight;
+    border-color: Highlight; /* the theme's accent would stay, with the adjustment off */
+    color: HighlightText;
+  }
+  .outline-row.selected .outline-icon,
+  .outline-row.selected .panel-button,
+  .menu-item:hover:not(:disabled) .menu-shortcut,
+  .menu-item:focus-visible .menu-shortcut,
+  .menu-item[aria-expanded='true'] .menu-shortcut {
+    forced-color-adjust: none;
+    color: HighlightText;
+  }
+  /* An outline too, so that a state does not rest on a background. The focus outline replaces it. */
+  .tool-button.active:not(:focus-visible),
+  .bar-button.active:not(:focus-visible),
+  .scene-tab.active:not(:focus-visible),
+  .panel-button.active:not(:focus-visible),
+  .panel-chips .panel-button.active:not(:focus-visible),
+  .outline-row.selected:not(:focus-visible) {
+    outline: 1px solid HighlightText;
+    outline-offset: -3px;
+  }
+  /* The group being edited: its bar was a shadow. */
+  .outline-row.active {
+    border-left: 3px solid Highlight;
+  }
+  .swatch.current:not(:focus-visible) {
+    outline: 3px solid Highlight;
+    outline-offset: 1px;
+  }
+  :focus-visible {
+    outline-color: Highlight;
+  }
+}

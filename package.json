@@ -1,0 +1,48 @@
+{
+  "name": "boxelino",
+  "private": true,
+  "version": "0.0.0",
+  "description": "The simple solution for everything.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "electron/dist/main.cjs",
+  "desktopName": "boxelino.desktop",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
+    "format": "prettier --write . && oxlint --fix",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "bench": "node bench/index.mjs",
+    "icons": "node scripts/make-icons.mjs",
+    "check:a11y": "node scripts/a11y-check.mjs",
+    "desktop:shell": "node electron/build.mjs",
+    "desktop": "npm run build && npm run desktop:shell && node electron/run.mjs",
+    "desktop:build": "npm run build && npm run desktop:shell && electron-builder"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.12.0",
+    "fflate": "^0.8.3",
+    "three": "^0.187.0",
+    "three-mesh-bvh": "^0.9.18"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@types/node": "^26.6.6",
+    "@types/three": "^0.187.0",
+    "@types/ws": "8.18.2",
+    "electron": "45.4.1",
+    "electron-builder": "^26.18.0",
+    "esbuild": "0.28.2",
+    "oxlint": "^1.94.0",
+    "prettier": "^3.10.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.0",
+    "ws": "8.23.0"
+  }
+}

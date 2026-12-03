@@ -1,0 +1,13 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import"],
+  "categories": { "correctness": "error" },
+  "env": { "browser": true, "es2022": true, "node": true },
+  "rules": {
+    // `for (const x of [...set])` copies on purpose: the loop body erases from the set being walked.
+    "unicorn/no-useless-spread": "off",
+    // `new Array(n)` is a length (a preallocated array), not a one-element array.
+    "unicorn/no-new-array": "off"
+  },
+  "ignorePatterns": ["dist", "node_modules"]
+}

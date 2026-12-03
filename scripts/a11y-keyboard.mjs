@@ -1,0 +1,375 @@
+// The keyboard checks of `npm run check:a11y`: real key presses in the built app.
+import { focusPageStart, mouse, press, settle, sleep, waitFor } from './a11y-cdp.mjs';
+
+/** What has the focus, as the checks read it. */
+const AT = `(() => {
+  const el = document.activeElement;
+  if (!el || el === document.body) return { tag: 'BODY', name: '', role: '', panel: '', cls: '' };
+  return {
+    tag: el.tagName,
+    name: el.getAttribute('aria-label') || el.textContent.trim(),
+    role: el.getAttribute('role') || '',
+    panel: el.closest('.panel')?.querySelector('.panel-header').textContent || '',
+    cls: el.className,
+    expanded: el.getAttribute('aria-expanded'),
+    selected: el.getAttribute('aria-selected'),
+    outline: getComputedStyle(el).outlineStyle,
+  };
+})()`;
+
+export async function keyboardChecks({ browser, check }) {
+  const { evaluate } = browser;
+  const at = () => evaluate(AT);
+  const describe = (a) => `${a.role || a.tag} "${a.name}"`;
+
+  /** Presses Tab until what has the focus passes `want`. */
+  const tabTo = async (want, what) => {
+    for (let i = 0; i < 250; i++) {
+      await press(browser, 'Tab');
+      const a = await at();
+      if (want(a)) return a;
+    }
+    throw new Error(`Tab never reached ${what}`);
+  };
+  const fromStart = () => focusPageStart(browser);
+
+  /** The middle of the first element matching `selector`. */
+  const middleOf = (selector, text) =>
+    evaluate(`(() => {
+      const el = [...document.querySelectorAll(${JSON.stringify(selector)})]
+        .find((e) => ${text === undefined} || (e.getAttribute('aria-label') ?? e.textContent) === ${JSON.stringify(text ?? '')});
+      const r = el.getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    })()`);
+  const clickOn = async (selector, text) => {
+    const { x, y } = await middleOf(selector, text);
+    await mouse(browser, x, y);
+  };
+  const canvas = await evaluate(`(() => { const r = document.querySelector('.viewport-canvas').getBoundingClientRect();
+    return { x: r.x, y: r.y, width: r.width, height: r.height }; })()`);
+  const inView = (fx, fy) => ({ x: canvas.x + canvas.width * fx, y: canvas.y + canvas.height * fy });
+  const activeTool = () =>
+    evaluate(`document.querySelector('.tool-button[aria-pressed="true"]')?.getAttribute('aria-label')`);
+  const tooltip = () =>
+    evaluate(
+      `(() => { const t = document.querySelector('.overlay-tooltip'); return t.hidden ? '' : t.textContent; })()`,
+    );
+  const cube = () => evaluate(`document.querySelector('.vc-cube').style.transform`);
+  const picture = async () => (await browser.send('Page.captureScreenshot', { format: 'png' })).data;
+
+  // ------------------------------------------------ the mouse leaves no focus
+  await clickOn('.tool-button', 'Line');
+  let a = await at();
+  check(
+    'A mouse click on a tool button leaves no focus or outline on it (Click a tool button)',
+    a.tag === 'BODY',
+    describe(a),
+  );
+  await clickOn('.outline-name');
+  check(
+    'A mouse click on an Outliner name leaves the focus on the page',
+    (await at()).tag === 'BODY',
+    describe(await at()),
+  );
+  await clickOn('.panel-button', 'Edges');
+  check(
+    'A mouse click on a panel button leaves the focus on the page',
+    (await at()).tag === 'BODY',
+    describe(await at()),
+  );
+  await clickOn('.panel-button', 'Edges');
+  for (const [what, selector] of [
+    ['the "In model" checkbox', '.panel-check input'],
+    ['the Shadows checkbox', '.panel input[type=checkbox]:not(.panel-check input)'],
+  ]) {
+    await evaluate(`document.querySelector(${JSON.stringify(selector)}).scrollIntoView({ block: 'center' })`);
+    await clickOn(selector);
+    check(`A mouse click on ${what} leaves the focus on the page`, (await at()).tag === 'BODY', describe(await at()));
+    await clickOn(selector);
+  }
+  // The browser shows the focus outline on a list to choose from even after a mouse press, so the
+  // app tells a choice by mouse from one by keyboard by the keys pressed on the list.
+  const unit = await middleOf('#unit-select');
+  await mouse(browser, unit.x, unit.y);
+  const pressed = await evaluate(`document.activeElement.id`);
+  await evaluate(
+    `(() => { const s = document.querySelector('#unit-select'); s.value = 'cm'; s.dispatchEvent(new Event('change')); })()`,
+  );
+  a = await at();
+  check(
+    'After choosing a unit with the mouse the keys are the shortcuts again',
+    pressed === 'unit-select' && a.tag === 'BODY',
+    `after the press: ${pressed}; after the choice: ${describe(a)}`,
+  );
+  await press(browser, 'Escape');
+  await focusPageStart(browser);
+  await tabTo((x) => x.tag === 'SELECT' && x.cls === 'bar-select' && x.panel === '', 'the unit list');
+  const was = await evaluate(`document.activeElement.value`);
+  await press(browser, 'm'); // typing a unit's first letter chooses it
+  await settle(browser);
+  const now = await evaluate(`document.activeElement?.value ?? ''`);
+  a = await at();
+  check(
+    'After choosing a unit by keyboard the focus stays on the list',
+    a.tag === 'SELECT' && now !== was,
+    `${was} → ${now}; focus: ${describe(a)}`,
+  );
+  await focusPageStart(browser);
+
+  // ------------------------------------------------ Tab shows the outline
+  await fromStart();
+  a = await tabTo((x) => x.tag === 'SELECT' && x.panel === 'Shadows', 'a panel field');
+  check('Tab to a panel field shows the focus outline (Tab into a panel field)', a.outline === 'solid', a.outline);
+
+  // ------------------------------------------------ menus
+  await fromStart();
+  await press(browser, 'Tab');
+  const first = await at();
+  await press(browser, 'ArrowRight');
+  const second = await at();
+  await press(browser, 'ArrowDown');
+  const item = await at();
+  await press(browser, 'ArrowDown');
+  const next = await at();
+  await press(browser, 'End');
+  const last = await at();
+  check(
+    'The menu bar: Right changes menu, Down goes in and on, End goes to the last item',
+    first.name === 'File' &&
+      second.name === 'Edit' &&
+      item.cls === 'menu-item' &&
+      next.name !== item.name &&
+      /Preferences/.test(last.name),
+    [first, second, item, next, last].map(describe).join(' → '),
+  );
+  await press(browser, 'Escape');
+  check('Escape closes the menu', (await at()).tag === 'BODY', describe(await at()));
+  await press(browser, 'Tab', { shift: false });
+  await fromStart();
+  await press(browser, 'Tab');
+  await press(browser, 'Tab');
+  a = await at();
+  check('The menu bar is one Tab stop', !/menu-(title|item)/.test(a.cls), describe(a));
+
+  // ------------------------------------------------ Outliner: walk, open, select
+  await fromStart();
+  const root = await tabTo((x) => x.role === 'treeitem', 'the Outliner');
+  await press(browser, 'ArrowDown');
+  const house = await at();
+  await press(browser, 'ArrowRight');
+  const opened = await at();
+  await press(browser, 'Enter');
+  await settle(browser);
+  const chosen = await at();
+  check(
+    'The Outliner: Down moves, Right opens a closed group, Enter selects it and the focus stays (Walk the Outliner)',
+    root.name === 'Model' &&
+      house.name !== 'Model' &&
+      house.expanded === 'false' &&
+      opened.expanded === 'true' &&
+      chosen.name === house.name &&
+      chosen.selected === 'true',
+    [root, house, opened, chosen].map((x) => `${describe(x)} expanded=${x.expanded} selected=${x.selected}`).join('\n'),
+  );
+  await press(browser, 'ArrowRight');
+  const child = await at();
+  await press(browser, 'ArrowLeft');
+  const back = await at();
+  check(
+    'Right steps into an open group and Left back out',
+    child.name !== house.name && back.name === house.name,
+    [child, back].map(describe).join(' → '),
+  );
+  const through = [];
+  for (let i = 0; i < 8; i++) {
+    await press(browser, 'Tab');
+    const x = await at();
+    through.push(x);
+    if (x.panel !== 'Outliner') break;
+  }
+  const inside = through.filter((x) => x.panel === 'Outliner').map((x) => x.name);
+  check(
+    "Tab from a row goes through that row's buttons, then leaves the tree (A row's buttons)",
+    inside.length === 5 && through.every((x) => x.role !== 'treeitem') && through.at(-1).panel === 'Materials',
+    through.map((x) => `${x.panel}: ${describe(x)}`).join('\n'),
+  );
+
+  // ------------------------------------------------ arrows in the tree during a line
+  await clickOn('.tool-button', 'Line');
+  const start = inView(0.25, 0.8);
+  await mouse(browser, start.x, start.y);
+  const aside = inView(0.55, 0.9);
+  await mouse(browser, aside.x, aside.y, { event: 'mouseMoved' });
+  await settle(browser);
+  await fromStart();
+  await tabTo((x) => x.role === 'treeitem', 'the Outliner');
+  await press(browser, 'ArrowRight');
+  await settle(browser);
+  const inTree = await tooltip();
+  await fromStart();
+  await press(browser, 'ArrowRight'); // the control: on the page the same key locks the red axis
+  await settle(browser);
+  const onPage = await tooltip();
+  check(
+    'Right in the Outliner during a line does not lock the axis (Arrows in the Outliner during a line)',
+    !/Red Axis/.test(inTree) && /Red Axis/.test(onPage),
+    `tooltip with focus in the tree: "${inTree}"; with focus on the page: "${onPage}"`,
+  );
+  await press(browser, 'ArrowRight');
+  await press(browser, 'Escape');
+
+  // ------------------------------------------------ Space on a button
+  await clickOn('.tool-button', 'Line');
+  for (let i = 0; i < 6; i++)
+    await browser.send('Input.dispatchMouseEvent', { type: 'mouseWheel', ...inView(0.5, 0.5), deltaX: 0, deltaY: 200 });
+  await settle(browser);
+  await fromStart();
+  await tabTo((x) => x.cls === 'vc-zoom', 'Zoom Extents');
+  const farOff = await picture();
+  await press(browser, ' ');
+  await settle(browser, 4);
+  a = await at();
+  const tool = await activeTool();
+  check(
+    'Space on the focused Zoom Extents button runs it and keeps the tool (Space on a focused button)',
+    tool === 'Line' && a.cls === 'vc-zoom' && (await picture()) !== farOff,
+    `tool: ${tool}; focus: ${describe(a)}`,
+  );
+
+  // ------------------------------------------------ a press on the view takes the keys back
+  const spot = inView(0.5, 0.92);
+  await mouse(browser, spot.x, spot.y);
+  check('A press on the 3D view takes the focus off a control', (await at()).tag === 'BODY', describe(await at()));
+  await press(browser, 'Escape');
+  await press(browser, ' ');
+  check('Space then selects the Select tool again', (await activeTool()) === 'Select', await activeTool());
+
+  // ------------------------------------------------ scene tabs
+  await fromStart();
+  const tab = await tabTo((x) => x.role === 'tab', 'the scene tabs');
+  const view = await cube();
+  await press(browser, 'ArrowRight');
+  await settle(browser);
+  const other = await at();
+  const still = (await cube()) === view;
+  await press(browser, 'Enter');
+  await waitFor(browser, `document.querySelector('.vc-cube').style.transform !== ${JSON.stringify(view)}`, {
+    timeout: 3000,
+  });
+  const shown = await at();
+  check(
+    'Scene tabs: Right moves without showing the scene, Enter shows it and the focus stays (Scene tabs do not switch on arrows)',
+    tab.name !== other.name &&
+      still &&
+      (await cube()) !== view &&
+      shown.name === other.name &&
+      shown.selected === 'true',
+    [tab, other, shown].map(describe).join(' → '),
+  );
+
+  // ------------------------------------------------ materials
+  await fromStart();
+  const swatch = await tabTo((x) => x.role === 'option', 'the Materials list');
+  await press(browser, 'ArrowRight');
+  const beside = await at();
+  await press(browser, 'Enter');
+  await settle(browser);
+  const current = await at();
+  await press(browser, 'Enter');
+  await settle(browser);
+  await press(browser, 'Tab');
+  const field = await at();
+  check(
+    'Materials: arrows move, Enter chooses, Enter again opens the editor, Tab goes into it (Edit a material without a pointer)',
+    beside.name !== swatch.name && current.name === beside.name && current.selected === 'true' && field.tag === 'INPUT',
+    [swatch, beside, current, field].map(describe).join(' → '),
+  );
+
+  // ------------------------------------------------ a redraw keeps the keyboard's place
+  await fromStart();
+  await tabTo((x) => x.panel === 'Styles' && x.name === 'Edges', 'the Edges switch');
+  await press(browser, 'Enter');
+  await settle(browser);
+  a = await at();
+  check(
+    'Pressing a panel switch by keyboard keeps the focus on it',
+    a.panel === 'Styles' && a.name === 'Edges',
+    describe(a),
+  );
+  await press(browser, 'Enter');
+}
+
+/** The same widgets still work with the mouse as before. */
+export async function mouseChecks({ browser, check }) {
+  const { evaluate } = browser;
+  const middle = (expression) =>
+    evaluate(
+      `(() => { const el = ${expression}; el.scrollIntoView({ block: 'nearest' }); const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`,
+    );
+  const click = async (expression) => {
+    const { x, y } = await middle(expression);
+    await mouse(browser, x, y);
+  };
+  const doubleClick = async (expression) => {
+    const { x, y } = await middle(expression);
+    for (const clickCount of [1, 2]) {
+      await mouse(browser, x, y, { event: 'mousePressed', extra: { button: 'left', buttons: 1, clickCount } });
+      await mouse(browser, x, y, { event: 'mouseReleased', extra: { button: 'left', clickCount } });
+      await sleep(80); // a person's two clicks are apart, and the first may redraw what is under the pointer
+    }
+    await settle(browser);
+  };
+  const title = (name) => `[...document.querySelectorAll('.menu-title')].find((t) => t.textContent === '${name}')`;
+  const openMenu = () =>
+    evaluate(
+      `[...document.querySelectorAll('.menu')].filter((m) => getComputedStyle(m.querySelector('.menu-dropdown')).display !== 'none').map((m) => m.querySelector('.menu-title').textContent).join()`,
+    );
+  const focusTag = () => evaluate(`document.activeElement.tagName`);
+
+  await click(title('Edit'));
+  const opened = await openMenu();
+  const over = await middle(title('View'));
+  await mouse(browser, over.x, over.y, { event: 'mouseMoved' });
+  await settle(browser);
+  const hovered = await openMenu();
+  await click(title('View'));
+  const closed = await openMenu();
+  await click(title('Tools'));
+  await click(`[...document.querySelectorAll('.menu-item')].find((e) => e.children[1].textContent === 'Eraser')`);
+  const ran = await evaluate(`document.querySelector('.tool-button[aria-pressed="true"]').getAttribute('aria-label')`);
+  check(
+    'With the mouse: a title opens its menu, pointing moves to the next, a second click closes it, an item runs',
+    opened === 'Edit' &&
+      hovered === 'View' &&
+      closed === '' &&
+      ran === 'Eraser' &&
+      (await openMenu()) === '' &&
+      (await focusTag()) === 'BODY',
+    JSON.stringify({ opened, hovered, closed, ran }),
+  );
+
+  await click(`document.querySelector('.scene-tab')`);
+  await settle(browser);
+  check(
+    'With the mouse: a scene tab shows its scene and leaves the focus on the page',
+    (await evaluate(`document.querySelector('.scene-tab').getAttribute('aria-selected')`)) === 'true' &&
+      (await focusTag()) === 'BODY',
+    await focusTag(),
+  );
+
+  await doubleClick(`document.querySelectorAll('.swatch')[2]`);
+  await waitFor(browser, `!!document.querySelector('.material-editor input[type=text]')?.value`, { timeout: 2000 });
+  const editor = await evaluate(`document.querySelector('.material-editor input[type=text]')?.value ?? ''`);
+  check('With the mouse: a double-click on a swatch opens its editor', editor !== '', editor);
+
+  await doubleClick(`document.querySelector('.outline-row[aria-label="House"] .outline-name')`);
+  await waitFor(browser, `document.querySelector('.outline-row.active')?.getAttribute('aria-label') === 'House'`, {
+    timeout: 2000,
+  });
+  const editing = await evaluate(`document.querySelector('.outline-row.active')?.getAttribute('aria-label')`);
+  check(
+    'With the mouse: a double-click on a group in the Outliner edits it',
+    editing === 'House' && (await focusTag()) === 'BODY',
+    `editing: ${editing}`,
+  );
+}

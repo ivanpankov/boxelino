@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Boxelino's app mark: a little box with its top face pulled up. Source of the About box and Readme logo, and of electron/resources/icon.png, icon.ico and icon.icns: export them with `npm run icons`. -->
+  <rect x="32" y="32" width="960" height="960" rx="200" fill="#2f6fed"/>
+  <g stroke="#2f6fed" stroke-width="30" stroke-linejoin="round">
+    <!-- the box: left face, right face, top face -->
+    <polygon points="196,534 512,716.3 512,910.3 196,728" fill="#0f2557"/>
+    <polygon points="512,716.3 828,534 828,728 512,910.3" fill="#a9c4fb"/>
+    <polygon points="512,351.7 828,534 512,716.3 196,534" fill="#ffffff"/>
+    <!-- the pulled-up top -->
+    <polygon points="512,117.7 828,300 512,482.3 196,300" fill="#ffffff"/>
+  </g>
+</svg>

@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "boxelino": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["mcp-bridge/index.mjs"]
+    }
+  }
+}

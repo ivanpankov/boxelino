@@ -1,0 +1,7 @@
+node_modules
+dist
+*.local
+electron/dist
+release
+openspec/
+CLAUDE.local.md

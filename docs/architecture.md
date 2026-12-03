@@ -1,0 +1,215 @@
+# Boxelino — Architecture
+
+How Boxelino is built: the technical reference for working on the code. What the app does for the person using it is described in the [Readme](../Readme.md).
+
+## Vision and non-goals
+
+You draw flat shapes on the ground or on existing surfaces, then pull them into 3D. There is no history tree and no sketch mode: you work directly on edges and faces, type exact values at any moment, and let snapping ("inference") do most of the precision work.
+
+Non-goals for v1: parametric history, NURBS and curved solids, real-time collaboration and photoreal rendering. A desktop app (Electron) came after v1. Touch and tablet support is not built yet.
+
+## Tech stack
+
+| Concern | Choice |
+|---------|--------|
+| Build / dev server | Vite (Rolldown) |
+| Language | TypeScript (strict) |
+| Rendering | three.js (rendering, picking and math classes only) |
+| Picking acceleration | `three-mesh-bvh` on face chunks |
+| Tests | Vitest in Node (no DOM) |
+| UI | Plain DOM + CSS. Panels draw plain-data view models (`ui/panels/viewModels.ts`). |
+| Triangulation | earcut through `THREE.ShapeUtils.triangulateShape` (`core/ops/triangulate.ts`) |
+| Export | Hand-written STL, OBJ and GLB writers. three's exporters need `FileReader` and cannot be tested in Node. |
+| Import | Hand-written STL, OBJ, GLB/glTF, DXF, 3DS and FBX readers (three's loaders return scene objects and need the DOM). `fflate` inflates FBX's compressed arrays. |
+
+## Layers
+
+```
+┌──────────────────── UI (DOM) ─────────────────────┐
+│ Menu bar · Top bar · Toolbar · Panels · Status/VCB│
+└───────────────┬───────────────────────────────────┘
+                │ tool activation, VCB text, actions
+┌───────────────▼──────────┐     ┌──────────────────┐
+│ ToolManager → active Tool│────►│ InferenceEngine  │
+└───────────────┬──────────┘     └────────┬─────────┘
+                │ history.run(op)         │ uses
+┌───────────────▼──────────┐     ┌────────▼─────────┐
+│ History (DiffCommand)    │     │ Picker           │
+└───────────────┬──────────┘     └────────┬─────────┘
+                │ apply                   │ reads
+┌───────────────▼─────────────────────────▼─────────┐
+│ Model — geometry kernel (pure TS, src/core)       │
+└───────────────┬───────────────────────────────────┘
+                │ ChangeSet per container
+┌───────────────▼───────────────────────────────────┐
+│ ModelRenderer (three scene) · Viewport · Overlay  │
+└───────────────────────────────────────────────────┘
+```
+
+Rules:
+
+- Tools never mutate the model while previewing. They draw previews in the overlay, or as live edit previews (see Rendering), and commit through `history.run(label, op)`.
+- The renderer only reacts to model change events and to what tools hand it through `ctx.preview`. It never reads tool state.
+- Render on demand (on change, camera move or hover), not every frame.
+- Only `InputManager` reads DOM input; only `src/io/platform/` touches files and storage. Both boundaries are enforced by tests (`tests/input.test.ts`, `tests/platform.test.ts`). For pointer, wheel and key events the input test also allows interface chrome with its own input: the view cube, the menu bar, the assistant pane, the dock's width handle and the Outliner (dragging its rows, and Escape to cancel).
+- The kernel never imports three scene objects, only math classes.
+
+## Folder layout
+
+```
+src/
+  main.ts            bootstrap (sets Z-up before anything is created)
+  agent/             agent tools: ModelApi (the model for an AI agent), tools (the registry and
+                     runTool), validate (the JSON Schema subset tool inputs are checked against);
+                     the in-app chat (ChatSession, streamers, systemPrompt); the bridge's
+                     protocol and the tab's client (bridgeProtocol, bridgeClient)
+  app/               App (wiring), EntitySet (selection, hover), enrichPointer,
+                     Document (file, dirty state), Autosave, PaintState, Scenes, Preferences,
+                     edits (id-based Erase, Make Group/Component, Explode, Make Unique),
+                     AssistantSettings, ToolbarLayout (the palette's hidden tools),
+                     bridgeRunner (Claude Code's calls on the open tab)
+  core/              geometry kernel: Model, Entities, Vertex, Edge, Face, Curve, Guide,
+                     Annotation, Group (groups, instances, definitions, tags, Registry),
+                     Material, Section, Scene, SpatialHash, geometry, tolerance, serialize
+    ops/             addEdge, findFaces, regions, splitEdge, erase, cleanup, edgeFlags,
+                     addPolyline, pushPull, reverseFace, mergeCoplanar, refitPlane,
+                     transform, transformCurve, autoFold, copy, insertGeometry, offset,
+                     followMe, group, component, moveNode, paint, query, triangulate, section, smooth
+  commands/          Command (DiffCommand, CompoundCommand, SnapshotCommand), History
+  input/             InputManager, Keymap, ModifierTracker, thresholds, vcbKeys, types
+  render/            Viewport, CameraController, ModelRenderer, ContainerGeometry, Overlay,
+                     Picker, InferenceEngine, inferenceMath, Grid, Axes, Background,
+                     SunLight, sun, Style, SectionCuts, thickLines
+  tools/             Tool, ToolManager and one file per tool; ShapeTool, CircleLikeTool,
+                     drawingPlane, arcMath, transformUtils
+  ui/                Toolbar, ViewBar, ViewCube, MenuBar, MeasurementsBox, StatusBar, Dialog,
+                     ExportDialog, ProgressDialog, AnnotationLabels, SceneTabs, ShortcutEditor,
+                     ToolbarDialog, PreferencesDialog, HelpDialogs, icons, DockResize, panels/
+  units/             units, parse, UnitSettings
+  io/                format (.boxe files), fileTypes, meshExport, exportModel, importModel,
+                     export/ (STL, OBJ, GLB), import/ (parseStl, parseObj, parseGltf, parseDxf,
+                     parse3ds, fbxContainer, parseFbx, prepare, soup),
+                     platform/ (Platform, select, WebPlatform, DesktopPlatform, DesktopHost,
+                     desktopBridge, electronHost, MemoryPlatform)
+tests/               one file per area; helpers.ts has the World test harness
+bench/               benchmark scenes and runner (npm run bench)
+electron/            the desktop shell: main process, preload bridge, path allowlist
+mcp-bridge/          the MCP server Claude Code starts through .mcp.json (index.mjs, bridge.ts)
+```
+
+`Picker` and `InferenceEngine` live in `render/` because they need the camera and the render meshes. They hold no DOM input code.
+
+## Kernel data model
+
+The model is non-manifold: an edge can have any number of faces, so the kernel uses a general graph rather than a half-edge structure.
+
+```ts
+Vertex   { id, position: Vector3, edges: Set<Edge> }
+Edge     { id, start, end, faces: Set<Face>, soft, hidden, curveId? }
+Face     { id, outer: Vertex[], inner: Vertex[][], normal, frontMaterial?, backMaterial? }
+Curve    { id, kind: 'circle' | 'arc' | 'polygon', center, normal, radius }
+Guide    { id, kind: 'line' | 'point', … }
+Dimension, TextNote                       // plain data with vertex / edge-midpoint / free anchors
+Group    { id, entities, transform, name, tag?, hidden, locked, material? }
+ComponentInstance   { id, definition, transform, name, tag?, hidden, locked, material? }
+ComponentDefinition { id, name, entities }                       // in the registry
+Registry { definitions, tags, materials, nextId, nextMaterial, root, session }
+Material { id, name, color, opacity, texture? }                   // texture stored, not drawn
+Entities { vertices, edges, faces, curves, guides, dimensions, notes, groups, instances }
+Model    { root, registry, activeContext, activeEntities, activeTransform, space }
+```
+
+- Ids are numbers unique within one `Entities` container, stable across undo and redo. Material ids are strings (`m1`, …) that are never reused.
+- Loops are plain vertex arrays. The outer loop is counter-clockwise about `normal`, holes are clockwise, and an outer loop may visit a vertex twice where an island touches it at a corner. There is no stored plane: it comes from `normal` and the first vertex.
+- `Entities` is the only place that changes links between entities, and it records every change in a `ChangeSet` that names its container.
+- Face detection is a region rebuild (`ops/regions.ts`). On any edit it gathers the coplanar sub-graph inside the affected footprint, traces every directed edge once into bounded regions, and nests holes by direct geometric containment.
+- Kernel lookups go through `SpatialHash`, so they stay local.
+
+## Undo
+
+`History.run(label, op, path?)` wraps the op in a `DiffCommand`. A command opens a tracking session on the registry. Every container it changes joins that session, and the command keeps one plain-data diff (before and after state of the touched entities) per container. Undo and redo apply only those states, and work after the edit context changes. `replaceLast` undoes the last command and runs a new one in its place. This is how "typed value right after an operation" works. `SnapshotCommand` remains for tests.
+
+`History.record` is `run` that returns the step's change sets (null when nothing changed), so a caller can tell what was created. `History.beginMerge(label)` returns a handle whose recorded steps become one `CompoundCommand` when it commits (one undo step for a whole assistant turn), or are undone when it aborts. While a merge is open, the history's own `run`, `replaceLast`, `execute`, `undo` and `redo` do nothing and `canUndo`/`canRedo` are false; `clear()` closes it.
+
+## Agent tools
+
+An AI agent edits the model through a fixed list of typed tools in `src/agent/`, which imports nothing from the DOM or from an AI SDK:
+
+- **`tools.ts`**: `AGENT_TOOLS`, each tool a name, a description, a JSON Schema `input_schema` and a handler, in a fixed order. `runTool(api, name, input)` checks the input with `validate.ts`, runs the tool and returns `{ok: true, value, image?}` or `{ok: false, error}`. It never throws for a tool's own failure.
+- **`ModelApi.ts`**: the model as the tools see it. Lengths are in mm, angles in degrees, and ids belong to the container being edited. Each edit checks its ids first (a `ToolError` leaves the model untouched), runs as one step through the host's `recorder`, and returns an `EditReport`: the faces, edges, groups and instances created and removed, each created face with its normal, centre and area.
+- **The same commits as the mouse.** Edits reuse what the interactive tools commit through: the ops in `core/ops`, `applyTransform` (Move, Rotate, Scale) and `app/edits.ts` (Erase, Make Group, Explode…). The two paths therefore give the same geometry; `tests/agentTools.test.ts` checks it for push/pull, move and rotate.
+- **`AgentHost`** is what the tools need from their surroundings: the model, a `recorder` (`History`, or a merge handle so a turn is one undo step), the selection (read only), the segment-count preferences, the display unit, entering and leaving groups, and an optional `view` (standard views, zoom extents, capture). `App` is one host; `tests/helpers.ts` has `headlessHost()` with no view, where the capture tool reports an error.
+
+A host for another agent runner, such as an MCP server, maps `AGENT_TOOLS` to its own tool list (name, description, `input_schema`), builds a `ModelApi` on its own `AgentHost`, and answers each call with `runTool`.
+
+## MCP bridge
+
+Claude Code (or another MCP client) can use the agent tools on the open tab through a local bridge, with no API key on the app's side:
+
+```
+Claude Code ──MCP over stdio──▶ mcp-bridge (Node) ──WebSocket on 127.0.0.1──▶ the Boxelino tab
+```
+
+- **`mcp-bridge/index.mjs`** is what `.mcp.json` runs. It is plain JavaScript that loads `bridge.ts` through Vite's `ssrLoadModule` (as `bench/index.mjs` does), so there is no build step and the bridge always offers the current tools. Stdout carries MCP only: Vite runs silent and the bridge logs to stderr. It closes and exits when stdin closes, so no stray bridge keeps the port. Settings: `--port` or `BOXELINO_BRIDGE_PORT` (default 47321), and `BOXELINO_BRIDGE_ORIGINS` for extra page origins.
+- **`mcp-bridge/bridge.ts`**: the MCP SDK's low-level `Server` lists `AGENT_TOOLS` unchanged, with `BRIDGE_INSTRUCTIONS` (`agent/systemPrompt.ts`) as the server instructions. A `ws` server listens on 127.0.0.1, accepts only `http://localhost:*` and `http://127.0.0.1:*` origins (plus configured ones), and holds one tab. Calls go to the tab one at a time. The bridge answers itself when there is no tab, the tab drops mid-call, it does not answer within 60 s, or the port is taken. Results go back with `resultText` (the same text the in-app chat sends), and a capture goes back as an `image/png` block.
+- **`agent/bridgeProtocol.ts`** holds the messages (`hello` with `toolSetHash`, `welcome` or `refused`, `call`, `result`). It is shared by both sides, with no DOM or Node imports. The hash makes a tab and a bridge from different versions refuse each other.
+- **`agent/bridgeClient.ts`** is the tab's side, and the only file under `src/` that opens a WebSocket (`tests/platform.test.ts`). It says hello, runs calls, reports `waiting` / `connected` / `busy` / `mismatch`, and retries every 5 s.
+- **`app/bridgeRunner.ts`** runs each call as `App`'s agent host, around a recorder that names steps "Claude Code: …". It cancels the person's half-finished operation only when a call edits or opens or leaves a group. While the in-app assistant runs a turn (`history.merging`), it refuses calls. `App.syncBridge` starts and stops the client to match Preferences → Claude Code, loading this module, the client and the tools on first use. The status bar shows the connection's state.
+
+`devDependencies` only: `@modelcontextprotocol/sdk` and `ws` never reach the app's bundle.
+
+## Rendering
+
+- Each container has a `ContainerGeometry`. Its face and edge buffers are split into id-range chunks, and a change rebuilds only the chunks it touched. A face chunk has one pick geometry (with an indirect BVH, never drawn) and up to three drawn meshes over shared buffers. Faces are indexed with one vertex per face corner, never shared between faces (`triangulateIndexed`, the same triangles `triangulate` gives export). The `faces` mesh shares the pick geometry's index when it draws every face, so a ray hit's `faceIndex` is the drawn triangle. `faces` draws every opaque face side in one double-sided pass (`render/twoSidedFaces.ts`). `frontT` and `backT` draw translucent sides after it. Front and back have RGBA colour attributes (material colour × selection or hover tint, alpha = opacity), plus a per-vertex flags byte for sides with no material, sides drawn by a translucent mesh, and faces a live preview hides. An edge chunk has `line`, `backEdge` (dashed, off by default) and, with profiles on, `profile` (thick lines).
+- Vertex formats are compact, because navigation on large models is bound by vertex fetch. Positions are float32. Face colours are uint8 RGBA and normals int16 ×4, both normalized. Edges carry a one-byte index into a palette (`render/edgePalette.ts`): normal, hidden, selected, hover, erase, and `none`, which the vertex shader drops (a live preview hides the edge). Every compact attribute has 1 or 4 components. Chrome on Windows draws through ANGLE on Direct3D 11, which has no 3-component 8- or 16-bit vertex formats and would convert such buffers on the CPU at every upload.
+- Antialiasing only for still frames. The canvas has no antialiasing. A frame drawn while the camera moves goes straight to it (`render/frameQuality.ts` decides; a still frame follows 150 ms after the last camera change). Every other frame is drawn into a viewport-owned 4× MSAA framebuffer (`render/StillFrameTarget.ts`), handed to three through `setRenderTargetFramebuffer` and marked like a WebXR target so three writes sRGB output as on the canvas, then blitted to the canvas once. `tests/renderer.test.ts` checks the three.js behaviours this relies on.
+- `ModelRenderer` draws the root's meshes directly. Every group and instance is a transformed copy that shares its container's geometry, so instances cost no extra buffers. Inherited and dimmed materials are material sets, not baked colours, because one definition can be shown by instances with different materials.
+- Live edit previews: while Move, Rotate, Align, Scale or Push/Pull previews an edit, the tool hands the display a `PreviewSpec` through `ctx.preview` (`render/EditPreview.ts`, implemented by `ModelRenderer.preview`). The spec names the edited container's faces and edges to hide, parts to draw, and groups or instances to move or copy by a matrix. A part is a scratch container (`Entities.scratch`, never recorded) holding a copy of a region with its ids (`core/ops/region.ts`: `copyRegion`, and `pushRegion` for a push), placed by a matrix; a tool may stretch it and ask for a rebuild, or hand over a new one (Push/Pull runs `pushPull` on a fresh copy of its region at each distance). Hiding sets the hidden flag and the `none` edge colour through `ContainerGeometry.suppress`, with no chunk rebuild. Parts are drawn by a `ContainerGeometry` built with `pickable: false` (no pick meshes, no BVH), kept out of the renderer's geometries, under every placement of the edited container (each instance of a component shows it), with that placement's material set. Moved nodes get the matrix in front of their transform, and copied nodes a second drawn node. A model or context change clears the preview and marks it `stale`; the tool shows it again from the model. Above `PREVIEW_FACE_LIMIT` faces a tool uses its overlay outline instead.
+- Guides, dimensions and leaders are lines in the model scene. Their text is DOM (`ui/AnnotationLabels.ts`).
+- The display style (`render/Style.ts`) is view state: switching it rebuilds material sets (and, for monochrome, hidden line or profiles, the chunks), never the model. Faces next to soft edges get averaged normals when their chunk is built.
+- Section planes are entities (`core/Section.ts`). The active plane of each container on a node's path clips its materials (three's `clippingPlanes`). The Picker skips hits on the cut-away side. `render/SectionCuts.ts` keeps the thick cut lines per face chunk, so an edit recomputes only the faces it touched.
+- `render/SunLight.ts` holds the lights. With shadows on, the directional light follows the sun (`render/sun.ts`) and its shadow camera is fitted to the model's bounds.
+
+## Picking and inference
+
+- Faces are picked with a ray cast against the chunk BVHs. Edges and vertices are picked in screen space through a grid that updates incrementally for changed entities and rebuilds when the view changes. Candidates hidden behind the face hit are rejected by depth. During a live edit preview the picker sees what is drawn: it skips the faces and edges the preview hides (and vertices whose edges it all hides), those faces hide nothing, and the preview's faces (`ModelRenderer.previewOccluders`, double-sided meshes without a BVH) hide the vertices and edges behind them without being picked.
+- Tools, the Picker and the InferenceEngine work in the edited container's local space and convert to and from world space at the edges (`Model.space`, `Overlay.setSpace`). Camera-derived directions are approximate inside rotated or scaled containers.
+- The origin axes hold no geometry, so only the InferenceEngine knows them: it offers them as lines (`originAxes`, mapped into the edited container's space) beside the start-point axes, and the origin as a point. An axis the cursor ray reaches behind the face hit is skipped.
+- `Picker.surfaceAt` gives the nearest visible face under the pointer wherever it is, locked groups included: its point and plane from the face's own vertices (the meshes are float32), its normal, outline and owner (loose, in a child group or instance of the edited container, or outside it), all in the edited container's space. It can see through named children of that container. With `InferenceContext.onSurface` the InferenceEngine keeps a point or edge snap only where it lies on that face, and gives "On Face" otherwise, with no locks or direction guides; Align's pivot uses it.
+- Align (`tools/AlignTool.ts`) takes two such faces. `core/ops/align.ts` works out the turn in world space and carries it back into the edited container (`space⁻¹ · R · space`), because an unevenly scaled container keeps neither angles nor rotations; a node's transform may therefore hold more than a rotation. Shift reaches it as the `flip` modifier. The app does not interrupt a tool for undo, redo or a change of edit context, so Align listens for model and context changes and drops its operation.
+- `Picker.foreignSnap` gives inference-only vertices and edges from containers that cannot be picked. It is a linear scan after a bounds test and is not yet indexed.
+
+## Files and platform
+
+- A `.boxe` file is versioned JSON written by `io/format.ts` from `snapshotModel`, validated in full before `restoreModel`, and upgraded by the `MIGRATIONS` table.
+- The extension is known only to `app/Document.ts` (`EXTENSION`) and `electron-builder.yml` (`fileAssociations`). The file's format marker is `boxelino` and its MIME type `application/x-boxelino`.
+- `Platform` (`io/platform/Platform.ts`) is the only way to reach files, storage, the window title and the close guard. `WebPlatform` uses the File System Access API with fallbacks; `MemoryPlatform` is for tests.
+- `select.ts` picks the platform at start-up: `createPlatform()` gives `WebPlatform` in a browser. Inside the Electron shell, whose preload puts the bridge on the global object, it loads `DesktopPlatform` as its own chunk, so the web build never loads desktop code. `main.ts` passes the result to `App`.
+- `DesktopPlatform` works only through the small `DesktopHost` interface, so the desktop platform is tested in Node against a fake host. `electronHost.ts` implements it over the preload's bridge (`desktopBridge.ts`: its type and global name), and is the only file that calls the bridge. Nothing under `src/` imports `electron` (`tests/platform.test.ts`).
+- The `electron/` folder holds the shell (`npm run desktop`). Its decisions are pure modules tested in Node; `main.ts` only wires them to Electron. The main process does the file and dialog work. It allows only paths the person picked, files the operating system handed over, and the app data folder. The page runs isolated and sandboxed, without Node.
+- Two optional platform calls serve the desktop: `confirmClose(isDirty, settle)` lets a host that can hold the close ask save / discard / cancel through `Document`, and `onExternalOpen` hands over files the operating system opens with the app, which `Document` opens like a recent file.
+- Export builds triangles from the model (`io/meshExport.ts`, `walkFaces`, `effectiveMaterial`). Import parses to a triangle soup, then `prepareImport` welds, joins coplanar patches, traces outlines and softens creases in yielding steps, and `applyImport` adds the result as a group.
+  - Every reader (`io/import/parse*.ts`) turns bytes into a `TriangleSoup` in millimetres and Z up and throws `ImportError` with a message for the person, never a raw `RangeError`; `importModel.ts` picks it by extension and `fileTypes.ts` (`IMPORT_FORMATS`) is the one list the dialog filter and the unknown-type message share. `.dwg` is offered as a second filter only so it can be explained.
+  - DXF (`parseDxf.ts`) reads the ASCII pair stream: `$INSUNITS`, then `3DFACE`, `MESH` and polyface or polygon-mesh `POLYLINE` in `ENTITIES`; anything else is tallied for the message when nothing can be imported. 3DS (`parse3ds.ts`) walks length-checked chunks.
+  - FBX is two layers. `fbxContainer.ts` turns binary (32- or 64-bit offsets, raw or zlib arrays) and ASCII into one node tree. `parseFbx.ts` reads the settings, models, geometries, materials and connections from it: the file's up axis becomes +Z, coordinate +X and front -Y, a model's matrix is its parents' times translation, pre-rotation, rotation (order `abc` is Rc·Rb·Ra), inverse post-rotation and scale, and a mirroring transform reverses the winding.
+  - None of these rules has been checked against real files yet.
+
+## Performance design
+
+The design choices behind the performance on large models:
+
+- Incremental render updates over chunks of about 5k faces.
+- `three-mesh-bvh` per face chunk, and a screen-space grid for edges and vertices.
+- Local kernel lookups through a spatial hash.
+- Per-entity diff undo.
+- Shared geometry for component instances (`InstancedMesh` only if benchmarks ask for it).
+- `npm run bench` builds 10k, 100k and 500k scenes (`--max 100000` stops at 100k) and reports build, commit, undo, redo, pick + inference, open, JS heap and commit-with-section times. With `--check` (as in CI) it fails when a 100k value exceeds its threshold in `bench/thresholds.ts`.
+- Vendor code is split into three.js core, three.js renderer and three-mesh-bvh chunks; exporters and importers load on first use.
+
+## Main technical risks
+
+1. **Robust face detection and splitting.** Fixed by the region rebuild, and guarded by the fuzz test (`tests/kernel.fuzz.test.ts`, 1,200 seeds, with random rectangles so holes occur often).
+2. **Floating-point drift** after many transforms. Snap to existing vertices within tolerance and re-fit face planes after each op (`refitPlane`).
+3. **Push/Pull smart behaviours.** Extending neighbours, cut-through and zero thickness are built one rule at a time, each with its own tests (`tests/pushPull.test.ts`).
+4. **Performance on large models.** At 100k faces a local commit takes about 5 ms and an undo about 4 ms in Node (`npm run bench`). Opening a 100k file takes about 2.9 s against a 1 s target, and memory is near its limit: both need structural work. Anything that loops over a whole container on every change breaks this; `ContainerGeometry` and `SectionCuts` look up chunk id ranges for that reason.
+5. **Input conflicts.** Camera navigation must work during every tool, and typing must reach the measurements box without a click. A tool that reads raw events breaks the path to touch support, so code review checks for it.
