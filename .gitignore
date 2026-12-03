@@ -6,3 +6,4 @@ guide/.vitepress/cache
 release
 openspec/
 CLAUDE.local.md
+.claude/
