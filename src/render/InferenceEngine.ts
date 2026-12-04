@@ -1,6 +1,7 @@
 import { Plane, Vector3, type Ray } from 'three';
 import type { Edge } from '../core/Edge';
 import type { Model } from '../core/Model';
+import { IN_PLANE_EPS } from '../core/tolerance';
 import type { Vertex } from '../core/Vertex';
 import type { CameraController } from './CameraController';
 import {
@@ -399,7 +400,7 @@ export class InferenceEngine {
       return { point: origin, kind: 'endpoint', shape: 'ringDot', role: 'snapPoint', tooltip: 'Origin', guides: [] };
     }
 
-    const lines = this.candidateLines(ctx.start);
+    const lines = this.candidateLines(ctx.start, ctx.plane);
 
     const crossing = this.intersections(pick, lines, x, y, lineRadius);
     if (crossing) return crossing;
@@ -608,8 +609,8 @@ export class InferenceEngine {
     return out;
   }
 
-  /** Every direction currently worth snapping to. */
-  private candidateLines(start: Vector3 | null): LineDef[] {
+  /** Every direction currently worth snapping to, from `start` and, with a tool's plane, on it. */
+  private candidateLines(start: Vector3 | null, plane?: InferenceContext['plane']): LineDef[] {
     const out: LineDef[] = [...this.originAxes()];
     if (start) {
       AXIS_DIRS.forEach((_, i) => out.push(this.axisLine(i, start)));
@@ -641,7 +642,7 @@ export class InferenceEngine {
         });
       });
     }
-    return out;
+    return start && plane ? out.filter((line) => !leavesAt(line, start, plane.normal)) : out;
   }
 
   /** Where the world origin is, in the edited container's space. */
@@ -849,6 +850,14 @@ function onFace(point: Vector3, plane?: { normal: Vector3; d: number }): Inferen
 /** Marks a result found on the model's own geometry. */
 function onModel(result: InferenceResult): InferenceResult {
   return { ...result, onModel: true };
+}
+
+/**
+ * True for a line that leaves a plane with this unit normal at `p`, a point of the plane: nothing
+ * but `p` is on both, so a shape drawn along it would have no size.
+ */
+function leavesAt(line: LineDef, p: Vector3, normal: Vector3): boolean {
+  return onLine(p, line.origin, line.dir) && Math.abs(line.dir.dot(normal)) > IN_PLANE_EPS;
 }
 
 /** True when `p` lies on the line through `origin` with direction `dir`. */

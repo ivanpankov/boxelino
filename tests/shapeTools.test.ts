@@ -412,6 +412,35 @@ describe('Drawing plane', () => {
     expect(face.outer.every((v) => Math.abs(v.position.z) < 1e-6)).toBe(true);
   });
 
+  it.each([
+    ['flat', P(500, -700), P(500, -700, 800), 'On Blue Axis'],
+    ['upright', P(0, 0), P(0, 1500), 'On Green Axis'],
+  ])('offers no axis out of the plane at the first corner (%s)', (_plane, from, along, axis) => {
+    const w = seen();
+    const tool = new RectangleTool();
+    w.use(tool);
+    if (axis === 'On Green Axis') tool.onAction({ type: 'lockAxis', axis: 'y' });
+    w.click(from);
+    const at = w.px(along);
+    const pick = w.picker.pick(at.x, at.y, 8, tool.pickFilter);
+    const snap = w.inference.infer(pick, at.x, at.y, tool.inferenceContext(), {
+      radius: 8,
+      lockHeld: false,
+      time: w.now,
+    });
+    expect(snap?.tooltip).not.toBe(axis);
+    w.click(along);
+    expect(w.faces).toHaveLength(1);
+  });
+
+  it('still snaps along an axis that lies in the plane', () => {
+    const w = seen();
+    w.use(new RectangleTool());
+    w.click(P(500, -700));
+    w.hoverAt(P(1700, -700));
+    expect(w.overlay.preview!.role).toBe('axisX');
+  });
+
   it.each(['before', 'after'])('takes an arrow lock pressed %s the first click over the level plane', (when) => {
     const w = seen();
     const tool = new RectangleTool();
