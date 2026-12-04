@@ -1,7 +1,8 @@
 # Draw tools
 
-These tools draw on a [drawing plane](../basics.md#the-drawing-plane): the face you start on, or a
-plane you lock with an arrow key. From the starting view, press `↑` to draw flat on the ground.
+These tools draw on a [drawing plane](../basics.md#the-drawing-plane): the face you start on, flat
+like the ground when you start on empty space, or a plane you lock with an arrow key. When you start
+on a corner or an edge, or look almost level, the plane may be upright.
 
 ## Rectangle
 

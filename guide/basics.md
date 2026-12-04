@@ -75,8 +75,13 @@ in this order:
 1. the plane you lock with an arrow key: `↑` flat (like the ground), `→` upright and facing along
    the red axis, `←` upright and facing along the green axis;
 2. otherwise the face under the pointer when you click the first point;
-3. otherwise the plane, of those three, that faces you most. Looking down steeply, that is the flat
-   one. From the starting view it is an upright one, so press `↑` to draw flat on the ground.
+3. otherwise, when your first point is on empty ground or empty space (the axes, the origin and
+   guides count as empty), a flat one through that point, unless you look almost level (less than
+   about 15° up or down);
+4. otherwise whichever of the flat plane and the two upright ones faces you most. This is what you
+   get from a level view, where it is upright, and when you start on a corner or an edge of
+   something already drawn: from the starting view that is upright too, which suits a door at the
+   foot of a wall. Press `↑` there to draw flat.
 
 A lock chosen this way lasts for one shape. The plane goes through your first point.
 

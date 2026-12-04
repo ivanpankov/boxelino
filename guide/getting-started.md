@@ -23,10 +23,9 @@ Around the 3D view are:
 1. Press `R`, or choose **Rectangle** in the tool palette.
 2. Click on the ground, a little left of the middle in the lower half of the view. That is the
    first corner.
-3. Press `↑` (the up arrow key). This keeps the rectangle flat on the ground. Without it, a
-   rectangle drawn from the starting view stands upright.
-4. Move the pointer up and to the right, so that the rectangle opens out.
-5. Type `4,3` and press `Enter`.
+3. Move the pointer up and to the right, so that the rectangle opens out. It lies flat on the
+   ground.
+4. Type `4,3` and press `Enter`.
 
 You now have a face 4 m by 3 m. You did not need to click in the measurements box: typing a number
 goes there by itself.
