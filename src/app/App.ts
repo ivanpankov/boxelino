@@ -92,6 +92,7 @@ import { ViewCube } from '../ui/ViewCube';
 import type { Platform } from '../io/platform/Platform';
 import { UnitSettings } from '../units/UnitSettings';
 import { EntitySet } from './EntitySet';
+import { openGuide } from './guide';
 import { enrichPointer } from './enrichPointer';
 
 /** The parts of the app the in-browser benchmark uses. */
@@ -1101,6 +1102,7 @@ export class App {
       shadows: { on: () => this.sun.shadows, flip: () => this.applySun({ ...this.sun, shadows: !this.sun.shadows }) },
       assistant: { on: () => this.assistant?.open ?? false, flip: () => this.assistant?.toggle() },
       zoomExtents: () => this.zoomExtents(),
+      openGuide: () => openGuide(),
       showShortcuts: () => void shortcutSheet(describeShortcuts(this.keymap)),
       showAbout: () => void aboutBox(aboutLines(VERSION)),
     };

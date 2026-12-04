@@ -13,6 +13,7 @@ import {
   newWindow,
 } from '../electron/security';
 import type { Allowlist } from '../electron/allowlist';
+import { GUIDE_URL } from '../src/app/guide';
 
 /**
  * Least privilege for the desktop app. Any change to what the page can reach shows here as a failing
@@ -165,6 +166,10 @@ describe('leaving the app (Leaving the app)', () => {
     ]) {
       expect(mayNavigate(url), url).toBe(false);
     }
+  });
+
+  it('hands the user guide to the person’s browser', () => {
+    expect(newWindow(GUIDE_URL)).toEqual({ action: 'deny', openExternally: GUIDE_URL });
   });
 
   it('opens no new window: an https link goes to the browser, anything else is dropped', () => {

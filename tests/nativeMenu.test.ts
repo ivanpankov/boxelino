@@ -142,6 +142,28 @@ describe('native menu from the app menus', () => {
     expect(w.ran).toEqual(['customizeToolbar']);
   });
 
+  it('has User Guide first in Help, in the app’s bar and the native one, on macOS too, and runs it', async () => {
+    const w = menuWorld();
+    const help = w.menus.find((m) => m.label === 'Help')!.items;
+    expect(help.map((e) => (e === 'separator' ? '-' : e.label))).toEqual([
+      'User Guide',
+      'Keyboard Shortcuts',
+      'About Boxelino',
+    ]);
+    expect(help[0]).not.toHaveProperty('enabled'); // it can always act
+    expect(help[0]).not.toHaveProperty('shortcut');
+
+    const native = await nativeMenu(w.menus);
+    expect(names(native, 'Help')).toEqual(['User Guide', 'Keyboard Shortcuts', 'About Boxelino']);
+    const item = find(native, 'Help', 'User Guide');
+    expect(item).toMatchObject({ kind: 'item', enabled: true });
+    native.actions.get(item.id)!();
+    expect(w.ran).toEqual(['openGuide']);
+
+    const mac = await nativeMenu(menuWorld().menus, { macos: true });
+    expect(names(mac, 'Help')).toEqual(['User Guide', 'Keyboard Shortcuts']);
+  });
+
   it('shows a remapped shortcut', async () => {
     const w = menuWorld();
     expect(w.keymap.assign('saveDocument', { key: 'w', ctrl: true }).ok).toBe(true);

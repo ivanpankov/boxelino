@@ -151,6 +151,26 @@ export async function keyboardChecks({ browser, check }) {
   a = await at();
   check('The menu bar is one Tab stop', !/menu-(title|item)/.test(a.cls), describe(a));
 
+  // The page's own window.open is stood in for: the checks must not reach the published site.
+  await evaluate(
+    `(() => { window.realOpen = window.open; window.askedToOpen = []; window.open = (...args) => (window.askedToOpen.push(args), null); })()`,
+  );
+  await evaluate(`document.querySelector('#menu-title-help').focus()`);
+  await press(browser, 'ArrowDown');
+  const guide = await at();
+  await press(browser, 'Enter');
+  const asked = await evaluate(`window.askedToOpen`);
+  a = await at();
+  await evaluate(`window.open = window.realOpen`);
+  check(
+    'Help → User Guide by keyboard: Enter asks for the guide in a new tab without an opener, and the keys are the shortcuts again',
+    guide.role === 'menuitem' &&
+      guide.name === 'User Guide' &&
+      JSON.stringify(asked) === JSON.stringify([['https://ivanpankov.github.io/boxelino/', '_blank', 'noopener']]) &&
+      a.tag === 'BODY',
+    `${describe(guide)}; asked: ${JSON.stringify(asked)}; focus after: ${describe(a)}`,
+  );
+
   // ------------------------------------------------ Outliner: walk, open, select
   await fromStart();
   const root = await tabTo((x) => x.role === 'treeitem', 'the Outliner');

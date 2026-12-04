@@ -61,6 +61,7 @@ export interface MenuHost {
   assistant: Toggle;
   customizeToolbar(): void;
   zoomExtents(): void;
+  openGuide(): void;
   showShortcuts(): void;
   showAbout(): void;
 }
@@ -183,6 +184,7 @@ export function buildMenus(h: MenuHost): MenuDef[] {
     {
       label: 'Help',
       items: [
+        { label: 'User Guide', run: () => h.openGuide() },
         { label: 'Keyboard Shortcuts', run: () => h.showShortcuts() },
         { label: 'About Boxelino', run: () => h.showAbout() },
       ],
