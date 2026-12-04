@@ -88,4 +88,5 @@ size.
 - The grip that a click would take is orange.
 - Tap or hold `Ctrl` to scale from the center.
 - Hold `Shift` while you set the size with the pointer to switch between even and uneven scaling.
-- Type a factor (`2`), a factor for each axis (`2,1,1`), or a size with its unit (`500mm`).
+- Type a factor (`2`), a factor for each axis (`2,1,1`), or a size with its unit (`500mm`). Of the
+  factors for each axis, only those the grip scales are used: all three from a corner grip.

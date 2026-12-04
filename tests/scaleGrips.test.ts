@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ScaleTool } from '../src/tools/ScaleTool';
 import type { ViewPreset } from '../src/render/CameraController';
 import { thresholdsFor } from '../src/input/thresholds';
-import { P, World } from './helpers';
+import { P, SHIFT, World } from './helpers';
 import { Overlay } from '../src/render/Overlay';
 import { DARK, LIGHT } from '../src/render/theme';
 import { fakeDocument } from './fakeDom';
@@ -41,6 +41,48 @@ const size = (w: World) =>
 
 beforeAll(() => void vi.stubGlobal('document', fakeDocument()));
 afterAll(() => void vi.unstubAllGlobals());
+
+describe('Typed scale factors', () => {
+  const grips = {
+    corner: P(1000, 0, 1000),
+    edge: P(1000, 0, 500), // scales red and green
+    face: P(1000, 500, 500), // scales red
+    top: P(500, 500, 1000), // scales blue
+  };
+
+  const typed = (grip: keyof typeof grips, text: string, shift = false) => {
+    const { w, tool } = cube('iso');
+    w.click(grips[grip]);
+    if (shift) w.hoverAt(grips[grip], SHIFT);
+    const accepted = tool.onVcbInput(text);
+    return { accepted, size: size(w) };
+  };
+
+  it.each([
+    ['corner', '1,2,1', [1000, 2000, 1000]],
+    ['corner', '1,1,2', [1000, 1000, 2000]],
+    ['corner', '2,1,1', [2000, 1000, 1000]],
+    ['edge', '1,2,1', [1000, 2000, 1000]],
+    ['edge', '2,3,4', [2000, 3000, 1000]],
+    ['face', '2,3,4', [2000, 1000, 1000]],
+    ['corner', '2', [2000, 2000, 2000]],
+    ['face', '2', [2000, 1000, 1000]],
+  ] as const)('from the %s grip, %s scales the axes the grip scales', (grip, text, expected) => {
+    expect(typed(grip, text)).toEqual({ accepted: true, size: expected });
+  });
+
+  it.each([
+    ['corner', '1'],
+    ['corner', '1,1,1'],
+    ['face', '1,2,3'], // nothing on the one axis it scales
+  ] as const)('from the %s grip, refuses %s, which changes nothing', (grip, text) => {
+    expect(typed(grip, text)).toEqual({ accepted: false, size: [1000, 1000, 1000] });
+  });
+
+  it('takes a size along a blue grip while Shift scales evenly', () => {
+    expect(typed('top', '500mm', true)).toEqual({ accepted: true, size: [500, 500, 500] });
+  });
+});
 
 /** The highlight of the active scale grip. */
 describe('Active scale grip highlight', () => {

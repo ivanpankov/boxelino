@@ -88,7 +88,7 @@ export class ScaleTool implements Tool {
     }
     this.configureGrip(event);
     this.updateFactor(event);
-    this.commit(this.scaleFactor);
+    this.commit();
   }
 
   onPointerMove(event: ToolPointerEvent): void {
@@ -104,7 +104,7 @@ export class ScaleTool implements Tool {
   onPointerUp(event: ToolPointerEvent): void {
     if (!this.pressedOnGrip) return;
     this.pressedOnGrip = false;
-    if (event.dragged && this.scaleFactor !== 1) this.commit(this.scaleFactor);
+    if (event.dragged && this.scaleFactor !== 1) this.commit();
   }
 
   onAction(action: ToolAction): boolean {
@@ -130,6 +130,7 @@ export class ScaleTool implements Tool {
     const explicitLength = /(?:mm|cm|m)\s*$/i.test(text);
     const length = explicitLength ? parseLength(text, ctx.units.unit) : null;
     let factors: Vector3 | null = null;
+    let perAxis = false;
     if (length !== null) {
       const grip = this.activeGrip ?? (this.lastScale && gripForLast(this.lastScale));
       const bounds = this.bounds(this.source ?? this.lastScale?.source);
@@ -142,8 +143,9 @@ export class ScaleTool implements Tool {
     } else {
       const parts = text.split(',').map((part) => Number(part.trim()));
       if (!parts.length || parts.some((value) => !Number.isFinite(value))) return false;
+      perAxis = parts.length === 3;
       if (parts.length === 1) factors = new Vector3(parts[0]!, parts[0]!, parts[0]!);
-      else if (parts.length === 3) factors = new Vector3(parts[0]!, parts[1]!, parts[2]!);
+      else if (perAxis) factors = new Vector3(parts[0]!, parts[1]!, parts[2]!);
       else return false;
     }
 
@@ -155,13 +157,9 @@ export class ScaleTool implements Tool {
       if (ok) this.lastScale = updated;
       return ok;
     }
-    if (this.uniformOverride ?? false) {
-      const factor = factors.x;
-      factors.set(factor, factor, factor);
-    }
-    this.scaleFactor = factors.x;
-    const saved = this.lastScaleFromGrip(factors);
-    return saved ? this.commit(factors.x, saved) : false;
+    // Three typed factors name their axes themselves, so even scaling does not override them.
+    const uniform = !perAxis && (this.uniformOverride ?? this.uniformActive);
+    return this.commit(this.lastScaleFromGrip(factors, uniform));
   }
 
   cancel(): void {
@@ -330,16 +328,17 @@ export class ScaleTool implements Tool {
 
   private showPreview(): void {
     if (!this.ctx || !this.activeGrip || !this.source) return;
-    const saved = this.lastScaleFromGrip(new Vector3(this.scaleFactor, this.scaleFactor, this.scaleFactor));
+    const saved = this.pointedScale();
     if (!saved) return;
     const matrix = scaleMatrix(saved.anchor, saved.factors);
     // Scale leaves section planes where they are.
     this.live.show(this.ctx, this.source, matrix, { sections: false });
   }
 
-  private commit(factor: number, saved = this.lastScaleFromGrip(new Vector3(factor, factor, factor))): boolean {
+  /** Commits a scale, by default the one the pointer shows; one that would change nothing is dropped. */
+  private commit(saved = this.pointedScale()): boolean {
     const ctx = this.ctx;
-    if (!ctx || !saved || !Number.isFinite(factor) || Math.abs(factor - 1) < 1e-12) {
+    if (!ctx || !saved || !changesSize(saved.factors)) {
       this.resetOperation();
       return false;
     }
@@ -350,16 +349,15 @@ export class ScaleTool implements Tool {
     return ok;
   }
 
-  private lastScaleFromGrip(factors: Vector3): LastScale | null {
+  private pointedScale(): LastScale | null {
+    return this.lastScaleFromGrip(new Vector3(this.scaleFactor, this.scaleFactor, this.scaleFactor));
+  }
+
+  /** Even scaling takes the factor of the grip's first axis; otherwise only the grip's axes scale. */
+  private lastScaleFromGrip(factors: Vector3, uniform = this.uniformActive): LastScale | null {
     if (!this.source || !this.activeGrip) return null;
-    const selected = this.uniformActive;
-    const applied = selected
-      ? new Vector3(factors.x, factors.x, factors.x)
-      : new Vector3(
-          this.activeGrip.axes.includes(0) ? factors.x : 1,
-          this.activeGrip.axes.includes(1) ? factors.y : 1,
-          this.activeGrip.axes.includes(2) ? factors.z : 1,
-        );
+    const even = factors.getComponent(this.activeGrip.axes[0]!);
+    const applied = uniform ? new Vector3(even, even, even) : onlyAxes(this.activeGrip.axes, factors);
     return {
       source: this.source,
       anchor: this.activeGrip.anchor.clone(),
@@ -393,7 +391,21 @@ function differInOneAxisAtMost(a: Vector3, b: Vector3): boolean {
 }
 
 function factorsForAxes(axes: number[], factor: number): Vector3 {
-  return new Vector3(axes.includes(0) ? factor : 1, axes.includes(1) ? factor : 1, axes.includes(2) ? factor : 1);
+  return onlyAxes(axes, new Vector3(factor, factor, factor));
+}
+
+/** The factors on these axes, and 1 on the others. */
+function onlyAxes(axes: number[], factors: Vector3): Vector3 {
+  return new Vector3(
+    axes.includes(0) ? factors.x : 1,
+    axes.includes(1) ? factors.y : 1,
+    axes.includes(2) ? factors.z : 1,
+  );
+}
+
+function changesSize(factors: Vector3): boolean {
+  const parts = factors.toArray();
+  return parts.every(Number.isFinite) && parts.some((factor) => Math.abs(factor - 1) >= 1e-12);
 }
 
 function gripForLast(last: LastScale): Grip {
