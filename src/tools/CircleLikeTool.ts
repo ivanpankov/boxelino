@@ -2,6 +2,7 @@ import { Vector3 } from 'three';
 import { type Basis, from2D, to2D } from '../core/geometry';
 import type { Curve } from '../core/Curve';
 import { addPolyline } from '../core/ops/addPolyline';
+import { POINT_EPS } from '../core/tolerance';
 import { parseLength, parseSegments } from '../units/parse';
 import { ShapeTool } from './ShapeTool';
 import type { ToolContext } from './Tool';
@@ -69,8 +70,10 @@ export abstract class CircleLikeTool extends ShapeTool {
     if (!this.start || !this.basis) return false;
     const r = parseLength(text, ctx.units.unit);
     if (r === null || r <= 0) return false;
-    const dir = this.current ? to2D(this.basis, this.current) : { x: 1, y: 0 };
-    const len = Math.hypot(dir.x, dir.y) || 1;
+    const aim = this.current ? to2D(this.basis, this.current) : null;
+    // A pointer still resting on the centre shows no direction: then it is the plane's first axis.
+    const dir = aim && Math.hypot(aim.x, aim.y) > POINT_EPS ? aim : { x: 1, y: 0 };
+    const len = Math.hypot(dir.x, dir.y);
     this.commitAt(from2D(this.basis, { x: (dir.x / len) * r, y: (dir.y / len) * r }));
     return true;
   }

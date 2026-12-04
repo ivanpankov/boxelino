@@ -186,6 +186,39 @@ describe('PolygonTool', () => {
   });
 });
 
+describe('a radius typed with the pointer still on the centre', () => {
+  const planes = [
+    { plane: 'flat', lock: null, along: P(1, 0, 0) },
+    { plane: 'upright, locked with →', lock: 'x', along: P(0, 1, 0) },
+    { plane: 'upright, locked with ←', lock: 'y', along: P(1, 0, 0) },
+  ] as const;
+  const tools = [
+    { name: 'circle', make: () => new CircleTool(), sides: 24 },
+    { name: 'polygon', make: () => new PolygonTool(), sides: 6 },
+  ];
+  const centres = [P(0, 0), P(700, 300)];
+
+  describe.each(tools)('$name', ({ make, sides }) => {
+    it.each(planes)('is drawn on a plane that is $plane', ({ lock, along }) => {
+      for (const centre of centres) {
+        const w = new World('iso');
+        const tool = make();
+        w.use(tool);
+        if (lock) tool.onAction({ type: 'lockAxis', axis: lock });
+        w.click(centre);
+        w.hoverAt(centre); // the app sends the resting pointer's position again after a click
+        expect(tool.onVcbInput('500mm')).toBe(true);
+        expect(w.edges).toHaveLength(sides);
+        const corners = w.faces[0]!.outer.map((v) => v.position);
+        for (const corner of corners) expect(corner.distanceTo(centre)).toBeCloseTo(500, 3);
+        // With no direction to go by, a corner lies along the plane's first axis.
+        const first = centre.clone().addScaledVector(along, 500);
+        expect(Math.min(...corners.map((corner) => corner.distanceTo(first)))).toBeCloseTo(0, 3);
+      }
+    });
+  });
+});
+
 describe('ArcTool', () => {
   it('starts and ends exactly at the clicked points', () => {
     const w = new World('top');
