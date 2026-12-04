@@ -1,7 +1,9 @@
-import { Vector3 } from 'three';
+import { MathUtils, Matrix4, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { drawingBasis } from '../src/core/geometry';
+import { addEdge } from '../src/core/ops/addEdge';
 import { curveEdges } from '../src/core/ops/query';
+import { CameraController } from '../src/render/CameraController';
 import { ArcTool } from '../src/tools/ArcTool';
 import { CircleTool } from '../src/tools/CircleTool';
 import { EraserTool } from '../src/tools/EraserTool';
@@ -303,6 +305,122 @@ describe('Shapes stick their sides to the axes', () => {
     const roofNormal = rectangle!.normal;
     for (const s of sides) expect(Math.abs(s.dot(roofNormal))).toBeLessThan(1e-6);
     for (let i = 0; i < 4; i++) expect(Math.abs(sides[i]!.dot(sides[(i + 1) % 4]!))).toBeLessThan(1e-3);
+  });
+});
+
+describe('Drawing plane', () => {
+  const deg = MathUtils.degToRad;
+
+  /** A world seen as the app first shows it, or from another yaw and elevation, in degrees. */
+  function seen(yaw?: number, elevation?: number) {
+    const w = new World('iso');
+    const start = new CameraController().savedView();
+    w.camera.restoreView(
+      yaw === undefined ? start : { ...w.camera.savedView(), yaw: deg(yaw), elevation: deg(elevation!) },
+    );
+    return w;
+  }
+
+  const vertices = (w: World, entities = w.model.root) => [...entities.vertices.values()].map((v) => v.position);
+  /** The axes along which all these points have one value: the normal of an upright or level shape. */
+  const flatAlong = (points: Vector3[]) =>
+    (['x', 'y', 'z'] as const).filter((axis) => points.every((p) => Math.abs(p[axis] - points[0]![axis]) < 1e-6));
+
+  function rectangle(w: World, from: Vector3, to: Vector3) {
+    w.use(new RectangleTool());
+    w.click(from);
+    w.click(to);
+  }
+
+  it('lays the first rectangle from the starting view flat on the ground', () => {
+    const w = seen();
+    const tool = new RectangleTool();
+    w.use(tool);
+    w.click(P(-1000, -800));
+    w.hoverAt(P(500, 400));
+    expect(tool.onVcbInput('4,3')).toBe(true);
+    const points = vertices(w);
+    expect(points).toHaveLength(4);
+    expect(points.every((p) => Math.abs(p.z) < 1e-6)).toBe(true);
+    const spans = (['x', 'y'] as const).map(
+      (axis) => Math.max(...points.map((p) => p[axis])) - Math.min(...points.map((p) => p[axis])),
+    );
+    expect(spans.map(Math.round)).toEqual([4000, 3000]);
+  });
+
+  it.each([
+    ['circle', () => new CircleTool(), [P(500, 700), P(1100, 900)]],
+    ['polygon', () => new PolygonTool(), [P(500, 700), P(1100, 900)]],
+    ['arc', () => new ArcTool(), [P(500, 700), P(1500, 900), P(900, 1300)]],
+  ] as const)('lays a %s from the isometric view flat on the ground', (_name, make, clicks) => {
+    const w = new World('iso');
+    w.use(make());
+    for (const at of clicks) w.click(at);
+    expect(w.edges.length).toBeGreaterThan(2);
+    expect(flatAlong(vertices(w))).toEqual(['z']);
+    expect(vertices(w)[0]!.z).toBeCloseTo(0, 6);
+  });
+
+  it('stands a rectangle upright from a level view', () => {
+    const w = seen(-90, 0); // looking level along green
+    rectangle(w, P(400, 700), P(1500, 700, 900));
+    expect(flatAlong(vertices(w))).toEqual(['y']);
+  });
+
+  it.each([
+    [14, 'y'],
+    [16, 'z'],
+  ])('counts a view %s° down as level or not (the normal is %s)', (elevation, normal) => {
+    const w = seen(-90, elevation);
+    w.use(new RectangleTool());
+    w.click(P(400, 700));
+    w.click(normal === 'z' ? P(1500, 1600) : P(1500, 700, 900));
+    expect(flatAlong(vertices(w))).toEqual([normal]);
+  });
+
+  it.each([
+    ['on an edge', P(300, 700)],
+    ['on a corner', P(2000, 700)],
+  ])('stands a rectangle started %s upright where green faces the camera most', (_name, from) => {
+    const w = seen();
+    w.draw(P(-2000, 700), P(2000, 700));
+    rectangle(w, from, P(from.x + 1500, 700, 600));
+    expect(w.faces).toHaveLength(1);
+    expect(flatAlong(w.faces[0]!.outer.map((v) => v.position))).toEqual(['y']);
+  });
+
+  it('stands a rectangle started on a corner of a group upright too', () => {
+    const w = seen();
+    const group = w.model.root.addGroup(new Matrix4(), 'Edge');
+    addEdge(group.entities, P(-2000, 700), P(500, 700));
+    w.model.notify(w.model.root.takeChanges());
+    rectangle(w, P(500, 700), P(2000, 700, 600));
+    expect(flatAlong(vertices(w))).toEqual(['y']);
+  });
+
+  it('keeps level with the axes of a tipped group being edited', () => {
+    // Level in the world, but steeply along the group's blue axis, with its red axis facing most.
+    const w = seen(-40, 0);
+    const group = w.model.root.addGroup(new Matrix4().makeRotationX(Math.PI / 2), 'Tipped');
+    addEdge(group.entities, P(-3000, -3000, -500), P(-2500, -3000, -500));
+    w.model.notify(w.model.root.takeChanges());
+    w.model.setContext([group.id]);
+    // The group's ground is the world's x-z plane.
+    rectangle(w, P(300, 0, 200), P(1300, 0, 900));
+    expect(w.model.activeEntities.faces.size).toBe(1);
+    const face = [...w.model.activeEntities.faces.values()][0]!;
+    expect(face.outer.every((v) => Math.abs(v.position.z) < 1e-6)).toBe(true);
+  });
+
+  it.each(['before', 'after'])('takes an arrow lock pressed %s the first click over the level plane', (when) => {
+    const w = seen();
+    const tool = new RectangleTool();
+    w.use(tool);
+    if (when === 'before') tool.onAction({ type: 'lockAxis', axis: 'x' });
+    w.click(P(500, 700));
+    if (when === 'after') tool.onAction({ type: 'lockAxis', axis: 'x' });
+    w.click(P(500, 1700, 900));
+    expect(flatAlong(vertices(w))).toEqual(['x']);
   });
 });
 

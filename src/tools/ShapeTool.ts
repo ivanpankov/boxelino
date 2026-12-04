@@ -12,9 +12,8 @@ export const SHAPE_PICK_FILTER: PickFilter = { vertices: true, edges: true, face
 
 /**
  * Two clicks or one drag, on a shared drawing plane: the first click picks any point and, from it,
- * the plane (the arrow-key lock, else the face under the cursor, else the ground or whichever axis
- * plane faces the camera); the second is constrained to that plane. Esc abandons the shape in
- * progress. Subclasses supply the preview and the commit; Rectangle, Circle, Polygon and Arc extend
+ * the plane (see `pickDrawingPlane`); the second is constrained to that plane. Esc abandons the
+ * shape in progress. Subclasses supply the preview and the commit; Rectangle, Circle, Polygon and Arc extend
  * this.
  */
 export abstract class ShapeTool implements Tool {
@@ -36,6 +35,7 @@ export abstract class ShapeTool implements Tool {
   protected plane: PlaneDef | null = null;
   protected basis: Basis | null = null;
   private faceAtFirstClick: Face | null = null;
+  private startOnModel = false;
   private axisLock: 'x' | 'y' | 'z' | null = null;
   private pressedStart = false;
 
@@ -58,7 +58,7 @@ export abstract class ShapeTool implements Tool {
     const p = e.inference?.point;
     if (!p) return;
     if (!this.start) {
-      this.begin(p, e.pick?.kind === 'face' ? (e.pick.face ?? null) : null);
+      this.begin(p, e);
       this.pressedStart = true;
     } else {
       this.commitAt(p);
@@ -98,10 +98,11 @@ export abstract class ShapeTool implements Tool {
 
   // ----------------------------------------------------------------- helpers
 
-  private begin(p: Vector3, face: Face | null): void {
+  private begin(p: Vector3, e: ToolPointerEvent): void {
     this.start = p.clone();
     this.current = null;
-    this.faceAtFirstClick = face;
+    this.faceAtFirstClick = e.pick?.kind === 'face' ? (e.pick.face ?? null) : null;
+    this.startOnModel = e.inference?.onModel ?? false;
     this.ctx?.inference.clearLocks();
     this.recomputePlane();
   }
@@ -112,7 +113,8 @@ export abstract class ShapeTool implements Tool {
       axisLock: this.axisLock,
       firstPoint: this.start,
       faceAtFirstClick: this.faceAtFirstClick,
-      camera: this.ctx.camera,
+      onModel: this.startOnModel,
+      forward: this.ctx.picker.localForward(),
     });
     this.basis = this.start ? drawingBasis(this.plane.n, this.start) : null;
   }
@@ -151,6 +153,7 @@ export abstract class ShapeTool implements Tool {
     this.plane = null;
     this.basis = null;
     this.faceAtFirstClick = null;
+    this.startOnModel = false;
     this.axisLock = null;
     this.pressedStart = false;
     this.ctx?.overlay.setPreview([], false);

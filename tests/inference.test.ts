@@ -120,6 +120,66 @@ describe('InferenceEngine: points', () => {
   });
 });
 
+describe('InferenceEngine: what is on the model', () => {
+  /** A loose square, a square in a group beside it, and a guide line and point, seen from above. */
+  function mixedWorld() {
+    const w = new World('top', 2000);
+    w.draw(P(0, 500), P(1000, 500), P(1000, 1500), P(0, 1500), P(0, 500));
+    const group = w.model.root.addGroup(new Matrix4().makeTranslation(2000, 0, 0), 'Square');
+    addPolyline(group.entities, [P(0, 500), P(1000, 500), P(1000, 1500), P(0, 1500)], { closed: true });
+    w.history.run('Guides', (e) => {
+      e.addGuideLine(P(0, 2500), new Vector3(1, 0, 0));
+      e.addGuidePoint(P(1500, 3000));
+    });
+    w.model.notify(w.model.root.takeChanges());
+    return w;
+  }
+
+  it.each([
+    ['endpoint', P(1000, 1500)],
+    ['midpoint', P(500, 500)],
+    ['onEdge', P(750, 500)],
+    ['onFace', P(300, 1200)],
+    ['endpoint', P(3000, 1500)], // a corner inside the group
+    ['onEdge', P(2750, 500)], // an edge inside the group
+  ] as const)('a snap of kind %s at %o is', (kind, at) => {
+    const r = infer(mixedWorld(), at);
+    expect([r.kind, r.onModel]).toEqual([kind, true]);
+  });
+
+  it.each([
+    ['ground', P(1500, 1000)],
+    ['endpoint', P(0, 0)], // the origin
+    ['onAxis', P(1500, 0)],
+    ['guide', P(1700, 2500)],
+    ['guidePoint', P(1500, 3000)],
+  ] as const)('a snap of kind %s at %o is not', (kind, at) => {
+    const r = infer(mixedWorld(), at);
+    expect([r.kind, !!r.onModel]).toEqual([kind, false]);
+  });
+
+  it('a crossing is where an edge takes part in it, and not where two guides meet', () => {
+    const w = mixedWorld();
+    w.history.run('Guide', (e) => void e.addGuideLine(P(1700, 0), new Vector3(0, 1, 0)));
+    const guides = infer(w, P(1700, 2500));
+    expect([guides.kind, !!guides.onModel]).toEqual(['intersection', false]);
+    w.history.run('Guide', (e) => void e.addGuideLine(P(750, 0), new Vector3(0, 1, 0)));
+    const edge = infer(w, P(750, 1500));
+    expect([edge.kind, edge.onModel]).toEqual(['intersection', true]);
+  });
+
+  it('a point projected onto a locked line is only where it did not move', () => {
+    const w = mixedWorld();
+    w.inference.lockAxis('x', P(0, 3500));
+    const moved = infer(w, P(1000, 1500), { start: P(0, 3500) });
+    expect([moved.point.y, !!moved.onModel]).toEqual([3500, false]);
+    w.inference.lockAxis('x', P(0, 3500)); // unlocks
+    w.inference.lockAxis('x', P(0, 1500));
+    const there = infer(w, P(1000, 1500), { start: P(0, 1500) });
+    expect([there.kind, there.onModel]).toEqual(['endpoint', true]);
+  });
+});
+
 describe('InferenceEngine: directions from the start point', () => {
   const start = P(0, 0);
 

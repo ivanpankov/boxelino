@@ -70,6 +70,11 @@ export interface InferenceResult {
   vertex?: Vertex;
   /** True when a lock (arrow key or Shift) forced this result. */
   locked?: boolean;
+  /**
+   * Set when the result comes from a point, edge or face of the model, in any container: not from
+   * the empty ground or space, the origin, an axis or a guide.
+   */
+  onModel?: boolean;
 }
 
 export interface InferenceContext {
@@ -124,8 +129,11 @@ const MAX_TRACKED = 2;
 const LINE_RADIUS_FACTOR = 1.6;
 /** Hits further than this many view distances away are not usable as drawing points. */
 const MAX_PLANE_DISTANCES = 50;
-/** When looking nearly horizontally, a horizontal drawing plane is edge-on: use a vertical one. */
-const HORIZONTAL_VIEW = 0.25;
+/**
+ * A view is nearly level when its direction's blue part is smaller than this (about 15° up or down):
+ * a level drawing plane is then close to edge-on, and an upright one is used.
+ */
+export const HORIZONTAL_VIEW = 0.25;
 /** Directions this close to the viewing direction (cosine) are end-on: aiming at them is meaningless. */
 const END_ON = 0.97;
 
@@ -351,13 +359,20 @@ export class InferenceEngine {
     const ray = this.picker.ray(x, y);
     const lineRadius = opts.radius * LINE_RADIUS_FACTOR;
 
-    if (pick.kind === 'vertex' && pick.point) return endpoint(pick.point);
+    if (pick.kind === 'vertex' && pick.point) return onModel(endpoint(pick.point));
 
     if (pick.kind === 'edge' && pick.edge && pick.point) {
       const mid = pick.edge.start.position.clone().add(pick.edge.end.position).multiplyScalar(0.5);
       const s = this.picker.project(mid);
       if (s && Math.hypot(s.x - x, s.y - y) <= opts.radius) {
-        return { point: mid, kind: 'midpoint', shape: 'triangle', role: 'snapPoint', tooltip: 'Midpoint', guides: [] };
+        return onModel({
+          point: mid,
+          kind: 'midpoint',
+          shape: 'triangle',
+          role: 'snapPoint',
+          tooltip: 'Midpoint',
+          guides: [],
+        });
       }
     }
 
@@ -368,7 +383,14 @@ export class InferenceEngine {
     if (center) {
       const s = this.picker.project(center);
       if (s && Math.hypot(s.x - x, s.y - y) <= opts.radius) {
-        return { point: center, kind: 'center', shape: 'circle', role: 'snapPoint', tooltip: 'Center', guides: [] };
+        return onModel({
+          point: center,
+          kind: 'center',
+          shape: 'circle',
+          role: 'snapPoint',
+          tooltip: 'Center',
+          guides: [],
+        });
       }
     }
 
@@ -383,7 +405,14 @@ export class InferenceEngine {
     if (crossing) return crossing;
 
     if (pick.kind === 'edge' && pick.point) {
-      return { point: pick.point, kind: 'onEdge', shape: 'hourglass', role: 'snapOn', tooltip: 'On Edge', guides: [] };
+      return onModel({
+        point: pick.point,
+        kind: 'onEdge',
+        shape: 'hourglass',
+        role: 'snapOn',
+        tooltip: 'On Edge',
+        guides: [],
+      });
     }
 
     const along = this.nearestLine(lines, ray, x, y, lineRadius, pick);
@@ -444,6 +473,8 @@ export class InferenceEngine {
         tooltip: snap.tooltip,
         line: { origin: line.origin, dir },
         guides,
+        // A point projected from somewhere else is no longer on what it was found on.
+        onModel: snap.onModel && point.distanceTo(snap.point) <= INTERSECT_TOL,
       };
     }
     const point = lineRayClosest(line.origin, dir, this.picker.ray(x, y));
@@ -717,17 +748,17 @@ export class InferenceEngine {
     y: number,
     radius: number,
   ): InferenceResult | null {
-    let best: { p: Vector3; d: number; defs: LineDef[] } | null = null;
-    const consider = (p: Vector3 | null, defs: LineDef[]) => {
+    let best: { p: Vector3; d: number; defs: LineDef[]; onEdge: boolean } | null = null;
+    const consider = (p: Vector3 | null, defs: LineDef[], onEdge = false) => {
       if (!p) return;
       const d = this.screenDistance(p, x, y);
-      if (d <= radius && (!best || d < best.d)) best = { p, d, defs };
+      if (d <= radius && (!best || d < best.d)) best = { p, d, defs, onEdge };
     };
 
     if (pick.kind === 'edge' && pick.edge) {
       const { start, end } = pick.edge;
       for (const def of lines) {
-        consider(lineSegmentIntersection(def.origin, def.dir, start.position, end.position), [def]);
+        consider(lineSegmentIntersection(def.origin, def.dir, start.position, end.position), [def], true);
       }
     }
     // Lines from the same origin only meet at that origin, so they are not crossings,
@@ -742,16 +773,17 @@ export class InferenceEngine {
     }
 
     if (!best) return null;
-    const { p, defs } = best as { p: Vector3; defs: LineDef[] };
+    const { p, defs, onEdge } = best as { p: Vector3; defs: LineDef[]; onEdge: boolean };
     // A crossing on a corner is that corner, so the label does not change as the pointer leaves it.
     const corner = this.picker.vertexAt(p);
     if (corner) {
-      const result = endpoint(corner.position.clone());
+      const result = onModel(endpoint(corner.position.clone()));
       return corner.id === -1 ? result : { ...result, vertex: corner };
     }
     return {
       point: p,
       kind: 'intersection',
+      onModel: onEdge,
       shape: 'x',
       role: 'snapPoint',
       tooltip: 'Intersection',
@@ -803,7 +835,20 @@ function endpoint(point: Vector3): InferenceResult {
 }
 
 function onFace(point: Vector3, plane?: { normal: Vector3; d: number }): InferenceResult {
-  return { point, kind: 'onFace', shape: 'diamondOutline', role: 'snapOn', tooltip: 'On Face', plane, guides: [] };
+  return onModel({
+    point,
+    kind: 'onFace',
+    shape: 'diamondOutline',
+    role: 'snapOn',
+    tooltip: 'On Face',
+    plane,
+    guides: [],
+  });
+}
+
+/** Marks a result found on the model's own geometry. */
+function onModel(result: InferenceResult): InferenceResult {
+  return { ...result, onModel: true };
 }
 
 /** True when `p` lies on the line through `origin` with direction `dir`. */

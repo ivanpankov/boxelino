@@ -38,6 +38,7 @@ export class ArcTool implements Tool {
   private plane: PlaneDef | null = null;
   private basis: Basis | null = null;
   private faceAtFirstClick: Face | null = null;
+  private startOnModel = false;
   private axisLock: 'x' | 'y' | 'z' | null = null;
   private tangentDir: Vector3 | null = null;
   private segments = DEFAULT_SEGMENTS;
@@ -65,6 +66,7 @@ export class ArcTool implements Tool {
       this.start = p.clone();
       this.tangentDir = tangentDirectionAt(e.pick?.vertex);
       this.faceAtFirstClick = e.pick?.kind === 'face' ? (e.pick.face ?? null) : null;
+      this.startOnModel = e.inference?.onModel ?? false;
       this.recomputePlane();
     } else if (!this.end) {
       this.end = p.clone();
@@ -158,7 +160,8 @@ export class ArcTool implements Tool {
       axisLock: this.axisLock,
       firstPoint: this.start,
       faceAtFirstClick: this.faceAtFirstClick,
-      camera: this.ctx.camera,
+      onModel: this.startOnModel,
+      forward: this.ctx.picker.localForward(),
     });
     this.basis = this.start ? drawingBasis(this.plane.n, this.start) : null;
   }
@@ -266,6 +269,7 @@ export class ArcTool implements Tool {
     this.plane = null;
     this.basis = null;
     this.faceAtFirstClick = null;
+    this.startOnModel = false;
     this.tangentDir = null;
     this.axisLock = null;
     this.ctx?.overlay.setPreview([], false);
