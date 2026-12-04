@@ -56,13 +56,13 @@ closed solid, which a 3D printer needs. Only the materials on the front of faces
 | STL | read as millimetres, Z up |
 | DXF | ASCII only; reads 3D faces, meshes, and polyface or polygon meshes; uses the drawing's units, or millimetres when it names none |
 | 3DS | has no units: one unit is read as one centimetre |
-| FBX | version 7.0 or later, binary or ASCII; uses its own units and up axis |
+| FBX | version 7.0 or later, binary or ASCII; uses its own units and up axis, and places each model by its transforms |
 
 Triangles that lie flat are joined back into faces, and shallow folds are made smooth. A large
 import shows its progress and can be cancelled. If the size comes out wrong, **Scale** the group.
 
-DWG files cannot be read, because the format is closed. Export the drawing as DXF from the program
-that made it.
+DWG files cannot be read, because the format is closed: the Import dialog offers DWG only to tell
+you so. Export the drawing as DXF from the program that made it.
 
 ## Where your data is kept
 

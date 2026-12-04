@@ -51,8 +51,9 @@ Key: `Q`
 
 Turns the selection, or whatever you click.
 
-1. A protractor follows the pointer and lies flat on the face under it. The arrow keys choose the
-   red, green or blue axis instead.
+1. A protractor follows the pointer and lies flat on the face under it, also on a face of a group
+   or component, so you can turn something about that face's direction. The arrow keys choose the
+   red, green or blue axis instead, before or after you click the center.
 2. Click the center of the turn.
 3. Click a point that gives the starting direction.
 4. Click the new direction, or type the angle in degrees. Near the protractor the angle snaps to
@@ -66,7 +67,8 @@ copying, type another angle to change it, or `3x` or `/3` for several copies aro
 
 ## Align
 
-No key until you [give it one](../preferences.md#keyboard-shortcuts).
+No key until you [give it one](../preferences.md#keyboard-shortcuts); its button follows **Rotate**
+in the palette, and it is in the **Tools** menu.
 
 Turns a group or component so that one of its faces is parallel to another face.
 
@@ -74,11 +76,12 @@ Turns a group or component so that one of its faces is parallel to another face.
    corners, midpoints and edges.
 2. Point at any other face. The group is shown turned; click to accept.
 
-It takes the smallest turn; hold `Shift` to turn the other way round. If the face you click belongs
-to a selected group, all selected groups and components turn together. Align only turns: to bring
-the faces together, **Move** from a point on one to a point on the other. Use **Rotate** to spin the
-group on the face. Loose edges and faces cannot be aligned (make a group first), and neither can a
-locked group.
+It takes the smallest turn; hold `Shift` to turn the other way round. At a right angle, such as a
+floor face to a wall, the face turns to meet the side of the wall you see. If the face you click
+belongs to a selected group, all selected groups and components turn together. Align only turns: to
+bring the faces together, **Move** from a point on one to a point on the other. Use **Rotate** to
+spin the group on the face. Loose edges and faces cannot be aligned (make a group first), and
+neither can a locked group.
 
 ## Scale
 
@@ -88,7 +91,10 @@ Select something, then click one of the grips on the box around it, and click or
 size.
 
 - A corner grip scales evenly. A grip on an edge or a face scales only some directions.
-- The grip that a click would take is orange.
+- The grip that a click would take is orange, and stays orange while you scale with it.
+- Where grips lie straight behind one another, as when you look straight along an axis in parallel
+  projection, the click takes the one that scales the fewest directions: from straight above, a side
+  grip leaves the height alone.
 - Tap or hold `Ctrl` to scale from the center.
 - Hold `Shift` while you set the size with the pointer to switch between even and uneven scaling.
 - Type a factor (`2`), a factor for each axis (`2,1,1`), or a size with its unit (`500mm`). Of the

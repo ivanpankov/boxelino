@@ -41,5 +41,6 @@ The status bar says what is happening:
 | Another Boxelino tab is connected to Claude Code | Close the other tab, or turn the setting off there |
 | A message about different versions | Reload the tab, or restart the server from `/mcp` |
 
-The two talk over port 47321 on your own computer only. To use another port, set it in Preferences
-and in the `boxelino` entry of `.mcp.json`, as `"env": {"BOXELINO_BRIDGE_PORT": "48000"}`.
+The two talk over port 47321 on your own computer only, and only the desktop app and pages served
+from `localhost` or `127.0.0.1` are let in. To use another port, set it in Preferences and in the
+`boxelino` entry of `.mcp.json`, as `"env": {"BOXELINO_BRIDGE_PORT": "48000"}`.

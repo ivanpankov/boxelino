@@ -9,6 +9,16 @@ cuts.
 
 The style is saved with the file. Changing it is not an undo step.
 
+A style decides what is drawn; your [theme](./preferences.md#preferences) decides the colours:
+
+- In both themes, edges are thin dark lines on faces, and hidden and soft edges are grey when
+  **Hidden Geometry** shows them.
+- A line with no face is drawn in ink (dark in the light theme, light in the dark one), so that it
+  shows against the sky and the ground.
+- In the dark theme, faces without a material are toned down, and **Hidden Line** draws dark faces
+  with light edges.
+- The selection is blue and hover a lighter blue, on faces and edges alike.
+
 ## Shadows
 
 **View → Shadows** opens the panel; **View → Shadows On** switches shadows on and off. They are off

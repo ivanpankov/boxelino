@@ -41,7 +41,7 @@ export interface CommandDef {
   label: string;
   /** Where the shortcut sheet and the editor list it. */
   group: string;
-  /** The documented keys (Readme). */
+  /** The documented keys (the user guide's shortcut page). */
   defaults: KeyCombo[];
 }
 

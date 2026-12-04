@@ -18,11 +18,23 @@
 
 Preferences are remembered, and apply to new documents too.
 
+The theme applies at once, to the panels and the 3D view together. With **System**, the default,
+Boxelino is dark when your operating system is, and follows it while open.
+
+The **UI scale** also applies at once. It enlarges or shrinks the menus, toolbars, panels, status
+bar, dialogs, assistant pane and view cube, while the 3D view, its markers and its labels keep their
+size. The panels and the assistant pane keep the widths you set, so at a large scale widen them, or
+scroll.
+
 ## Customize the toolbar
 
-**View → Customize Toolbar…**, or right-click the tool palette. Untick a tool to hide its button.
+**View → Customize Toolbar…**, or right-click the tool palette. Untick a tool to hide its button,
+and tick it to put it back. The palette changes at once, and a group with every tool hidden goes
+with its separator.
+
 **Select** is always shown. A hidden tool still works from its shortcut and from the **Draw** or
-**Tools** menu. **Reset** shows every tool again.
+**Tools** menu; while it is the active tool, no button is highlighted. **Reset** shows every tool
+again. The choice is remembered in this browser, or by the desktop app.
 
 ## Keyboard shortcuts
 

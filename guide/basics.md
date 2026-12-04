@@ -41,7 +41,7 @@ and a label beside it names it.
 | Gold × | Intersection |
 | Hollow pink hourglass | On Edge |
 | Hollow pink diamond | On Face |
-| Short red, green or blue bar | On an axis, or along it from a remembered point |
+| Short red, green or blue bar (a dot when the axis points straight at you) | On an axis, or along it from a remembered point |
 | Grey plus | Guide Point |
 
 The line you are drawing turns red, green or blue when it runs along an axis, and pink when it is

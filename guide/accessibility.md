@@ -13,8 +13,9 @@ the arrow keys, `Home` and `End`.
 | Scene tabs | arrows move, `Enter` or `Space` shows the scene |
 | Materials list | `Enter` or `Space` chooses a material; again, on the chosen one, edits it |
 
-While a control has the focus, the keys it uses are not shortcuts. Click the 3D view to give all
-keys back to it.
+While a control has the focus, the keys it uses (`Space` and `Enter` on a button, and in the places
+above also the arrows, `Home` and `End`) are not shortcuts; other keys still are. Click the 3D view
+to give all keys back to it. A mouse click leaves no focus on a button.
 
 ## What still needs a pointer
 
@@ -32,5 +33,7 @@ their own.
 
 ## Reduced motion
 
-When your system asks for reduced motion, views change at once instead of gliding, a rejected value
-is marked without shaking, and the cursor in the measurements box does not blink.
+When your system asks for reduced motion, view changes (from the view cube, **Zoom Extents**, the
+view presets and the scene tabs) happen at once instead of gliding, a rejected value is marked in
+red without shaking, and the cursor in the measurements box does not blink. Boxelino follows the
+setting while it is open.

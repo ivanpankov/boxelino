@@ -37,13 +37,15 @@ The panel describes the selection:
 
 The panel lists groups, components and section planes as a tree under **Model**.
 
-- The arrow before an item opens or closes it. Items start closed.
+- The arrow before an item opens or closes it. Items start closed, and entering a group or
+  component opens the way to it.
 - Click a name to select the item, and double-click it to edit inside it. Selected items have a
-  filled row, and the item being edited has a bar at its left.
+  filled row, however you selected them, and the Outliner opens and scrolls as needed to show a new
+  selection. The item being edited has a bar at its left.
 - The buttons on a row rename, explode, hide and lock a group or component.
 - Drag an item by its name onto another group to move it inside, or onto **Model** to move it to
-  the top. It stays where it is in the 3D view, and a group left empty is removed. Nothing can be
-  moved into or out of a component's contents or a locked group.
+  the top. It stays where it is in the 3D view, and a group left empty is removed, all in one undo
+  step. Nothing can be moved into or out of a component's contents or a locked group.
 
 A **locked** group cannot be changed until you unlock it.
 

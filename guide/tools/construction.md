@@ -1,8 +1,8 @@
 # Construction tools
 
-**Guides** are dashed helper lines and points. They snap like edges, are never part of a face, and
-are shown or hidden with **Guides** in the view bar. Remove one with the Eraser, or all of them with
-**Delete Guides**.
+**Guides** are dashed helper lines and points. They snap like edges (hold `Shift` to stay on one),
+are never part of a face, and are shown or hidden with **Guides** in the view bar. Remove one with
+the Eraser, or all of them with **Delete Guides**.
 
 ## Offset
 
