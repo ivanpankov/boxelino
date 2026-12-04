@@ -1,3 +1,4 @@
+import { CtrlTap } from './CtrlTap';
 import { type CommandId, type KeyCombo, Keymap } from './Keymap';
 import { ModifierTracker } from './ModifierTracker';
 import { pointerKind, thresholdsFor } from './thresholds';
@@ -30,6 +31,7 @@ interface Gesture {
 
 export class InputManager {
   private readonly modifiers = new ModifierTracker();
+  private readonly tap = new CtrlTap();
   private readonly pointers = new Set<number>();
   private readonly abort = new AbortController();
   private leftDrag: ViewMode | null = null;
@@ -60,6 +62,11 @@ export class InputManager {
     window.addEventListener('keydown', this.onKeyDown, { signal });
     window.addEventListener('keyup', this.onKeyUp, { signal });
     window.addEventListener('blur', this.onBlur, { signal });
+    // A button or the wheel used anywhere while Ctrl is down makes it a held key, not a tap.
+    const interrupt = () => this.tap.interrupt();
+    for (const type of ['pointerdown', 'pointerup', 'wheel'] as const) {
+      window.addEventListener(type, interrupt, { signal, capture: true, passive: true });
+    }
   }
 
   /** What a plain left-button drag does. `null` means it drives the active tool. */
@@ -328,13 +335,18 @@ export class InputManager {
     if (this.recording && !modifierOnly) {
       const record = this.recording;
       this.recording = null;
+      this.tap.interrupt();
       e.preventDefault();
       e.stopPropagation();
       const combo = comboOf(e);
       record(combo.key === 'escape' && !combo.ctrl && !combo.shift && !combo.alt ? null : combo);
       return;
     }
-    if (keyStaysLocal(describeTarget(e.target), key)) return;
+    if (keyStaysLocal(describeTarget(e.target), key)) {
+      this.tap.interrupt();
+      return;
+    }
+    if (!e.repeat) this.tap.down(key, e.timeStamp, !e.shiftKey && !e.altKey && !this.recording);
     if (this.syncModifiers(e)) this.refreshHover();
     if (modifierOnly) return;
     if (this.handleKey(comboOf(e))) e.preventDefault();
@@ -349,10 +361,19 @@ export class InputManager {
   }
 
   private onKeyUp = (e: KeyboardEvent): void => {
-    if (this.syncModifiers(e)) this.refreshHover();
+    const tapped = this.tap.up(e.key, e.timeStamp);
+    const changed = this.syncModifiers(e);
+    if (tapped) {
+      // A tap switches what holding Ctrl means to the tool at work; each tool takes the one it has.
+      this.handler.action({ type: 'toggleCopy' });
+      this.handler.action({ type: 'toggleFromCenter' });
+    }
+    // After the toggle, so that the preview shows it.
+    if (changed || tapped) this.refreshHover();
   };
 
   private onBlur = (): void => {
+    this.tap.interrupt();
     this.modifiers.setHeld({ shift: false, ctrl: false, alt: false });
     this.cancelGesture();
     this.pointers.clear();

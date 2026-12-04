@@ -109,7 +109,8 @@ export class ScaleTool implements Tool {
 
   onAction(action: ToolAction): boolean {
     if (action.type === 'toggleFromCenter') {
-      this.fromCenterOverride = !(this.fromCenterOverride ?? false);
+      // Back off leaves it to the held key again.
+      this.fromCenterOverride = this.fromCenterOverride ? null : true;
       return true;
     }
     if (action.type === 'toggleUniform') {
@@ -170,9 +171,10 @@ export class ScaleTool implements Tool {
   }
 
   statusText(): string {
+    const on = this.fromCenterOverride ? 'From the center (tap Ctrl to stop). ' : '';
     return this.activeGrip
-      ? 'Click or drag a destination, or type a scale factor, per-axis factors, or a target size such as 500mm. Ctrl scales from center; Shift toggles uniform.'
-      : 'Select geometry, then click a bounding-box grip and its destination. Ctrl scales from center; Shift toggles uniform.';
+      ? `${on}Click or drag a destination, or type a scale factor, per-axis factors, or a target size such as 500mm. Ctrl scales from center; Shift toggles uniform.`
+      : `${on}Select geometry, then click a bounding-box grip and its destination. Ctrl scales from center; Shift toggles uniform.`;
   }
 
   vcbLabel(): string {
@@ -374,6 +376,8 @@ export class ScaleTool implements Tool {
   }
 
   private resetOperation(): void {
+    this.fromCenterOverride = null; // a tap of Ctrl lasts for one operation
+    this.uniformOverride = null;
     this.activeGrip = null;
     this.baseGrip = null;
     this.scaleFactor = 1;

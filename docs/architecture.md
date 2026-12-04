@@ -76,7 +76,7 @@ src/
                      transform, transformCurve, autoFold, copy, insertGeometry, offset,
                      followMe, group, component, moveNode, paint, query, triangulate, section, smooth
   commands/          Command (DiffCommand, CompoundCommand, SnapshotCommand), History
-  input/             InputManager, Keymap, ModifierTracker, thresholds, vcbKeys, types
+  input/             InputManager, Keymap, ModifierTracker, CtrlTap, thresholds, vcbKeys, types
   render/            Viewport, CameraController, ModelRenderer, ContainerGeometry, Overlay,
                      Picker, InferenceEngine, inferenceMath, Grid, Axes, Background,
                      SunLight, sun, Style, SectionCuts, thickLines

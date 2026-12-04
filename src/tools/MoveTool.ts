@@ -94,7 +94,8 @@ export class MoveTool implements Tool {
       return true;
     }
     if (action.type === 'toggleCopy') {
-      this.copyOverride = !(this.copyOverride ?? false);
+      // Back off leaves it to the held key again.
+      this.copyOverride = this.copyOverride ? null : true;
       return true;
     }
     if (action.type === 'finish') {
@@ -145,9 +146,10 @@ export class MoveTool implements Tool {
   }
 
   statusText(): string {
+    const on = this.copyOverride ? 'Copy on (tap Ctrl to turn it off). ' : '';
     if (!this.base)
-      return 'Click a point on the selection, then click the destination. Ctrl copies; arrows lock the direction. Type x,y,z or a distance.';
-    return 'Click the destination, or type an offset or distance. Ctrl copies; type 5x or /5 after a copy for an array. Esc cancels.';
+      return `${on}Click a point on the selection, then click the destination. Ctrl copies; arrows lock the direction. Type x,y,z or a distance.`;
+    return `${on}Click the destination, or type an offset or distance. Ctrl copies; type 5x or /5 after a copy for an array. Esc cancels.`;
   }
 
   vcbLabel(): string {
@@ -208,6 +210,7 @@ export class MoveTool implements Tool {
   }
 
   private resetOperation(): void {
+    this.copyOverride = null; // a tap of Ctrl lasts for one operation
     this.source = null;
     this.base = null;
     this.currentOffset.set(0, 0, 0);

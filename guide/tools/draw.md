@@ -24,7 +24,8 @@ otherwise: type, for example, `48s`, before or while drawing (3 to 999).
 Key: `N`
 
 Works like Circle, with 6 sides at first; type `8s` for eight. The radius goes from the center to a
-corner.
+corner. Tap `Ctrl` (press and release it on its own) to measure it to the middle of a side instead,
+and tap again to go back.
 
 ## Arc
 

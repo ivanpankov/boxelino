@@ -1,5 +1,9 @@
 # Modify tools
 
+Several tools do something more with `Ctrl`. You can **hold** it as you click, or **tap** it: press
+and release it on its own. A tap lasts until the step is finished or cancelled, and a second tap
+takes it back. While a tap is in effect, the status bar says so. After a tap you can type the value.
+
 ## Push/Pull
 
 Key: `P`
@@ -17,8 +21,8 @@ level with another merges with it.
 
 - Type another distance right afterwards to replace the last one.
 - Double-click another face to push or pull it by the same distance.
-- Hold `Ctrl` as you click the second time to keep the face you started from, building a new level
-  on top of it. Type the exact distance right afterwards.
+- Tap `Ctrl`, or hold it as you click the second time, to keep the face you started from, building
+  a new level on top of it.
 
 ## Move
 
@@ -32,10 +36,10 @@ Moves the selection, or, with nothing selected, whatever you click.
 
 The arrow keys keep the movement on an axis.
 
-**Copying:** hold `Ctrl` as you click the destination, to leave the original there and put a copy
-at the new place. Right afterwards you can type:
+**Copying:** tap `Ctrl`, or hold it as you click the destination, to leave the original where it is
+and put a copy at the new place. Right after copying you can type:
 
-- a distance, to place the copy exactly;
+- a distance, to move the copy there exactly;
 - `5x`, for five copies that far apart;
 - `/5`, for five copies spread evenly over the distance.
 
@@ -54,8 +58,8 @@ Turns the selection, or whatever you click.
 4. Click the new direction, or type the angle in degrees. Near the protractor the angle snaps to
    steps of 15°.
 
-**Copying:** hold `Ctrl` as you click the new direction to turn a copy. Right afterwards, type the
-exact angle, or `3x` or `/3` for several copies around the center.
+**Copying:** tap `Ctrl`, or hold it as you click the new direction, to turn a copy. Right after
+copying, type another angle to change it, or `3x` or `/3` for several copies around the center.
 
 ## Align
 
@@ -82,6 +86,6 @@ size.
 
 - A corner grip scales evenly. A grip on an edge or a face scales only some directions.
 - The grip that a click would take is orange.
-- Hold `Ctrl` while you set the size with the pointer to scale from the center, and `Shift` to
-  switch between even and uneven scaling.
+- Tap or hold `Ctrl` to scale from the center.
+- Hold `Shift` while you set the size with the pointer to switch between even and uneven scaling.
 - Type a factor (`2`), a factor for each axis (`2,1,1`), or a size with its unit (`500mm`).

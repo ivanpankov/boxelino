@@ -154,7 +154,8 @@ export class RotateTool implements Tool {
       return true;
     }
     if (action.type === 'toggleCopy') {
-      this.copyOverride = !(this.copyOverride ?? false);
+      // Back off leaves it to the held key again.
+      this.copyOverride = this.copyOverride ? null : true;
       return true;
     }
     if (action.type === 'finish') {
@@ -194,13 +195,14 @@ export class RotateTool implements Tool {
   }
 
   statusText(): string {
+    const on = this.copyOverride ? 'Copy on (tap Ctrl to turn it off). ' : '';
     if (!this.center && this.nothingHere)
       return 'Nothing to rotate here. Select what to rotate first, or click on an edge, face, group or component.';
     if (!this.center)
-      return 'Click the rotation centre, then a reference direction and angle. Arrows lock the axis; Ctrl copies.';
+      return `${on}Click the rotation centre, then a reference direction and angle. Arrows lock the axis; Ctrl copies.`;
     if (!this.reference)
-      return 'Click a reference direction in the rotation plane, or type an angle. Arrows lock the axis.';
-    return 'Click the angle or type degrees. Ctrl copies; type 3x or /3 after a copy for a radial array. Esc cancels.';
+      return `${on}Click a reference direction in the rotation plane, or type an angle. Arrows lock the axis.`;
+    return `${on}Click the angle or type degrees. Ctrl copies; type 3x or /3 after a copy for a radial array. Esc cancels.`;
   }
 
   vcbLabel(): string {
@@ -321,6 +323,7 @@ export class RotateTool implements Tool {
   }
 
   private resetOperation(): void {
+    this.copyOverride = null; // a tap of Ctrl lasts for one operation
     this.source = null;
     this.center = null;
     this.reference = null;

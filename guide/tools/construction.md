@@ -34,6 +34,9 @@ Click two points to measure between them. The same two clicks also leave a guide
   distance you click or type;
 - starting on a point makes a guide point where you finish.
 
+To measure without leaving a guide, tap `Ctrl` (press and release it on its own). Tap again to turn
+guides back on. The status bar shows which it is.
+
 **Resizing the whole model:** right after measuring, type the length that the measured distance
 should have. Boxelino asks "Resize the model?" before doing it.
 

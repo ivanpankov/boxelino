@@ -135,8 +135,9 @@ export class PushPullTool implements Tool {
 
   onAction(a: ToolAction): boolean {
     if (a.type === 'toggleCopy') {
-      this.keepOverride = !(this.keepOverride ?? false);
-      this.keepNow = this.keepOverride;
+      // Back off leaves it to the held key again.
+      this.keepOverride = this.keepOverride ? null : true;
+      this.keepNow = this.keepOverride ?? false;
       return true;
     }
     if (a.type === 'finish') {
@@ -177,8 +178,10 @@ export class PushPullTool implements Tool {
   }
 
   statusText(): string {
-    if (this.face) return 'Move to set the distance and click, or type one. Ctrl keeps the starting face. Esc cancels.';
-    return 'Click a face to push or pull it. Double-click repeats the last distance.';
+    const on = this.keepOverride ? 'Keeping the starting face (tap Ctrl to stop). ' : '';
+    if (this.face)
+      return `${on}Move to set the distance and click, or type one. Ctrl keeps the starting face. Esc cancels.`;
+    return `${on}Click a face to push or pull it. Double-click repeats the last distance.`;
   }
 
   vcbLabel(): string {
