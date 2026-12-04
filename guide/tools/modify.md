@@ -58,6 +58,9 @@ Turns the selection, or whatever you click.
 4. Click the new direction, or type the angle in degrees. Near the protractor the angle snaps to
    steps of 15°.
 
+![A box being turned about the middle of its top: a round protractor lies flat there, the box is shown
+at its new angle, and the measurements box reads "Angle 30.0°".](../images/rotate.png)
+
 **Copying:** tap `Ctrl`, or hold it as you click the new direction, to turn a copy. Right after
 copying, type another angle to change it, or `3x` or `/3` for several copies around the center.
 
@@ -90,3 +93,6 @@ size.
 - Hold `Shift` while you set the size with the pointer to switch between even and uneven scaling.
 - Type a factor (`2`), a factor for each axis (`2,1,1`), or a size with its unit (`500mm`). Of the
   factors for each axis, only those the grip scales are used: all three from a corner grip.
+
+![A selected box with Scale: square grips at its corners, at the middle of its edges and at the middle
+of its faces. The corner grip under the pointer is orange.](../images/scale-grips.png)

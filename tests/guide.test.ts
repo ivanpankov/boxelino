@@ -3,8 +3,8 @@
  * shortcuts, and the notices a reader must see. It reads the Markdown as text and needs nothing
  * from the guide's own packages. Whether the prose is true it cannot tell.
  */
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { dirname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { comboLabel, commandsFor } from '../src/input/Keymap';
@@ -86,6 +86,47 @@ describe('guide pages', () => {
     const sidebar = config.slice(config.indexOf('sidebar:'), config.indexOf('search:'));
     const linked = [...sidebar.matchAll(/link: '\/([^']*)'/g)].map((match) => `${match[1] || 'index'}.md`);
     expect(linked.sort()).toEqual(pages().sort());
+  });
+});
+
+/** The pictures a page shows: what stands in for each, and its file as a path below `guide/`. */
+const pictures = (page: string, markdown: string) =>
+  [...markdown.matchAll(/!\[([^\]]*)\]\(([^)\s]+)\)/g)].map(([, alt = '', target = '']) => ({
+    alt: alt.trim(),
+    file: normalize(join(dirname(page), target)),
+  }));
+
+/** The pictures of a page that are not there, or have nothing to stand in for them. */
+const pictureProblems = (page: string, markdown: string) =>
+  pictures(page, markdown).flatMap(({ alt, file }) => [
+    ...(alt ? [] : [`no alternative text: ${file}`]),
+    ...(existsSync(join(GUIDE, file)) ? [] : [`no such picture: ${file}`]),
+  ]);
+
+describe('pictures', () => {
+  const shown = () => pages().flatMap((page) => pictures(page, read(page)));
+
+  it('all exist and have alternative text', () => {
+    expect(pages().flatMap((page) => pictureProblems(page, read(page)))).toEqual([]);
+    // Written as HTML, a picture would escape the check.
+    for (const page of pages()) expect(read(page), page).not.toContain('<img');
+  });
+
+  it('would show a missing picture and a missing alternative text', () => {
+    const page = '![](../images/rotate.png)\n![A teapot.](../images/teapot.png)';
+    expect(pictureProblems('tools/modify.md', page)).toEqual([
+      'no alternative text: images/rotate.png',
+      'no such picture: images/teapot.png',
+    ]);
+  });
+
+  it('are on Getting started', () => {
+    expect(pictures('getting-started.md', read('getting-started.md')).length).toBeGreaterThan(0);
+  });
+
+  it('are all shown on some page: none is left over', () => {
+    const files = readdirSync(join(GUIDE, 'images')).map((name) => join('images', name));
+    expect([...new Set(shown().map(({ file }) => file))].sort()).toEqual(files.sort());
   });
 });
 

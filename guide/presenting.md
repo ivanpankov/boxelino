@@ -30,6 +30,10 @@ one side is only hidden, and cannot be picked. Cut edges are drawn thick.
 3. Type a distance and press `Enter` to move it into the model, or use **Move** (it moves only
    straight in and out). **Rotate** turns it.
 
+![A room with thick walls and no roof, its front cut away by a section plane: the plane is a tinted
+rectangle with a blue outline, the inside of the room shows behind it, and the cut edges of the walls
+and floor are thick.](./images/section-plane.png)
+
 One plane is active at a time in the model, and one inside each group or component. Use **Edit →
 Activate Section Plane** and **Deactivate Section Plane**, or the buttons on its Outliner row, which
 also rename, delete and hide it. **View → Section Planes** shows or hides the planes themselves

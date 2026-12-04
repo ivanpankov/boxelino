@@ -24,6 +24,15 @@ Sweeps a flat shape along a path: a pipe, a moulding or a turned shape.
 2. Select the path's edges.
 3. Choose **Follow Me** and click the face.
 
+Before: the path is selected, and a circle stands upright at its end.
+
+![A path of two straight edges with one corner, selected, and an upright circle around one of its
+ends.](../images/follow-me-before.png)
+
+After a click on the circle: it has been swept along the path into a pipe.
+
+![A round pipe that follows the path round its corner.](../images/follow-me-after.png)
+
 ## Tape Measure
 
 Key: `T`

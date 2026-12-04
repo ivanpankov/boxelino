@@ -178,15 +178,19 @@ const KEY_CODES = {
   ArrowUp: 38,
   ArrowRight: 39,
   ArrowDown: 40,
+  // Their character codes are other keys' virtual codes (44 is Print Screen, 46 is Delete).
+  ',': 188,
+  '.': 190,
 };
 
-/** One key press, as the keyboard would send it. `shift` holds Shift. */
-export async function press(browser, key, { shift = false } = {}) {
-  const character = key.length === 1 ? key : key === 'Enter' ? '\r' : undefined;
+/** One key press, as the keyboard would send it. `ctrl` and `shift` hold those keys. */
+export async function press(browser, key, { ctrl = false, shift = false } = {}) {
+  // With Ctrl held a key types nothing.
+  const character = ctrl ? undefined : key.length === 1 ? key : key === 'Enter' ? '\r' : undefined;
   const virtual = KEY_CODES[key] ?? key.toUpperCase().charCodeAt(0);
   const code =
     key === ' ' ? 'Space' : key.length === 1 ? (/\d/.test(key) ? `Digit${key}` : `Key${key.toUpperCase()}`) : key;
-  const base = { key, code, windowsVirtualKeyCode: virtual, modifiers: shift ? 8 : 0 };
+  const base = { key, code, windowsVirtualKeyCode: virtual, modifiers: (ctrl ? 2 : 0) | (shift ? 8 : 0) };
   await browser.send('Input.dispatchKeyEvent', {
     ...base,
     type: character ? 'keyDown' : 'rawKeyDown',

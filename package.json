@@ -19,6 +19,7 @@
     "test": "vitest run",
     "bench": "node bench/index.mjs",
     "icons": "node scripts/make-icons.mjs",
+    "guide:screenshots": "node scripts/guide-screenshots.mjs",
     "check:a11y": "node scripts/a11y-check.mjs",
     "desktop:shell": "node electron/build.mjs",
     "desktop": "npm run build && npm run desktop:shell && node electron/run.mjs",

@@ -18,14 +18,21 @@ Around the 3D view are:
 - the **status bar** at the bottom, which says what the current tool expects next, and at its right
   end the **measurements box**, which shows sizes and takes the ones you type.
 
+![The empty app: menu bar and view bar at the top, the tool palette on the left, the 3D view with the
+axes, the view cube and the hint in the middle, the Entity Info, Outliner, Materials and Tags panels on
+the right, and the status bar with the measurements box at the bottom.](./images/app-start.png)
+
 ## 1. Draw the floor
 
 1. Press `R`, or choose **Rectangle** in the tool palette.
-2. Click on the ground, a little left of the middle in the lower half of the view. That is the
+2. Click on the ground, a little right of the middle in the lower half of the view. That is the
    first corner.
-3. Move the pointer up and to the right, so that the rectangle opens out. It lies flat on the
+3. Move the pointer up and to the left, so that the rectangle opens out. It lies flat on the
    ground.
 4. Type `4,3` and press `Enter`.
+
+![The rectangle's outline lying on the ground, opened up and to the left of the first corner. The
+measurements box at the bottom right reads "Size 4,3", not yet entered.](./images/getting-started-rectangle.png)
 
 You now have a face 4 m by 3 m. You did not need to click in the measurements box: typing a number
 goes there by itself.
@@ -37,8 +44,13 @@ goes there by itself.
 3. Click it, then move the pointer up. The face follows, and the walls appear.
 4. Type `2.5` and press `Enter`.
 
+![The face being pulled up into a low box. The measurements box at the bottom right reads "Distance
+2.5", not yet entered.](./images/getting-started-push-pull.png)
+
 That is a box 4 m long, 3 m wide and 2.5 m high. It is bigger than the starting view: press `Shift+Z`
 to see all of it.
+
+![The finished box, seen whole from above one of its corners.](./images/getting-started-box.png)
 
 ## 3. Type exact sizes
 
