@@ -1,0 +1,87 @@
+# Modify tools
+
+## Push/Pull
+
+Key: `P`
+
+Turns a face into a solid, or cuts into one.
+
+1. Move the pointer over a face. It turns orange.
+2. Click it, or press on it.
+3. Move the pointer along the face's direction, then click again or release. Or type the distance
+   and press `Enter`; a negative distance goes the other way.
+
+The distance starts at zero where you clicked, and snaps to the height of points and edges
+elsewhere. Pushing into a solid stops at its far side and cuts an opening there. A face pushed
+level with another merges with it.
+
+- Type another distance right afterwards to replace the last one.
+- Double-click another face to push or pull it by the same distance.
+- Hold `Ctrl` as you click the second time to keep the face you started from, building a new level
+  on top of it. Type the exact distance right afterwards.
+
+## Move
+
+Key: `M`
+
+Moves the selection, or, with nothing selected, whatever you click.
+
+1. Click a point to move from.
+2. Click where that point should go (or drag from one to the other). Or type a distance, or an
+   offset such as `1,0,0`.
+
+The arrow keys keep the movement on an axis.
+
+**Copying:** hold `Ctrl` as you click the destination, to leave the original there and put a copy
+at the new place. Right afterwards you can type:
+
+- a distance, to place the copy exactly;
+- `5x`, for five copies that far apart;
+- `/5`, for five copies spread evenly over the distance.
+
+All of it undoes in one step.
+
+## Rotate
+
+Key: `Q`
+
+Turns the selection, or whatever you click.
+
+1. A protractor follows the pointer and lies flat on the face under it. The arrow keys choose the
+   red, green or blue axis instead.
+2. Click the center of the turn.
+3. Click a point that gives the starting direction.
+4. Click the new direction, or type the angle in degrees. Near the protractor the angle snaps to
+   steps of 15°.
+
+**Copying:** hold `Ctrl` as you click the new direction to turn a copy. Right afterwards, type the
+exact angle, or `3x` or `/3` for several copies around the center.
+
+## Align
+
+No key until you [give it one](../preferences.md#keyboard-shortcuts).
+
+Turns a group or component so that one of its faces is parallel to another face.
+
+1. Click a face of the group. The point you click stays where it is, and snaps to the face's
+   corners, midpoints and edges.
+2. Point at any other face. The group is shown turned; click to accept.
+
+It takes the smallest turn; hold `Shift` to turn the other way round. If the face you click belongs
+to a selected group, all selected groups and components turn together. Align only turns: to bring
+the faces together, **Move** from a point on one to a point on the other. Use **Rotate** to spin the
+group on the face. Loose edges and faces cannot be aligned (make a group first), and neither can a
+locked group.
+
+## Scale
+
+Key: `S`
+
+Select something, then click one of the grips on the box around it, and click or type to set the new
+size.
+
+- A corner grip scales evenly. A grip on an edge or a face scales only some directions.
+- The grip that a click would take is orange.
+- Hold `Ctrl` while you set the size with the pointer to scale from the center, and `Shift` to
+  switch between even and uneven scaling.
+- Type a factor (`2`), a factor for each axis (`2,1,1`), or a size with its unit (`500mm`).

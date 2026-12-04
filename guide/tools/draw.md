@@ -1,0 +1,37 @@
+# Draw tools
+
+These tools draw on a [drawing plane](../basics.md#the-drawing-plane): the face you start on, or a
+plane you lock with an arrow key. From the starting view, press `↑` to draw flat on the ground.
+
+## Rectangle
+
+Key: `R`
+
+Click one corner, then the opposite one, or press, drag and release. The sides follow the axes.
+
+In the measurements box, type `4,3` for a width and a height. One value alone sets the width, and
+the pointer sets the height. A negative value goes the other way.
+
+## Circle
+
+Key: `C`
+
+Click the center, then click again or type the radius. A circle has 24 sides unless you say
+otherwise: type, for example, `48s`, before or while drawing (3 to 999).
+
+## Polygon
+
+Key: `N`
+
+Works like Circle, with 6 sides at first; type `8s` for eight. The radius goes from the center to a
+corner.
+
+## Arc
+
+Key: `A`
+
+Click the start, then the end, then a third point that the arc bulges through.
+
+In the measurements box, while setting the third point, type the height of the bulge, or `2r` for a
+radius of 2. Type, for example, `24s` for the number of pieces (12 at first). The arc snaps when it
+is tangent to an edge at the start point, and when it is a half circle.
