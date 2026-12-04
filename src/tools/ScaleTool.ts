@@ -24,11 +24,18 @@ interface Grip {
   uniform: boolean;
 }
 
-interface LastScale {
+interface Scale {
   source: TransformSource;
   anchor: Vector3;
   axes: number[];
+  /** Whether it scales evenly, which a single factor typed again does too. */
+  even: boolean;
   factors: Vector3;
+}
+
+interface LastScale extends Scale {
+  /** The size before the scale, which a size typed again is measured against. */
+  size: Vector3;
 }
 
 /** Scales selected geometry with screen-picked bounding-box grips and typed factors/lengths. */
@@ -132,14 +139,12 @@ export class ScaleTool implements Tool {
     let factors: Vector3 | null = null;
     let perAxis = false;
     if (length !== null) {
-      const grip = this.activeGrip ?? (this.lastScale && gripForLast(this.lastScale));
-      const bounds = this.bounds(this.source ?? this.lastScale?.source);
-      const axis = grip?.axes[0];
-      if (!bounds || !grip || axis === undefined) return false;
-      const size = bounds.max.getComponent(axis) - bounds.min.getComponent(axis);
-      if (size <= 0) return false;
-      const factor = length / size;
-      factors = factorsForAxes(grip.axes, factor);
+      // Typed again after a scale, a size still counts from the size before it.
+      const size = this.activeGrip ? this.bounds()?.getSize(new Vector3()) : this.lastScale?.size;
+      const axis = (this.activeGrip ?? this.lastScale)?.axes[0];
+      if (!size || axis === undefined || size.getComponent(axis) <= 0) return false;
+      const factor = length / size.getComponent(axis);
+      factors = new Vector3(factor, factor, factor);
     } else {
       const parts = text.split(',').map((part) => Number(part.trim()));
       if (!parts.length || parts.some((value) => !Number.isFinite(value))) return false;
@@ -152,14 +157,12 @@ export class ScaleTool implements Tool {
     if (!this.activeGrip) {
       const last = this.lastScale;
       if (!last || ctx.history.undoLabel !== 'Scale') return false;
-      const updated = { ...last, factors };
+      const updated = { ...last, factors: appliedFactors(last.axes, factors, last.even && !perAxis) };
       const ok = ctx.history.replaceLast('Scale', (entities) => this.apply(entities, updated));
       if (ok) this.lastScale = updated;
       return ok;
     }
-    // Three typed factors name their axes themselves, so even scaling does not override them.
-    const uniform = !perAxis && (this.uniformOverride ?? this.uniformActive);
-    return this.commit(this.lastScaleFromGrip(factors, uniform));
+    return this.commit(this.scaleFromGrip(factors, perAxis));
   }
 
   cancel(): void {
@@ -342,31 +345,33 @@ export class ScaleTool implements Tool {
       this.resetOperation();
       return false;
     }
+    const size = this.bounds(saved.source)?.getSize(new Vector3()) ?? new Vector3();
     const ok = ctx.history.run('Scale', (entities) => this.apply(entities, saved));
-    if (ok) this.lastScale = saved;
+    if (ok) this.lastScale = { ...saved, size };
     this.resetOperation();
     this.refreshGrips();
     return ok;
   }
 
-  private pointedScale(): LastScale | null {
-    return this.lastScaleFromGrip(new Vector3(this.scaleFactor, this.scaleFactor, this.scaleFactor));
+  private pointedScale(): Scale | null {
+    return this.scaleFromGrip(new Vector3(this.scaleFactor, this.scaleFactor, this.scaleFactor));
   }
 
-  /** Even scaling takes the factor of the grip's first axis; otherwise only the grip's axes scale. */
-  private lastScaleFromGrip(factors: Vector3, uniform = this.uniformActive): LastScale | null {
+  /** The scale of the active grip by these factors; `perAxis` when one was typed for each axis. */
+  private scaleFromGrip(factors: Vector3, perAxis = false): Scale | null {
     if (!this.source || !this.activeGrip) return null;
-    const even = factors.getComponent(this.activeGrip.axes[0]!);
-    const applied = uniform ? new Vector3(even, even, even) : onlyAxes(this.activeGrip.axes, factors);
+    const axes = [...this.activeGrip.axes];
+    const even = this.uniformOverride ?? this.uniformActive;
     return {
       source: this.source,
       anchor: this.activeGrip.anchor.clone(),
-      axes: [...this.activeGrip.axes],
-      factors: applied,
+      axes,
+      even,
+      factors: appliedFactors(axes, factors, even && !perAxis),
     };
   }
 
-  private apply(entities: ToolContext['model']['root'], scale: LastScale): void {
+  private apply(entities: ToolContext['model']['root'], scale: Scale): void {
     applyTransform(entities, scale.source, [scaleMatrix(scale.anchor, scale.factors)], {
       copy: false,
       sections: 'keep',
@@ -390,12 +395,13 @@ function differInOneAxisAtMost(a: Vector3, b: Vector3): boolean {
   return [0, 1, 2].filter((axis) => a.getComponent(axis) !== b.getComponent(axis)).length <= 1;
 }
 
-function factorsForAxes(axes: number[], factor: number): Vector3 {
-  return onlyAxes(axes, new Vector3(factor, factor, factor));
-}
-
-/** The factors on these axes, and 1 on the others. */
-function onlyAxes(axes: number[], factors: Vector3): Vector3 {
+/**
+ * What a grip on these axes scales by: evenly, the factor of its first axis everywhere; otherwise
+ * each axis's own factor on the grip's axes, and 1 on the others. Three typed factors name their
+ * axes themselves, so they are never applied evenly.
+ */
+function appliedFactors(axes: number[], factors: Vector3, even: boolean): Vector3 {
+  if (even) return new Vector3().setScalar(factors.getComponent(axes[0]!));
   return new Vector3(
     axes.includes(0) ? factors.x : 1,
     axes.includes(1) ? factors.y : 1,
@@ -406,14 +412,4 @@ function onlyAxes(axes: number[], factors: Vector3): Vector3 {
 function changesSize(factors: Vector3): boolean {
   const parts = factors.toArray();
   return parts.every(Number.isFinite) && parts.some((factor) => Math.abs(factor - 1) >= 1e-12);
-}
-
-function gripForLast(last: LastScale): Grip {
-  return {
-    point: last.anchor.clone(),
-    axes: last.axes,
-    factors: last.factors.clone(),
-    anchor: last.anchor.clone(),
-    uniform: false,
-  };
 }

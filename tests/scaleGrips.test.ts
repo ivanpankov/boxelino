@@ -82,6 +82,35 @@ describe('Typed scale factors', () => {
   it('takes a size along a blue grip while Shift scales evenly', () => {
     expect(typed('top', '500mm', true)).toEqual({ accepted: true, size: [500, 500, 500] });
   });
+
+  it.each([
+    ['face', '2', '3', [3000, 1000, 1000]],
+    ['edge', '2', '3', [3000, 3000, 1000]],
+    ['corner', '2', '3', [3000, 3000, 3000]],
+    ['face', '2', '3,4,5', [3000, 1000, 1000]],
+    ['corner', '2', '1,2,1', [1000, 2000, 1000]],
+    ['face', '2', '500mm', [500, 1000, 1000]],
+    ['face', '500mm', '1500mm', [1500, 1000, 1000]],
+    ['top', '2', '500mm', [1000, 1000, 500]],
+    ['corner', '2', '3000mm', [3000, 3000, 3000]],
+  ] as const)('from the %s grip, %s typed again as %s replaces the scale', (grip, first, again, expected) => {
+    const { w, tool } = cube('iso');
+    w.click(grips[grip]);
+    expect(tool.onVcbInput(first)).toBe(true);
+    expect(tool.onVcbInput(again)).toBe(true);
+    expect(size(w)).toEqual(expected);
+    w.history.undo();
+    expect(size(w)).toEqual([1000, 1000, 1000]);
+  });
+
+  it('stays even when typed again after a face grip scaled evenly with Shift', () => {
+    const { w, tool } = cube('iso');
+    w.click(grips.face);
+    w.hoverAt(grips.face, SHIFT);
+    tool.onVcbInput('2');
+    tool.onVcbInput('3');
+    expect(size(w)).toEqual([3000, 3000, 3000]);
+  });
 });
 
 /** The highlight of the active scale grip. */
