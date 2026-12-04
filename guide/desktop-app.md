@@ -28,11 +28,16 @@ npm run desktop        # builds the app and opens it in a window
 npm run desktop:build  # makes installers for your system, in release/
 ```
 
-| System | You get | Notes |
-| --- | --- | --- |
-| Linux | `release/boxelino_<version>_amd64.deb` and `release/Boxelino-<version>.AppImage` | Install the `.deb` with `sudo apt install ./release/boxelino_<version>_amd64.deb`; it registers `.boxe` files with Boxelino. The AppImage runs without installing (`chmod +x` it first) and registers nothing; it needs `libfuse2`, or start it with `APPIMAGE_EXTRACT_AND_RUN=1`. |
-| Windows | `release\Boxelino Setup <version>.exe` | Build on Windows itself. The installer suggests installing for you only, and lets you choose otherwise and pick the folder. It registers `.boxe` files with Boxelino. |
-| macOS | a `.dmg` | Configured, but never tried. |
+What you get depends on the system you build on:
+
+- **Linux:** `release/boxelino_<version>_amd64.deb` and `release/Boxelino-<version>.AppImage`.
+  Install the `.deb` with `sudo apt install ./release/boxelino_<version>_amd64.deb`; it registers
+  `.boxe` files with Boxelino. The AppImage runs without installing (`chmod +x` it first) and
+  registers nothing; it needs `libfuse2`, or start it with `APPIMAGE_EXTRACT_AND_RUN=1`.
+- **Windows:** `release\Boxelino Setup <version>.exe`. Build on Windows itself. The installer
+  suggests installing for you only, and lets you choose otherwise and pick the folder. It registers
+  `.boxe` files with Boxelino.
+- **macOS:** a `.dmg`. Configured, but never tried.
 
 The installers are not signed. If Windows says "Windows protected your PC" for a downloaded
 installer, choose **More info**, then **Run anyway**; for an installer you built yourself it does

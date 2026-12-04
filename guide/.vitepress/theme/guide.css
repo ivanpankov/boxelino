@@ -1,0 +1,40 @@
+/* Corrections to VitePress's default theme, so that the guide can be read and worked by keyboard. */
+
+/* Contrast: text needs 4.5:1 in both themes. */
+
+/* The third grey (code language labels, the search box's placeholder) is too faint for text. */
+:root,
+.dark {
+  --vp-c-text-3: var(--vp-c-text-2);
+  --vp-button-brand-hover-bg: #3451b2;
+  --vp-button-brand-active-bg: #3451b2;
+}
+
+html:not(.dark) {
+  --vp-button-brand-bg: var(--vp-c-brand-2);
+}
+
+/* The colour of a link under the pointer. */
+.dark {
+  --vp-c-brand-2: #c4caff;
+}
+
+/* The "#" before a search result. */
+.VPLocalSearchBox .titles .title-icon {
+  opacity: 1;
+}
+
+/* Keyboard: below this width the side menu slides off the page; closed, its links must not take focus. */
+@media (max-width: 959.98px) {
+  .VPSidebar:not(.open) {
+    visibility: hidden;
+  }
+}
+
+/* Reduced motion: the theme switch insists on its own transitions. */
+@media (prefers-reduced-motion: reduce) {
+  html .VPSwitch.VPSwitch.VPSwitch.VPSwitch,
+  html .VPSwitch.VPSwitch.VPSwitch.VPSwitch * {
+    transition: none !important;
+  }
+}

@@ -13,63 +13,69 @@ const icon = readFileSync(new URL('../../src/assets/app-icon-small.svg', import.
  */
 const OPEN_APP = { text: 'Open Boxelino', link: '/app/', target: '_self' };
 
+/** Every page of the guide, in its groups. */
+const PAGES = [
+  {
+    text: 'Start here',
+    items: [
+      { text: 'Home', link: '/' },
+      { text: 'Getting started', link: '/getting-started' },
+      { text: 'The basics', link: '/basics' },
+    ],
+  },
+  {
+    text: 'Tools',
+    items: [
+      { text: 'Basic', link: '/tools/basic' },
+      { text: 'Draw', link: '/tools/draw' },
+      { text: 'Modify', link: '/tools/modify' },
+      { text: 'Construction', link: '/tools/construction' },
+      { text: 'Annotation', link: '/tools/annotation' },
+      { text: 'Materials', link: '/tools/materials' },
+      { text: 'Camera', link: '/tools/camera' },
+    ],
+  },
+  {
+    text: 'Your model',
+    items: [
+      { text: 'Organising', link: '/organising' },
+      { text: 'Presenting', link: '/presenting' },
+      { text: 'Files', link: '/files' },
+    ],
+  },
+  {
+    text: 'Claude',
+    items: [
+      { text: 'AI assistant', link: '/ai-assistant' },
+      { text: 'Claude Code', link: '/claude-code' },
+    ],
+  },
+  {
+    text: 'Reference',
+    items: [
+      { text: 'Preferences', link: '/preferences' },
+      { text: 'Accessibility', link: '/accessibility' },
+      { text: 'Desktop app', link: '/desktop-app' },
+      { text: 'Keyboard shortcuts', link: '/shortcuts' },
+    ],
+  },
+];
+
 export default defineConfig({
   base: BASE,
   lang: 'en-US',
   title: 'Boxelino',
   titleTemplate: ':title | Boxelino user guide',
   description: 'The user guide for Boxelino, a push/pull 3D modeller that runs in the browser.',
+  // Code colours that keep 4.5:1 on the code blocks, comments included.
+  markdown: { theme: { light: 'github-light-high-contrast', dark: 'github-dark-high-contrast' } },
   // Snippets that pages include; not pages of their own.
   srcExclude: ['parts/**'],
   head: [['link', { rel: 'icon', type: 'image/svg+xml', href: `data:image/svg+xml,${encodeURIComponent(icon)}` }]],
   themeConfig: {
-    nav: [OPEN_APP],
-    sidebar: [
-      {
-        text: 'Start here',
-        items: [
-          { text: 'Home', link: '/' },
-          { text: 'Getting started', link: '/getting-started' },
-          { text: 'The basics', link: '/basics' },
-        ],
-      },
-      {
-        text: 'Tools',
-        items: [
-          { text: 'Basic', link: '/tools/basic' },
-          { text: 'Draw', link: '/tools/draw' },
-          { text: 'Modify', link: '/tools/modify' },
-          { text: 'Construction', link: '/tools/construction' },
-          { text: 'Annotation', link: '/tools/annotation' },
-          { text: 'Materials', link: '/tools/materials' },
-          { text: 'Camera', link: '/tools/camera' },
-        ],
-      },
-      {
-        text: 'Your model',
-        items: [
-          { text: 'Organising', link: '/organising' },
-          { text: 'Presenting', link: '/presenting' },
-          { text: 'Files', link: '/files' },
-        ],
-      },
-      {
-        text: 'Claude',
-        items: [
-          { text: 'AI assistant', link: '/ai-assistant' },
-          { text: 'Claude Code', link: '/claude-code' },
-        ],
-      },
-      {
-        text: 'Reference',
-        items: [
-          { text: 'Preferences', link: '/preferences' },
-          { text: 'Accessibility', link: '/accessibility' },
-          { text: 'Desktop app', link: '/desktop-app' },
-          { text: 'Keyboard shortcuts', link: '/shortcuts' },
-        ],
-      },
-    ],
+    // The front page has no side menu, so the same list is also in the top bar of every page.
+    nav: [{ text: 'Contents', items: PAGES }, OPEN_APP],
+    sidebar: PAGES,
     search: { provider: 'local' },
     socialLinks: [{ icon: 'github', link: 'https://github.com/ivanpankov/boxelino' }],
   },

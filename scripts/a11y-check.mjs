@@ -1,6 +1,6 @@
 // `npm run check:a11y`: checks the built app in headless Chromium for what unit tests, which have no
-// DOM, cannot see. Run `npm run build` first. It exits 1 when a check fails. Set CHROME_PATH to use
-// another Chromium.
+// DOM, cannot see. Run `npm run build` first, and for the user guide's section also in guide/. It
+// exits 1 when a check fails. Set CHROME_PATH to use another Chromium.
 //
 //   npm run check:a11y                       every section
 //   npm run check:a11y -- toolbar keyboard   only the sections whose id or title has one of these words
@@ -10,6 +10,7 @@
 //   npm run check:a11y -- --list             the sections, and the themes each runs in
 import { readFileSync } from 'node:fs';
 import { forcedColorChecks, uiScaleChecks } from './a11y-display.mjs';
+import { guideChecks } from './a11y-guide.mjs';
 import { keyboardChecks, mouseChecks } from './a11y-keyboard.mjs';
 import { motionChecks } from './a11y-motion.mjs';
 import { nameChecks } from './a11y-names.mjs';
@@ -222,7 +223,7 @@ function byRegion(stops) {
 // ---------------------------------------------------------------- sections
 
 /**
- * Each section runs in a fresh browser. Most check behaviour that is the same in either theme and run
+ * Each section runs in a fresh browser, with the app open unless it has a site of its own. Most check behaviour that is the same in either theme and run
  * in the light one; `bothThemes` marks those that look at colours or pixels.
  * `run({ browser, check, checkNames, log, theme })`.
  */
@@ -285,6 +286,13 @@ const SECTIONS = [
     run: ({ browser, check, theme }) =>
       uiScaleChecks({ browser, check, chooseScale, reopen: () => reload(browser), theme }),
   },
+  {
+    id: 'guide',
+    title: 'User guide',
+    bothThemes: true,
+    ownSite: true,
+    run: ({ browser, check, checkNames, theme }) => guideChecks({ browser, check, checkNames, theme }),
+  },
 ];
 
 // ---------------------------------------------------------------- command line
@@ -321,7 +329,7 @@ if (!chosen.length) {
 
 const server = await serve();
 
-/** Runs a section in a fresh browser with the app open and returns its report and failure count. */
+/** Runs a section in a fresh browser and returns its report and failure count. */
 async function runSection(section, theme) {
   const lines = [];
   let failures = 0;
@@ -344,7 +352,7 @@ async function runSection(section, theme) {
         deviceScaleFactor: 1,
         mobile: false,
       });
-    await openApp(browser, server.url, { 'boxelino.theme': theme });
+    if (!section.ownSite) await openApp(browser, server.url, { 'boxelino.theme': theme });
     await section.run({ browser, check, checkNames, log, theme });
     check(`${section.title} (${theme}): no page errors`, !browser.errors.length, browser.errors.join('\n'));
   } catch (error) {

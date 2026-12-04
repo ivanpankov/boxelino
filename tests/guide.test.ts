@@ -83,9 +83,12 @@ function shortcutProblems(markdown: string): string[] {
 describe('guide pages', () => {
   it('are all in the navigation, and the navigation names no other', () => {
     const config = read('.vitepress/config.mts');
-    const sidebar = config.slice(config.indexOf('sidebar:'), config.indexOf('search:'));
-    const linked = [...sidebar.matchAll(/link: '\/([^']*)'/g)].map((match) => `${match[1] || 'index'}.md`);
+    const list = config.slice(config.indexOf('const PAGES'), config.indexOf('export default'));
+    const linked = [...list.matchAll(/link: '\/([^']*)'/g)].map((match) => `${match[1] || 'index'}.md`);
     expect(linked.sort()).toEqual(pages().sort());
+    // The side menu, and the top bar's Contents for the front page, which has no side menu.
+    expect(config).toContain('sidebar: PAGES');
+    expect(config).toContain("{ text: 'Contents', items: PAGES }");
   });
 });
 

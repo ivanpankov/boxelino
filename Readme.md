@@ -21,7 +21,8 @@ npm run typecheck
 npm run lint        # oxlint (correctness rules; `lint:fix` applies the safe fixes)
 npm run format     # Prettier (`format:check` only reports), then the linter's fixes
 npm run build      # static build in dist/
-npm run check:a11y # accessibility checks on the built app in headless Chromium (run build first);
+npm run check:a11y # accessibility checks on the built app and user guide in headless Chromium (run
+                   # build first, here and in guide/);
                    # `-- toolbar` runs only matching sections, `-- --list` lists them, `--theme=dark`, `--jobs=N`;
                    # CHROME_PATH picks the browser, else Playwright's cached Chromium; A11Y_SHOTS=<folder> keeps screenshots
 npm run guide:screenshots  # redraws the user guide's pictures in guide/images/ from the built app (run
