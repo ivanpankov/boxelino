@@ -37,7 +37,7 @@ Claude Code can build in the open tab through the same tools, over the MCP serve
 
 ## Desktop app
 
-The same build also runs as a desktop app in Electron. What it does differently, and what to expect from its unsigned installers, is in the guide's [Desktop app](guide/desktop-app.md) page.
+The same build also runs as a desktop app in Electron, with Windows and Linux installers on the [releases page](https://github.com/ivanpankov/boxelino/releases/latest). What it does differently, and what to expect from its unsigned installers, is in the guide's [Desktop app](guide/desktop-app.md) page.
 
 ```sh
 npm run desktop        # builds the app and opens it in a window
