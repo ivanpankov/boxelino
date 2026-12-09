@@ -126,6 +126,45 @@ describe('Push/Pull tool', () => {
     expect(other.w.faces).toHaveLength(6);
   });
 
+  it('a typed distance with a sign is along the normal, as the footer shows it', () => {
+    // The pointer pushed into the solid (footer -300), and -300 typed is the same push, not a pull.
+    const pushed = boxSetup();
+    pushed.w.click(P(500, 500, 1000));
+    side(pushed.w);
+    pushed.w.hoverAt(P(500, 500, 700));
+    expect(pushed.tool.vcbValue()).toBe(pushed.w.units.format(-300));
+    expect(pushed.tool.onVcbInput('-0.3')).toBe(true);
+    expect(topFace(pushed.w, 700)).toBeDefined();
+
+    // A plus sign pulls out even when the pointer went into the solid; no sign follows the pointer.
+    const pulled = boxSetup();
+    pulled.w.click(P(500, 500, 1000));
+    side(pulled.w);
+    pulled.w.hoverAt(P(500, 500, 700));
+    expect(pulled.tool.onVcbInput('+0.3')).toBe(true);
+    expect(topFace(pulled.w, 1300)).toBeDefined();
+
+    const plain = boxSetup();
+    plain.w.click(P(500, 500, 1000));
+    side(plain.w);
+    plain.w.hoverAt(P(500, 500, 700));
+    expect(plain.tool.onVcbInput('0.3')).toBe(true);
+    expect(topFace(plain.w, 700)).toBeDefined();
+  });
+
+  it('a signed distance typed right after a push replaces it along the normal', () => {
+    const { w, tool } = boxSetup();
+    w.click(P(500, 500, 1000));
+    side(w);
+    w.hoverAt(P(500, 500, 700));
+    w.click(P(500, 500, 700)); // pushed 300 into the solid
+    expect(topFace(w, 700)).toBeDefined();
+    expect(tool.onVcbInput('-0.5')).toBe(true);
+    expect(topFace(w, 500)).toBeDefined();
+    expect(tool.onVcbInput('+0.5')).toBe(true);
+    expect(topFace(w, 1500)).toBeDefined();
+  });
+
   it('replaces the last push with a distance typed right after it', () => {
     const { w, tool } = setup();
     w.click(P(500, 500, 0));

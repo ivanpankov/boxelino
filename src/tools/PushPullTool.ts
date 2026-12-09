@@ -148,18 +148,20 @@ export class PushPullTool implements Tool {
   }
 
   /**
-   * A distance in the direction the pointer pushed (along the normal before it has moved); a
-   * minus sign pushes the other way. Right after a push it replaces that push.
+   * A distance. A value with a sign is along the face's normal, as the footer shows it (`-10` pushes
+   * into the solid, `+10` pulls out); one without follows the direction the pointer pushed (along
+   * the normal before it has moved). Right after a push it replaces that push.
    */
   onVcbInput(text: string): boolean {
     const ctx = this.ctx;
     if (!ctx) return false;
     const parsed = ctx.units.parse(text);
     if (parsed === null || parsed === 0) return false;
-    if (this.face) return this.commit((Math.sign(this.distance) || 1) * parsed, this.keepNow);
+    const signed = /^\s*[+-]/.test(text);
+    if (this.face) return this.commit(signed ? parsed : (Math.sign(this.distance) || 1) * parsed, this.keepNow);
     const last = this.last;
     if (!last || ctx.history.undoLabel !== LABEL) return false;
-    const distance = (Math.sign(last.distance) || 1) * parsed;
+    const distance = signed ? parsed : (Math.sign(last.distance) || 1) * parsed;
     const ok = ctx.history.replaceLast(LABEL, (entities) => this.apply(entities, last.faceId, distance, last.keep));
     if (ok) this.last = { ...last, distance };
     return ok;

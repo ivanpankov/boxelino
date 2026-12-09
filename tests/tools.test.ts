@@ -441,6 +441,28 @@ describe('transform tools', () => {
     expect(w.model.root.vertices.get(cornerId)!.position.distanceTo(P(1000, 1000))).toBeLessThan(1e-6);
   });
 
+  it('a typed angle turns the way the footer shows it, as the pointer does', () => {
+    const turn = (how: 'pointer' | 'typed', degrees: number) => {
+      const w = selectedSquare();
+      const tool = new RotateTool();
+      w.use(tool);
+      const cornerId = [...w.model.root.vertices.values()].find((v) => v.position.equals(P(1000, 0)))!.id;
+      w.click(P(500, 500));
+      w.click(P(1500, 500));
+      if (how === 'pointer') {
+        w.hoverAt(P(500, 500 - 1000)); // a quarter turn clockwise seen from above
+        expect(tool.vcbValue()).toBe('-90.0°');
+        w.click(P(500, 500 - 1000));
+      } else {
+        expect(tool.onVcbInput(String(degrees))).toBe(true);
+      }
+      return w.model.root.vertices.get(cornerId)!.position.clone();
+    };
+    const byPointer = turn('pointer', -90);
+    expect(turn('typed', -90).distanceTo(byPointer)).toBeLessThan(1e-6);
+    expect(turn('typed', 90).distanceTo(byPointer)).toBeGreaterThan(1);
+  });
+
   it('creates a radial copy array in one undo step', () => {
     const w = selectedSquare();
     const tool = new RotateTool();
