@@ -256,6 +256,7 @@ describe('reading and drawing tools', () => {
     const position = s.history.position;
     const before = state(s.model);
     await s.call('get_model_summary');
+    await s.call('list_textures');
     for (const kind of ['faces', 'edges', 'groups', 'instances', 'materials']) await s.call('list_entities', { kind });
     expect(await s.call('get_selection')).toEqual({
       faces: [face],
@@ -495,6 +496,7 @@ describe('the tool list', () => {
     expect(AGENT_TOOLS.map((t) => t.name)).toEqual([
       'get_model_summary',
       'list_entities',
+      'list_textures',
       'get_selection',
       'find_faces',
       'draw_lines',
@@ -644,5 +646,161 @@ describe('result text', () => {
   it('leaves an image out of the text', () => {
     const image = { mediaType: 'image/png' as const, base64: 'AAAA', width: 2, height: 1 };
     expect(resultText({ ok: true, value: { captured: true }, image })).toBe('{"captured":true}');
+  });
+});
+
+// ------------------------------------------------------------------------------------------------
+
+describe('textures for agents', () => {
+  type Listed = {
+    count: number;
+    textures: { id: string; name: string; group: string; width: number; height: number; color: string }[];
+  };
+  type Item = {
+    id: string;
+    texture?: string;
+    texture_width?: number;
+    texture_height?: number;
+    texture_turned?: boolean;
+  };
+  const items = async (s: Setup) => (await s.call<{ items: Item[] }>('list_entities', { kind: 'materials' })).items;
+
+  it('Listing textures: 26 with ids, the same list every time, and the model unchanged', async () => {
+    const s = setup();
+    const position = s.history.position;
+    const before = state(s.model);
+    const first = await s.call<Listed>('list_textures');
+    expect(first.count).toBe(26);
+    expect(first.textures.map((t) => t.id)).toEqual(expect.arrayContaining(['oak', 'red-brick']));
+    expect(first.textures[0]).toEqual({
+      id: 'oak',
+      name: 'Oak',
+      group: 'Wood',
+      width: expect.any(Number),
+      height: expect.any(Number),
+      color: expect.stringMatching(/^#[0-9a-f]{6}$/),
+    });
+    expect(await s.call('list_textures')).toEqual(first);
+    expect(s.history.position).toBe(position);
+    expect(state(s.model)).toBe(before);
+  });
+
+  it('Oak floor: a textured material, painted on a face, is one undo step and white by default', async () => {
+    const s = setup();
+    const face = (await s.call('draw_rectangle', { corner: [0, 0, 0], side_a: [3000, 0, 0], side_b: [0, 2000, 0] }))
+      .created.faces[0]!.id;
+    const made = await s.call<EditReport & { material: string }>('create_material', {
+      name: 'Oak floor',
+      texture: 'oak',
+    });
+    s.history.undo(); // the whole reply is one step
+    expect(s.model.registry.materials.has(made.material)).toBe(false);
+    s.history.redo();
+    const oak = s.model.registry.materials.get(made.material)!;
+    expect(oak).toMatchObject({ name: 'Oak floor', color: '#ffffff', opacity: 1 });
+    expect(oak.texture).toMatchObject({ pattern: 'oak' });
+    expect(oak.texture).not.toHaveProperty('turned');
+    await s.call('paint', { material: made.material, faces: [face] });
+    expect(s.model.root.faces.get(face)!.frontMaterial).toBe(made.material);
+    s.history.undo();
+    s.history.undo();
+    expect(s.model.registry.materials.has(made.material)).toBe(false);
+  });
+
+  it('Larger bricks, turned: size and turn are kept', async () => {
+    const s = setup();
+    const { material } = await s.call<{ material: string }>('create_material', {
+      name: 'Big brick',
+      texture: 'red-brick',
+      texture_width: 430,
+      texture_height: 130,
+      texture_turned: true,
+    });
+    expect(s.model.registry.materials.get(material)!.texture).toEqual({
+      pattern: 'red-brick',
+      width: 430,
+      height: 130,
+      turned: true,
+    });
+  });
+
+  it('a colour with a texture tints it', async () => {
+    const s = setup();
+    const { material } = await s.call<{ material: string }>('create_material', {
+      name: 'Dark oak',
+      texture: 'oak',
+      color: '#808080',
+    });
+    expect(s.model.registry.materials.get(material)!.color).toBe('#808080');
+  });
+
+  it('Unknown texture: the message says how to list the textures and nothing is added', async () => {
+    const s = setup();
+    const before = state(s.model);
+    const message = await s.fail('create_material', { name: 'Plastic', texture: 'plastic' });
+    expect(message).toContain('There is no texture "plastic"');
+    expect(message).toContain('list_textures');
+    expect(state(s.model)).toBe(before);
+  });
+
+  it('No colour and no texture, a size without a texture, and a size of zero are errors that change nothing', async () => {
+    const s = setup();
+    const before = state(s.model);
+    expect(await s.fail('create_material', { name: 'Nothing' })).toMatch(/colour .* or a texture is needed/);
+    expect(await s.fail('create_material', { name: 'Sized', color: '#ff0000', texture_width: 300 })).toMatch(
+      /needs a texture/,
+    );
+    expect(await s.fail('create_material', { name: 'Flat', texture: 'oak', texture_width: 0 })).toMatch(
+      /width must be above zero/,
+    );
+    expect(await s.fail('create_material', { name: 'Neg', texture: 'oak', texture_height: -5 })).toMatch(
+      /height must be above zero/,
+    );
+    expect(state(s.model)).toBe(before);
+  });
+
+  it('Same again returns the first material; a name taken by a different texture fails and names it', async () => {
+    const s = setup();
+    const first = await s.call<{ material: string }>('create_material', { name: 'Oak floor', texture: 'oak' });
+    const count = s.model.registry.materials.size;
+    const second = await s.call<{ material: string; changed: boolean }>('create_material', {
+      name: 'Oak floor',
+      texture: 'oak',
+    });
+    expect(second).toMatchObject({ material: first.material, changed: false });
+    expect(s.model.registry.materials.size).toBe(count);
+    const before = state(s.model);
+    const message = await s.fail('create_material', { name: 'Oak floor', texture: 'walnut' });
+    expect(message).toContain(first.material);
+    expect(await s.fail('create_material', { name: 'Oak floor', texture: 'oak', texture_width: 100 })).toContain(
+      first.material,
+    );
+    expect(await s.fail('create_material', { name: 'Oak floor', texture: 'oak', texture_turned: true })).toContain(
+      first.material,
+    );
+    expect(state(s.model)).toBe(before);
+  });
+
+  it('Reading materials: a textured one shows its texture, size and turn, a plain one none', async () => {
+    const s = setup();
+    await s.call('create_material', { name: 'Oak floor', texture: 'oak', texture_turned: true });
+    const plain = (await s.call<{ material: string }>('create_material', { name: 'Red', color: '#ff0000' })).material;
+    const listed = await items(s);
+    const oak = listed.find((m) => m.texture === 'oak')!;
+    expect(oak).toMatchObject({
+      texture: 'oak',
+      texture_turned: true,
+      texture_width: expect.any(Number),
+      texture_height: expect.any(Number),
+    });
+    expect(listed.find((m) => m.id === plain)).not.toHaveProperty('texture');
+  });
+
+  it('the chat describes the calls', () => {
+    const f = (mm: number) => `${mm}`;
+    expect(describeCall('list_textures', {}, f)).toBe('List the textures');
+    expect(describeCall('create_material', { name: 'Oak floor', texture: 'oak' }, f)).toBe(
+      'New material "Oak floor" (oak)',
+    );
   });
 });

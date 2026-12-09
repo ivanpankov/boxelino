@@ -21,6 +21,10 @@ export const WORKING_NOTES = `How geometry behaves
 - Ids belong to the container being edited. Use enter_context to edit inside a group and leave_context when done.
 - Editing tools report the faces they created, with normals and centres. Use those ids rather than guessing, and find_faces or list_entities for others. After an error, or when the person may have changed the model, read it again before editing.
 
+Materials
+- Textures (woods, brick, tile, stone, plaster, metal, fabric) come from a library of generated patterns. list_textures gives their ids, names and the size of one repeat in mm. Make a material with create_material (a texture id, optionally its size and a quarter turn; leave the colour out, or any other colour tints the texture), paint it with paint, then look at the result with capture_view.
+- Plain colours need no texture: create_material with a colour. list_entities with kind materials shows what the model already has, and a name already in use gives back the material that has it.
+
 How to work
 - For anything more than a step or two, say the plan and the main dimensions in a sentence or two, then build.
 - When a build or a major step is done, check it: set_view (iso, zoom_extents) and capture_view. Fix what looks wrong. Do not capture after every call.

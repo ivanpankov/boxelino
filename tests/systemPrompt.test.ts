@@ -5,10 +5,11 @@ import { BRIDGE_INSTRUCTIONS, SYSTEM_PROMPT, WORKING_NOTES } from '../src/agent/
 describe('system prompt and bridge instructions', () => {
   it('keeps the in-app system prompt byte-identical to the recorded text', () => {
     // Recorded from the single-string prompt on 2026-11-21, before WORKING_NOTES was split out, and
-    // again on 2026-12-03, when only the product name in it had changed.
-    expect(SYSTEM_PROMPT.length).toBe(1992);
+    // again on 2026-12-03, when only the product name in it had changed, and on 2026-12-09, when the
+    // Materials note (textures) was added to WORKING_NOTES.
+    expect(SYSTEM_PROMPT.length).toBe(2593);
     expect(createHash('sha256').update(SYSTEM_PROMPT).digest('hex')).toBe(
-      '23100a5c8a09442564a6d0975bdf3de06246c181f8fd6db7de1d25b5b9eeb0fc',
+      'f00672b9d08911c033f3c4da7745e37e1337a3ab54df516ec2786b29f1d236e0',
     );
     expect(SYSTEM_PROMPT).toContain(WORKING_NOTES);
   });
@@ -17,6 +18,14 @@ describe('system prompt and bridge instructions', () => {
     expect(BRIDGE_INSTRUCTIONS).toContain(WORKING_NOTES);
     expect(BRIDGE_INSTRUCTIONS).toContain('millimetres');
     expect(BRIDGE_INSTRUCTIONS).toContain('Z is up');
+  });
+
+  it('tells both hosts that textures exist and how to use them, with no per-session data', () => {
+    for (const text of [SYSTEM_PROMPT, BRIDGE_INSTRUCTIONS]) {
+      for (const word of ['list_textures', 'create_material', 'paint', 'capture_view']) expect(text).toContain(word);
+    }
+    const notes = WORKING_NOTES.slice(WORKING_NOTES.indexOf('Materials\n'), WORKING_NOTES.indexOf('How to work'));
+    expect(notes).not.toMatch(/\d{4}-\d{2}-\d{2}|m\d+\b/); // no date, no material id
   });
 
   it('tells the bridge client to read the selection and the edit context itself', () => {

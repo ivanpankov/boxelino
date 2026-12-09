@@ -4,6 +4,7 @@ import type { ChangeSet, Entities } from '../core/Entities';
 import type { Edge } from '../core/Edge';
 import type { Face } from '../core/Face';
 import { drawingBasis, from2D } from '../core/geometry';
+import { isPatternTexture, type Texture } from '../core/Material';
 import type { Model } from '../core/Model';
 import { addPolyline } from '../core/ops/addPolyline';
 import { followMe } from '../core/ops/followMe';
@@ -12,6 +13,7 @@ import { paintFaces } from '../core/ops/paint';
 import { maxPushDistance, pushPull } from '../core/ops/pushPull';
 import { connectedGeometry, containerBounds, faceArea, verticesOf } from '../core/ops/query';
 import type { ViewPreset } from '../render/CameraController';
+import { TEXTURES, textureInfo } from '../textures/catalogue';
 import type { ToolPreferences } from '../tools/Tool';
 import {
   applyTransform,
@@ -350,15 +352,76 @@ export class ModelApi {
 
   // ------------------------------------------------------------------ materials
 
-  /** Adds a material, or returns the one that already has this name. */
-  createMaterial(name: string, color: string, opacity = 1): EditReport & { material: string } {
-    if (!/^#[0-9a-fA-F]{6}$/.test(color)) throw new ToolError('The colour must look like #rrggbb');
+  /** The texture library, in its fixed order. Reads only. */
+  listTextures() {
+    return {
+      count: TEXTURES.length,
+      textures: TEXTURES.map((t) => ({
+        id: t.id,
+        name: t.name,
+        group: t.group,
+        width: t.width,
+        height: t.height,
+        color: t.color,
+      })),
+    };
+  }
+
+  /**
+   * Adds a material, or returns the one that already has this name. With a library texture the colour
+   * is optional (white shows the texture as it is) and the size of one repeat and a quarter turn can be
+   * given. A name that is taken by a material without that texture, size or turn is an error that names
+   * the existing material, so nothing is silently reused for something it is not.
+   */
+  createMaterial(
+    name: string,
+    color: string | undefined,
+    opacity = 1,
+    texture?: { pattern?: string; width?: number; height?: number; turned?: boolean },
+  ): EditReport & { material: string } {
     if (!name.trim()) throw new ToolError('The name must not be empty');
+    const asked = texture?.pattern !== undefined;
+    if (!asked && (texture?.width !== undefined || texture?.height !== undefined || texture?.turned !== undefined))
+      throw new ToolError('A texture size or turn needs a texture: give the texture id as well');
+    if (color === undefined && !asked) throw new ToolError('A colour (#rrggbb) or a texture is needed');
+    if (color !== undefined && !/^#[0-9a-fA-F]{6}$/.test(color))
+      throw new ToolError('The colour must look like #rrggbb');
+    const info = asked ? textureInfo(texture.pattern!) : undefined;
+    if (asked && !info)
+      throw new ToolError(`There is no texture "${texture.pattern}". list_textures shows the textures there are`);
+    for (const [label, value] of [
+      ['width', texture?.width],
+      ['height', texture?.height],
+    ] as const)
+      if (value !== undefined && !(value > 0 && Number.isFinite(value)))
+        throw new ToolError(`The texture ${label} must be above zero (mm)`);
+
     const existing = [...this.model.registry.materials.values()].find((m) => m.name === name);
-    if (existing) return { ...emptyReport(`Material "${name}" already exists`), material: existing.id };
+    if (existing) {
+      const have = existing.texture && isPatternTexture(existing.texture) ? existing.texture : undefined;
+      const differs =
+        asked &&
+        (have?.pattern !== texture.pattern ||
+          (texture.width !== undefined && have?.width !== texture.width) ||
+          (texture.height !== undefined && have?.height !== texture.height) ||
+          (texture.turned === true && !have?.turned));
+      if (differs)
+        throw new ToolError(
+          `A material named "${name}" already exists (${existing.id}) without that texture, size or turn. Paint with ${existing.id}, or choose another name`,
+        );
+      return { ...emptyReport(`Material "${name}" already exists`), material: existing.id };
+    }
+
+    const made: Texture | undefined = info && {
+      pattern: info.id,
+      width: texture!.width ?? info.width,
+      height: texture!.height ?? info.height,
+      ...(texture!.turned && { turned: true as const }),
+    };
     let id = '';
     const report = this.edit('New Material', (e) => {
-      id = e.addMaterial(name, color.toLowerCase(), opacity).id;
+      id = e.addMaterial(name, (color ?? '#ffffff').toLowerCase(), opacity).id;
+      if (made) e.updateMaterial(id, { texture: made });
     });
     return { ...report, note: `Created material ${id}`, material: id };
   }
@@ -575,6 +638,14 @@ export class ModelApi {
           name: m.name,
           color: m.color,
           opacity: m.opacity,
+          ...(m.texture && isPatternTexture(m.texture)
+            ? {
+                texture: m.texture.pattern,
+                texture_width: m.texture.width,
+                texture_height: m.texture.height,
+                texture_turned: m.texture.turned === true,
+              }
+            : m.texture && { texture: 'image (not drawn)' }),
         }));
     }
   }

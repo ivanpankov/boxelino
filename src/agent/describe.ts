@@ -17,6 +17,8 @@ export function describeCall(name: string, input: unknown, format: (mm: number) 
       return 'Read the model summary';
     case 'list_entities':
       return `List ${str('kind') ?? 'entities'}`;
+    case 'list_textures':
+      return 'List the textures';
     case 'get_selection':
       return 'Read the selection';
     case 'find_faces':
@@ -64,7 +66,7 @@ export function describeCall(name: string, input: unknown, format: (mm: number) 
     case 'leave_context':
       return 'Close the group being edited';
     case 'create_material':
-      return `New material${named('name')}`;
+      return `New material${named('name')}${str('texture') ? ` (${str('texture')})` : ''}`;
     case 'paint':
       return `Paint ${target(i)} with ${str('material') ?? '?'}`;
     case 'set_view':

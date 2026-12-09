@@ -110,7 +110,7 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
   {
     name: 'list_entities',
     description:
-      'Lists faces (id, normal, centre, area, materials), edges (id, ends), groups and component instances (id, name, bounds, material) or materials (id, name, colour, opacity) of the container being edited, a page at a time.',
+      'Lists faces (id, normal, centre, area, materials), edges (id, ends), groups and component instances (id, name, bounds, material) or materials (id, name, colour, opacity, and for a textured one its texture id, size and turn) of the container being edited, a page at a time.',
     input_schema: object(
       {
         kind: string('What to list', KINDS),
@@ -120,6 +120,13 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
       ['kind'],
     ),
     run: (api, i) => api.list(i.kind as EntityKind, i.offset as number | undefined, i.limit as number | undefined),
+  },
+  {
+    name: 'list_textures',
+    description:
+      'Lists the texture library: for each texture its id (use it with create_material), name, group, the size of one repeat (width and height in mm) and its average colour. The same list every time; it does not change the model.',
+    input_schema: object({}),
+    run: (api) => api.listTextures(),
   },
   {
     name: 'get_selection',
@@ -360,16 +367,26 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
   {
     name: 'create_material',
     description:
-      'Creates a material with a name, a colour and an opacity, and returns its id (or the id of the material that already has that name).',
+      'Creates a material and returns its id (or the id of the material that already has that name). Give a colour, or a texture from list_textures (the colour then defaults to white, so the texture shows as it is; any other colour tints it). A texture can have the size of one repeat in mm and a quarter turn. Paint the material with paint afterwards.',
     input_schema: object(
       {
-        name: string('Material name, e.g. "Oak"'),
-        color: string('Colour as #rrggbb, e.g. "#b5835a"'),
+        name: string('Material name, e.g. "Oak floor"'),
+        color: string('Colour as #rrggbb, e.g. "#b5835a". Required without a texture'),
         opacity: number('1 is opaque, 0 fully transparent (default 1)', { minimum: 0, maximum: 1 }),
+        texture: string('Texture id from list_textures, e.g. "oak" or "red-brick"'),
+        texture_width: number("Width of one repeat of the texture in mm (default: the texture's own)"),
+        texture_height: number("Height of one repeat of the texture in mm (default: the texture's own)"),
+        texture_turned: boolean('Turn the texture a quarter turn (90 degrees)'),
       },
-      ['name', 'color'],
+      ['name'],
     ),
-    run: (api, i) => api.createMaterial(i.name as string, i.color as string, i.opacity as number | undefined),
+    run: (api, i) =>
+      api.createMaterial(i.name as string, i.color as string | undefined, i.opacity as number | undefined, {
+        pattern: i.texture as string | undefined,
+        width: i.texture_width as number | undefined,
+        height: i.texture_height as number | undefined,
+        turned: i.texture_turned as boolean | undefined,
+      }),
   },
   {
     name: 'paint',
