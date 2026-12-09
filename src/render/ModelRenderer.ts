@@ -21,6 +21,7 @@ import {
 import type { EditPreview, PreviewSpec } from './EditPreview';
 import { DEFAULT_STYLE, type Style, cloneStyle, sameStyle } from './Style';
 import { SectionCuts } from './SectionCuts';
+import { TextureLibrary } from './TextureLibrary';
 import { setEdgeColors } from './edgePalette';
 import type { Edge } from '../core/Edge';
 import { LIGHT, type ViewportPalette } from './theme';
@@ -84,6 +85,8 @@ export class ModelRenderer {
   /** Section planes are drawn with a translucent fill; X-ray and hidden line styles keep only the border. */
   fillSectionPlanes = true;
 
+  /** The textures faces are drawn with, shared by every container and material set. */
+  private readonly textures = new TextureLibrary();
   private readonly materialSets = new Map<string, MaterialSet>();
   /** The colour a painted group or instance gives each material set's unpainted faces, for a theme change. */
   private readonly inheritedOf = new WeakMap<MaterialSet, FaceMaterial>();
@@ -359,7 +362,8 @@ export class ModelRenderer {
     const container = changes.container ?? this.model.root;
     const geometry = this.geometries.get(container) ?? (container === this.model.root ? this.rootGeometry : null);
     geometry?.update(changes);
-    // A material's colour is baked into the face colours of every container that might use it.
+    // A material's colour and texture are baked into the faces of every container that might use it.
+    if (changes.changedMaterials.size || changes.reset) this.textures.release(this.model.registry.materials);
     if (changes.changedMaterials.size) for (const g of this.geometries.values()) g.rebuild();
     const structural =
       changes.reset ||
@@ -403,7 +407,7 @@ export class ModelRenderer {
         this.materialSet(false),
         (edge) => this.isShown(edge),
         this.chunkLook(),
-        { palette: this.palette },
+        { palette: this.palette, textures: this.textures },
       );
       this.geometries.set(entities, geometry);
     }
@@ -419,11 +423,16 @@ export class ModelRenderer {
     const inherited: FaceMaterial | undefined =
       inheritedId && !plain ? this.model.registry.materials.get(inheritedId) : undefined;
     const clip = planes.map((p) => `${p.normal.toArray().join(',')},${p.constant}`).join(';');
-    const key = `${dimmed ? 'd' : 'n'}|${inherited ? `${inherited.color}|${inherited.opacity}` : ''}|${clip}`;
+    // A textured material gives its set the textured variant of the face material (its size and turn are in the library's table, not here).
+    const inheritedSlot = inherited ? this.textures.slotFor(inherited) : 0;
+    const key = `${dimmed ? 'd' : 'n'}|${inherited ? `${inherited.color}|${inherited.opacity}${inheritedSlot ? `|t${inheritedSlot}` : ''}` : ''}|${clip}`;
     this.usedSets.add(key);
     let set = this.materialSets.get(key);
     if (!set) {
-      set = buildMaterialSet(dimmed, inherited, planes, this.look(), this.resolution, this.palette);
+      set = buildMaterialSet(dimmed, inherited, planes, this.look(), this.resolution, this.palette, {
+        uniforms: this.textures.uniforms,
+        inheritedSlot,
+      });
       if (inherited) this.inheritedOf.set(set, inherited);
       this.materialSets.set(key, set);
     }
@@ -644,7 +653,12 @@ export class ModelRenderer {
       this.materialSet(false),
       (edge) => this.isShown(edge),
       this.chunkLook(),
-      { pickable: false, palette: this.palette, isLoose: (edge) => this.isLooseInModel(edge) },
+      {
+        pickable: false,
+        palette: this.palette,
+        isLoose: (edge) => this.isLooseInModel(edge),
+        textures: this.textures,
+      },
     );
     geometry.paint(this.selection, this.hover);
     return geometry;

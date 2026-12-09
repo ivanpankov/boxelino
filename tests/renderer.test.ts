@@ -7,6 +7,7 @@ import {
   LineSegments,
   Matrix4,
   Mesh,
+  MeshLambertMaterial,
   ShaderLib,
   Vector3,
   type BufferAttribute,
@@ -33,7 +34,14 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { P, World, colorsOf } from './helpers';
 import { transformVertices } from '../src/core/ops/transform';
 import { ContainerGeometry, buildMaterialSet, indexArrayFor } from '../src/render/ContainerGeometry';
-import { SIDE_FLAGS, patchTwoSided, twoSidedFaceMaterial, twoSidedUniforms } from '../src/render/twoSidedFaces';
+import {
+  SIDE_FLAGS,
+  patchTwoSided,
+  texturedSideMaterial,
+  twoSidedFaceMaterial,
+  twoSidedUniforms,
+} from '../src/render/twoSidedFaces';
+import { TextureLibrary } from '../src/render/TextureLibrary';
 import { EDGE_COLOR_INDEX, EDGE_PALETTE, patchEdgeDrop, patchEdgePalette } from '../src/render/edgePalette';
 import { DARK, LIGHT } from '../src/render/theme';
 import { Overlay } from '../src/render/Overlay';
@@ -926,6 +934,91 @@ describe('double-sided face shader', () => {
       expect(shader.fragmentShader).toContain('#include <clipping_planes_fragment>');
       expect(Object.keys(shader.uniforms).sort()).toEqual(['backColor', 'frontColor', 'plainOpacity']);
       expect(shader.uniforms.frontColor).toBe(twoSidedUniforms(m)!.frontColor);
+    }
+  });
+
+  /** FNV-1a of a shader's source, to pin it. */
+  const fnv = (source: string): string => {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < source.length; i++) h = Math.imul(h ^ source.charCodeAt(i), 0x01000193) >>> 0;
+    return h.toString(16).padStart(8, '0');
+  };
+  const patched = (basic: boolean, textured: boolean) => {
+    const lib = basic ? ShaderLib.basic : ShaderLib.lambert;
+    const shader = {
+      vertexShader: lib.vertexShader,
+      fragmentShader: lib.fragmentShader,
+      uniforms: {} as Record<string, { value: unknown }>,
+    };
+    const m = twoSidedFaceMaterial({
+      basic,
+      front: 0xf3f1ec,
+      back: 0xa9b6c8,
+      opacity: 1,
+      plainOpacity: 1,
+      transparent: false,
+      clippingPlanes: [],
+      polygonOffset: { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 },
+      ...(textured && { textured: { uniforms: new TextureLibrary(1).uniforms, plainSlot: 3 } }),
+    });
+    m.onBeforeCompile(shader as never, undefined as never);
+    return { shader, material: m };
+  };
+
+  it('leaves the plain face shader exactly as it was before textures, and gives it no sampler', () => {
+    // Hashes of the patched Lambert and Basic sources before textures were added.
+    expect(fnv(patched(false, false).shader.vertexShader)).toBe('a6f3d5cb');
+    expect(fnv(patched(false, false).shader.fragmentShader)).toBe('b03f154d');
+    expect(fnv(patched(true, false).shader.vertexShader)).toBe('cb45dda9');
+    expect(fnv(patched(true, false).shader.fragmentShader)).toBe('9ee3c35e');
+    const plain = patched(false, false);
+    expect(plain.shader.fragmentShader).not.toContain('sampler2DArray textureArray');
+    expect(plain.shader.vertexShader).not.toContain('slots');
+    expect(Object.keys(plain.shader.uniforms)).not.toContain('textureArray');
+    expect(plain.material.customProgramCacheKey()).toBe('boxelino-two-sided-faces');
+  });
+
+  it('patches the textured variant too: the library, the slots, a separate program', () => {
+    for (const basic of [false, true]) {
+      const { shader, material } = patched(basic, true);
+      expect(shader.vertexShader).toContain('attribute vec4 slots;');
+      expect(shader.vertexShader).toContain('vTexPosition = position;');
+      expect(shader.fragmentShader).toContain('uniform sampler2DArray textureArray;');
+      expect(shader.fragmentShader).toContain('texelFetch( slotTable');
+      expect(shader.fragmentShader).toContain('uniform float plainSlot;');
+      // A side with no material of its own takes the group's slot, one with its own takes its vertex slot.
+      expect(shader.fragmentShader).toContain('plain > 0.5 ? plainSlot : ( gl_FrontFacing ? vSlots.x : vSlots.y )');
+      // A solid (Push/Pull target, tinted) side keeps its colour.
+      expect(shader.fragmentShader).toContain('slot > 0.5 && solid < 0.5');
+      expect(Object.keys(shader.uniforms).sort()).toEqual([
+        'backColor',
+        'frontColor',
+        'plainOpacity',
+        'plainSlot',
+        'slotTable',
+        'textureArray',
+      ]);
+      expect((twoSidedUniforms(material)!.plainSlot as { value: number }).value).toBe(3);
+      expect(material.customProgramCacheKey()).toBe('boxelino-two-sided-faces-textured');
+    }
+  });
+
+  it('patches the translucent sides with their own slot component and program keys', () => {
+    for (const back of [false, true]) {
+      const shader = {
+        vertexShader: ShaderLib.lambert.vertexShader,
+        fragmentShader: ShaderLib.lambert.fragmentShader,
+        uniforms: {} as Record<string, { value: unknown }>,
+      };
+      const m = texturedSideMaterial(
+        new MeshLambertMaterial({ vertexColors: true }),
+        new TextureLibrary(1).uniforms,
+        back,
+      );
+      m.onBeforeCompile(shader as never, undefined as never);
+      expect(shader.fragmentShader).toContain(`vSlots.${back ? 'y' : 'x'}`);
+      expect(shader.fragmentShader).toContain('#include <color_fragment>');
+      expect(m.customProgramCacheKey()).toBe(`boxelino-textured-${back ? 'back' : 'front'}-side`);
     }
   });
 

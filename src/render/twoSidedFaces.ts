@@ -7,6 +7,7 @@ import {
   MeshLambertMaterial,
   type Plane,
 } from 'three';
+import type { TextureUniforms } from './TextureLibrary';
 import { UNTINTED } from './theme';
 
 /**
@@ -32,38 +33,46 @@ export interface TwoSidedUniforms {
   backColor: { value: Color };
   /** Opacity of a side with no material (a translucent painted group gives its unpainted faces its opacity). */
   plainOpacity: { value: number };
+  /** The textured variant only: the slot of the texture a painted group or instance gives its unpainted faces (0 for none). */
+  plainSlot?: { value: number };
 }
 
 /**
  * The shader chunks the patch replaces, and what with. Each must be in three.js's Lambert and
  * Basic shaders; `patchTwoSided` throws if one is missing (a three.js upgrade renamed it).
  */
-const VERTEX: [string, string][] = [
-  [
-    '#include <color_pars_vertex>',
-    `attribute vec4 colorFront;
+function vertexChunks(textured: boolean): [string, string][] {
+  return [
+    [
+      '#include <color_pars_vertex>',
+      `attribute vec4 colorFront;
 attribute vec4 colorBack;
 attribute float sides;
 varying vec4 vColorFront;
 varying vec4 vColorBack;
-varying float vSides;`,
-  ],
-  ['#include <color_vertex>', 'vColorFront = colorFront;\n\tvColorBack = colorBack;\n\tvSides = sides;'],
-];
+varying float vSides;${textured ? `\n${TEXTURE_VERTEX_PARS}` : ''}`,
+    ],
+    [
+      '#include <color_vertex>',
+      `vColorFront = colorFront;\n\tvColorBack = colorBack;\n\tvSides = sides;${textured ? `\n\t${TEXTURE_VERTEX}` : ''}`,
+    ],
+  ];
+}
 
-const FRAGMENT: [string, string][] = [
-  [
-    '#include <color_pars_fragment>',
-    `uniform vec3 frontColor;
+function fragmentChunks(textured: boolean): [string, string][] {
+  return [
+    [
+      '#include <color_pars_fragment>',
+      `uniform vec3 frontColor;
 uniform vec3 backColor;
 uniform float plainOpacity;
 varying vec4 vColorFront;
 varying vec4 vColorBack;
-varying float vSides;`,
-  ],
-  [
-    '#include <color_fragment>',
-    `{
+varying float vSides;${textured ? `\nuniform float plainSlot;\n${TEXTURE_FRAGMENT_PARS}` : ''}`,
+    ],
+    [
+      '#include <color_fragment>',
+      `{
 		// Which side faces the camera picks the colour; the flags say whether that side has a material.
 		float flags = floor( vSides + 0.5 );
 		if ( mod( floor( flags / 16.0 ), 2.0 ) > 0.5 ) discard; // hidden: both sides
@@ -74,10 +83,50 @@ varying float vSides;`,
 		float solid = mod( floor( flags / 32.0 ), 2.0 );
 		vec3 base = plain > 0.5 && solid < 0.5 ? ( gl_FrontFacing ? frontColor : backColor ) : vec3( 1.0 );
 		diffuseColor.rgb = base * tint.rgb;
-		diffuseColor.a *= tint.a * ( plain > 0.5 ? plainOpacity : 1.0 );
+		diffuseColor.a *= tint.a * ( plain > 0.5 ? plainOpacity : 1.0 );${
+      textured
+        ? `
+		// The side's texture, or for a side with no material of its own the one its painted group gives it.
+		float slot = floor( ( plain > 0.5 ? plainSlot : ( gl_FrontFacing ? vSlots.x : vSlots.y ) ) + 0.5 );
+		vec3 texel = boxelinoTexel( slot );
+		if ( slot > 0.5 && solid < 0.5 ) diffuseColor.rgb *= texel;`
+        : ''
+    }
 	}`,
-  ],
-];
+    ],
+  ];
+}
+
+/**
+ * What the textured variants add. A texture is placed in the fragment shader from the object-space
+ * position and normal, so there is no uv attribute: a floor takes (x, y); any other face takes u along
+ * the face (always the same direction for one plane, whichever way the face is wound) and v up it.
+ * `slots` holds each side's slot (see `TextureLibrary`); an absent attribute reads as 0, no texture.
+ */
+const TEXTURE_VERTEX_PARS = `attribute vec4 slots;
+varying vec4 vSlots;
+varying vec3 vTexPosition;
+varying vec3 vTexNormal;`;
+const TEXTURE_VERTEX = 'vSlots = slots;\n\tvTexPosition = position;\n\tvTexNormal = normal;';
+const TEXTURE_FRAGMENT_PARS = `uniform sampler2DArray textureArray;
+uniform sampler2D slotTable;
+varying vec4 vSlots;
+varying vec3 vTexPosition;
+varying vec3 vTexNormal;
+vec3 boxelinoTexel( float slot ) {
+	vec4 entry = texelFetch( slotTable, ivec2( int( slot ), 0 ), 0 );
+	vec3 n = normalize( vTexNormal );
+	vec3 u = vec3( 1.0, 0.0, 0.0 );
+	vec3 v = vec3( 0.0, 1.0, 0.0 );
+	if ( abs( n.z ) <= 0.999 ) {
+		u = normalize( vec3( -n.y, n.x, 0.0 ) );
+		if ( u.x < 0.0 || ( u.x == 0.0 && u.y < 0.0 ) ) u = -u;
+		v = normalize( vec3( 0.0, 0.0, 1.0 ) - n * n.z );
+	}
+	vec2 uv = vec2( dot( vTexPosition, u ), dot( vTexPosition, v ) ) / entry.yz;
+	if ( entry.w > 0.5 ) uv = vec2( uv.y, -uv.x );
+	return texture( textureArray, vec3( uv, entry.x ) ).rgb;
+}`;
 
 function replaceAll(source: string, replacements: [string, string][], which: string): string {
   let out = source;
@@ -91,14 +140,56 @@ function replaceAll(source: string, replacements: [string, string][], which: str
   return out;
 }
 
-/** Rewrites a Lambert or Basic shader so one mesh draws both sides of a face (see `twoSidedFaceMaterial`). */
-export function patchTwoSided(
-  shader: { vertexShader: string; fragmentShader: string; uniforms: Record<string, { value: unknown }> },
-  uniforms: TwoSidedUniforms,
-): void {
-  shader.vertexShader = replaceAll(shader.vertexShader, VERTEX, 'vertex');
-  shader.fragmentShader = replaceAll(shader.fragmentShader, FRAGMENT, 'fragment');
+type PatchableShader = {
+  vertexShader: string;
+  fragmentShader: string;
+  uniforms: Record<string, { value: unknown }>;
+};
+
+/**
+ * Rewrites a Lambert or Basic shader so one mesh draws both sides of a face (see `twoSidedFaceMaterial`).
+ * With `textures` it is the textured variant, which also draws each side's texture; without, the shader
+ * is exactly what it has always been.
+ */
+export function patchTwoSided(shader: PatchableShader, uniforms: TwoSidedUniforms, textures?: TextureUniforms): void {
+  const textured = textures !== undefined;
+  shader.vertexShader = replaceAll(shader.vertexShader, vertexChunks(textured), 'vertex');
+  shader.fragmentShader = replaceAll(shader.fragmentShader, fragmentChunks(textured), 'fragment');
   Object.assign(shader.uniforms, uniforms);
+  if (textures) Object.assign(shader.uniforms, textures);
+}
+
+/**
+ * Makes a translucent side's Lambert or Basic shader draw a texture (see `TextureLibrary`): the slot
+ * comes from the `slots` attribute, the x of it for the front side and the y for the back, and the
+ * texel multiplies the vertex colour, which carries the material's colour and opacity.
+ */
+export function patchTexturedSide(shader: PatchableShader, textures: TextureUniforms, back: boolean): void {
+  shader.vertexShader = replaceAll(
+    shader.vertexShader,
+    [
+      ['#include <color_pars_vertex>', `#include <color_pars_vertex>\n${TEXTURE_VERTEX_PARS}`],
+      ['#include <color_vertex>', `#include <color_vertex>\n\t${TEXTURE_VERTEX}`],
+    ],
+    'vertex',
+  );
+  shader.fragmentShader = replaceAll(
+    shader.fragmentShader,
+    [
+      ['#include <color_pars_fragment>', `#include <color_pars_fragment>\n${TEXTURE_FRAGMENT_PARS}`],
+      [
+        '#include <color_fragment>',
+        `#include <color_fragment>
+	{
+		float slot = floor( vSlots.${back ? 'y' : 'x'} + 0.5 );
+		vec3 texel = boxelinoTexel( slot );
+		if ( slot > 0.5 ) diffuseColor.rgb *= texel;
+	}`,
+      ],
+    ],
+    'fragment',
+  );
+  Object.assign(shader.uniforms, textures);
 }
 
 export interface TwoSidedOptions {
@@ -113,6 +204,8 @@ export interface TwoSidedOptions {
   transparent: boolean;
   clippingPlanes: Plane[];
   polygonOffset: { polygonOffset: boolean; polygonOffsetFactor: number; polygonOffsetUnits: number };
+  /** Makes the textured variant: the library's uniforms, and the slot a painted group gives its unpainted faces (0 for none). */
+  textured?: { uniforms: TextureUniforms; plainSlot: number };
 }
 
 /**
@@ -138,10 +231,19 @@ export function twoSidedFaceMaterial(options: TwoSidedOptions): Material {
     frontColor: { value: new Color(options.front) },
     backColor: { value: new Color(options.back) },
     plainOpacity: { value: options.plainOpacity },
+    ...(options.textured && { plainSlot: { value: options.textured.plainSlot } }),
   };
   material.userData.twoSided = uniforms;
-  material.onBeforeCompile = (shader) => patchTwoSided(shader, uniforms);
-  material.customProgramCacheKey = () => 'boxelino-two-sided-faces';
+  const textures = options.textured?.uniforms;
+  material.onBeforeCompile = (shader) => patchTwoSided(shader, uniforms, textures);
+  material.customProgramCacheKey = () => (textures ? 'boxelino-two-sided-faces-textured' : 'boxelino-two-sided-faces');
+  return material;
+}
+
+/** Gives a translucent side's material a texture (see `patchTexturedSide`). `back` selects the slot the back side carries. */
+export function texturedSideMaterial(material: Material, textures: TextureUniforms, back: boolean): Material {
+  material.onBeforeCompile = (shader) => patchTexturedSide(shader, textures, back);
+  material.customProgramCacheKey = () => `boxelino-textured-${back ? 'back' : 'front'}-side`;
   return material;
 }
 

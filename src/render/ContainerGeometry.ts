@@ -25,7 +25,8 @@ import type { Edge } from '../core/Edge';
 import type { ChangeSet, Entities } from '../core/Entities';
 import { hasSoftEdge, smoothNormal } from '../core/ops/smooth';
 import { triangulateIndexed } from '../core/ops/triangulate';
-import { SIDE_FLAGS, twoSidedFaceMaterial, twoSidedUniforms } from './twoSidedFaces';
+import { SIDE_FLAGS, texturedSideMaterial, twoSidedFaceMaterial, twoSidedUniforms } from './twoSidedFaces';
+import { TextureLibrary, type TextureUniforms } from './TextureLibrary';
 import { EDGE_COLOR_INDEX, EDGE_PALETTE, type EdgeColor, backEdgeLineMaterial, edgeLineMaterial } from './edgePalette';
 import { type Material as FaceMaterial, parseColor } from '../core/Material';
 import { LIGHT, type Tint, UNTINTED, type ViewportPalette } from './theme';
@@ -45,11 +46,16 @@ const SOLID = new Color();
  * front or back colour (the off-white and blue-grey that show orientation, or the colour a
  * painted group or instance passes down); a side with its own material carries its colour in
  * the vertex colours. Translucent sides use `frontT`/`backT`, drawn after the opaque ones.
+ * The `tex…` kinds are the same three with a texture drawn on the sides that have one: a chunk uses
+ * them only when one of its sides is textured, so a model with no textures never draws with them.
  */
 export interface MaterialSet {
   faces: Material;
   frontT: Material;
   backT: Material;
+  texFaces: Material;
+  texFrontT: Material;
+  texBackT: Material;
   line: Material;
   /** Edges behind faces, dashed (drawn only where something is in front of them). */
   backEdge: Material;
@@ -84,6 +90,18 @@ export interface ChunkLook {
   hiddenLine?: boolean;
 }
 
+/** What a material set needs to draw textures: the shared texture uniforms, and the slot a painted group or instance gives its unpainted faces. */
+export interface TextureBinding {
+  uniforms: TextureUniforms;
+  /** 0 for none. */
+  inheritedSlot: number;
+}
+
+/** For material sets built where no renderer's library is at hand (tests): textures are never in use there. */
+let unusedTextures: TextureBinding | undefined;
+const noTextures = (): TextureBinding =>
+  (unusedTextures ??= { uniforms: new TextureLibrary(1).uniforms, inheritedSlot: 0 });
+
 const XRAY_OPACITY = 0.45;
 const PROFILE_WIDTH = 2.5;
 const polygonOffset = { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 };
@@ -102,10 +120,11 @@ export function buildMaterialSet(
   look: Readonly<Look> = PLAIN_LOOK,
   resolution = new Vector2(1, 1),
   palette: Readonly<ViewportPalette> = LIGHT,
+  textures: TextureBinding = noTextures(),
 ): MaterialSet {
   const clipping = planes.length ? { clippingPlanes: planes } : {};
   /** A translucent side's material: its faces all have materials, in the vertex colours. */
-  const faceMaterial = (side: typeof FrontSide | typeof BackSide) => {
+  const faceMaterial = (side: typeof FrontSide | typeof BackSide, textured = false) => {
     const transparent = true;
     const options = {
       color: UNTINTED,
@@ -118,10 +137,11 @@ export function buildMaterialSet(
       ...clipping,
     };
     // Hidden line: faces in the background colour, unshaded, so they only hide what is behind them.
-    return look.hiddenLine ? new MeshBasicMaterial(options) : new MeshLambertMaterial(options);
+    const material = look.hiddenLine ? new MeshBasicMaterial(options) : new MeshLambertMaterial(options);
+    return textured ? texturedSideMaterial(material, textures.uniforms, side === BackSide) : material;
   };
   const own = inherited?.opacity ?? 1;
-  const faces = twoSidedFaceMaterial({
+  const faceOptions = {
     // Hidden line: faces in the background colour, unshaded, so they only hide what is behind them.
     basic: look.hiddenLine,
     front: UNTINTED,
@@ -131,11 +151,16 @@ export function buildMaterialSet(
     transparent: dimmed || own < 1 || look.xray,
     clippingPlanes: planes,
     polygonOffset,
-  });
+  };
+  const textured = { uniforms: textures.uniforms, plainSlot: textures.inheritedSlot };
   const set: MaterialSet = {
-    faces,
+    // A painted group or instance whose material has a texture draws its unpainted faces with it.
+    faces: twoSidedFaceMaterial(textures.inheritedSlot > 0 ? { ...faceOptions, textured } : faceOptions),
     frontT: faceMaterial(FrontSide),
     backT: faceMaterial(BackSide),
+    texFaces: twoSidedFaceMaterial({ ...faceOptions, textured }),
+    texFrontT: faceMaterial(FrontSide, true),
+    texBackT: faceMaterial(BackSide, true),
     line: edgeLineMaterial({
       transparent: dimmed,
       opacity: dimmed ? 0.35 : 1,
@@ -170,10 +195,12 @@ export function colorMaterialSet(
   look: Readonly<Look>,
   inherited?: FaceMaterial,
 ): void {
-  const uniforms = twoSidedUniforms(set.faces)!;
-  uniforms.frontColor.value.set(look.hiddenLine ? palette.hiddenLineFace : (inherited?.color ?? palette.faceFront));
-  uniforms.backColor.value.set(look.hiddenLine ? palette.hiddenLineFace : (inherited?.color ?? palette.faceBack));
-  for (const material of [set.frontT, set.backT])
+  for (const faces of [set.faces, set.texFaces]) {
+    const uniforms = twoSidedUniforms(faces)!;
+    uniforms.frontColor.value.set(look.hiddenLine ? palette.hiddenLineFace : (inherited?.color ?? palette.faceFront));
+    uniforms.backColor.value.set(look.hiddenLine ? palette.hiddenLineFace : (inherited?.color ?? palette.faceBack));
+  }
+  for (const material of [set.frontT, set.backT, set.texFrontT, set.texBackT])
     (material as MeshBasicMaterial).color.set(look.hiddenLine ? palette.hiddenLineFace : UNTINTED);
   (set.backEdge as LineDashedMaterial).color.set(palette.hidden);
 }
@@ -344,19 +371,27 @@ export class ContainerGeometry {
   private palette: Readonly<ViewportPalette>;
   /** Whether an edge has no face on either side. A preview's geometry asks the model, which holds every face. */
   private readonly isLoose: (edge: Edge) => boolean;
+  /** Where face materials' textures get their slots; none in a container built without one, which then draws plain colours. */
+  private readonly textures: TextureLibrary | null;
 
   constructor(
     readonly entities: Entities,
     materials: MaterialSet,
     private readonly showEdge: (edge: { visible: boolean }) => boolean,
     look: ChunkLook = { plain: false, profiles: false },
-    options: { pickable?: boolean; palette?: Readonly<ViewportPalette>; isLoose?: (edge: Edge) => boolean } = {},
+    options: {
+      pickable?: boolean;
+      palette?: Readonly<ViewportPalette>;
+      isLoose?: (edge: Edge) => boolean;
+      textures?: TextureLibrary;
+    } = {},
   ) {
     this.materials = materials;
     this.look = { ...look };
     this.pickable = options.pickable ?? true;
     this.palette = options.palette ?? LIGHT;
     this.isLoose = options.isLoose ?? ((edge) => edge.faces.size === 0);
+    this.textures = options.textures ?? null;
     this.rebuild();
   }
 
@@ -609,10 +644,15 @@ export class ContainerGeometry {
       materialId && !plain ? materials.get(materialId) : undefined;
     const base = { front: null as Float32Array | null, back: null as Float32Array | null };
     const translucent = { front: new Uint8Array(faces.length), back: new Uint8Array(faces.length) };
+    /** The texture slot of each face side (0: none, or not drawn), null until a face has one. */
+    const slot = { front: null as Uint8Array | null, back: null as Uint8Array | null };
+    // Translucent sides drawn by their own meshes: plain ones, and textured ones (which need the slots).
     const translucentTriangles = { front: 0, back: 0 };
+    const texturedTriangles = { front: 0, back: 0 };
     // The double-sided mesh's per-vertex flags (`SIDE_FLAGS`), and how many triangles it draws.
     const flags = new Uint8Array(vertexCount);
     let opaqueTriangles = 0;
+    let opaqueTextured = false;
     for (let f = 0; f < faces.length; f++) {
       const face = faces[f]!;
       const count = faceTriangles[f + 1]! - faceTriangles[f]!;
@@ -624,17 +664,35 @@ export class ContainerGeometry {
           faceFlags |= front ? SIDE_FLAGS.frontPlain : SIDE_FLAGS.backPlain;
           continue;
         }
+        const slotId = this.textures?.slotFor(material) ?? 0;
+        if (slotId) (slot[side] ??= new Uint8Array(faces.length))[f] = slotId;
         if (material.opacity < 1) {
           faceFlags |= front ? SIDE_FLAGS.frontElsewhere : SIDE_FLAGS.backElsewhere;
           translucent[side][f] = 1;
-          translucentTriangles[side] += count;
-        }
+          translucentTriangles[side] += slotId ? 0 : count;
+          texturedTriangles[side] += slotId ? count : 0;
+        } else if (slotId) opaqueTextured = true;
         const colours = (base[side] ??= new Float32Array(faces.length * 4).fill(1));
         const [r, g, b] = parseColor(material.color);
         colours.set([r, g, b, material.opacity], f * 4);
       }
       if (!translucent.front[f] || !translucent.back[f]) opaqueTriangles += count;
       flags.fill(faceFlags, faceStart[f]!, faceStart[f + 1]!);
+    }
+    // Each vertex of a textured face carries the slots of its two sides, for the meshes that draw textures.
+    let slots: BufferAttribute | null = null;
+    if (slot.front || slot.back) {
+      const bytes = new Uint8Array(vertexCount * 4);
+      for (let f = 0; f < faces.length; f++) {
+        const front = slot.front?.[f] ?? 0;
+        const back = slot.back?.[f] ?? 0;
+        if (!front && !back) continue;
+        for (let i = faceStart[f]!; i < faceStart[f + 1]!; i++) {
+          bytes[i * 4] = front;
+          bytes[i * 4 + 1] = back;
+        }
+      }
+      slots = new BufferAttribute(bytes, 4, false);
     }
 
     const geometry = new BufferGeometry();
@@ -669,34 +727,44 @@ export class ContainerGeometry {
       // Shadows cost nothing until the shadow map is switched on.
       mesh.castShadow = true;
       mesh.receiveShadow = true;
-      if (kind !== 'faces') mesh.renderOrder = 1; // translucent: after the opaque faces
+      if (kind !== 'faces' && kind !== 'texFaces') mesh.renderOrder = 1; // translucent: after the opaque faces
       this.object.add(mesh);
       render.push(mesh);
       renderGeometries.push(part);
     };
     // Every face with an opaque side, both sides in one pass: the colour buffers
-    // of both sides are bound under their own names, so a repaint reaches this mesh too.
+    // of both sides are bound under their own names, so a repaint reaches this mesh too. With a
+    // textured side among them the pass is the textured variant, which has the slots as well.
     const sides = new BufferAttribute(flags, 1);
     if (opaqueTriangles) {
       const part = new BufferGeometry();
       part.setAttribute('colorFront', colors.front);
       part.setAttribute('colorBack', colors.back);
       part.setAttribute('sides', sides);
+      if (opaqueTextured && slots) part.setAttribute('slots', slots);
       addMesh(
-        'faces',
+        opaqueTextured ? 'texFaces' : 'faces',
         part,
         subset(opaqueTriangles, (f) => !translucent.front[f] || !translucent.back[f]),
       );
     }
     for (const side of ['front', 'back'] as const) {
-      if (!translucentTriangles[side]) continue;
-      const part = new BufferGeometry();
-      part.setAttribute('color', colors[side]);
-      addMesh(
-        side === 'front' ? 'frontT' : 'backT',
-        part,
-        subset(translucentTriangles[side], (f) => translucent[side][f] === 1),
-      );
+      const T = side === 'front' ? 'frontT' : 'backT';
+      const textured = side === 'front' ? 'texFrontT' : 'texBackT';
+      for (const [kind, count, isTextured] of [
+        [T, translucentTriangles[side], false],
+        [textured, texturedTriangles[side], true],
+      ] as const) {
+        if (!count) continue;
+        const part = new BufferGeometry();
+        part.setAttribute('color', colors[side]);
+        if (isTextured && slots) part.setAttribute('slots', slots);
+        addMesh(
+          kind,
+          part,
+          subset(count, (f) => translucent[side][f] === 1 && (slot[side]?.[f] ? 1 : 0) === (isTextured ? 1 : 0)),
+        );
+      }
     }
 
     const chunk: FaceChunk = {
