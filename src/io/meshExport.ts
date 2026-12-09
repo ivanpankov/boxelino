@@ -1,10 +1,11 @@
 import { Matrix3, Vector3 } from 'three';
 import type { Entities } from '../core/Entities';
 import type { Material } from '../core/Material';
-import { effectiveMaterial, parseColor } from '../core/Material';
+import { effectiveMaterial, isPatternTexture, parseColor } from '../core/Material';
 import type { Model } from '../core/Model';
 import { type FaceVisit, walkFaces, walkFacesIn } from '../core/ops/query';
 import { triangulate } from '../core/ops/triangulate';
+import { textureInfo } from '../textures/catalogue';
 
 /**
  * Triangles for export, built from the model, not from the render buffers: the render buffers are
@@ -43,6 +44,20 @@ export const DEFAULT_EXPORT_MATERIAL: ExportMaterial = {
 };
 
 /**
+ * The colour a material exports as. These formats carry no textures here, so a library texture
+ * exports as its average colour times the material's colour (the tint, as when drawn); an image, or
+ * a texture this version does not have, exports as the colour alone.
+ */
+function exportColor(material: Material): [number, number, number] {
+  const color = parseColor(material.color);
+  const texture = material.texture;
+  const info = texture && isPatternTexture(texture) ? textureInfo(texture.pattern) : undefined;
+  if (!info) return color;
+  const average = parseColor(info.color);
+  return [color[0] * average[0], color[1] * average[1], color[2] * average[2]];
+}
+
+/**
  * Builds the mesh. A face is exported with its front material (its own, else the one a
  * painted group or instance passes down); the back material is not exported, because
  * these formats have one-sided surfaces and the front is the outside.
@@ -65,7 +80,7 @@ export function buildMesh(visits: Iterable<FaceVisit>, materials: ReadonlyMap<st
     if (!group) {
       group = {
         material: material
-          ? { id: material.id, name: material.name, color: parseColor(material.color), opacity: material.opacity }
+          ? { id: material.id, name: material.name, color: exportColor(material), opacity: material.opacity }
           : DEFAULT_EXPORT_MATERIAL,
         positions: [],
         normals: [],

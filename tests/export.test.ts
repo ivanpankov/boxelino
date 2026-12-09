@@ -1,6 +1,7 @@
 import { Matrix4, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { Entities } from '../src/core/Entities';
+import { type Material, parseColor } from '../src/core/Material';
 import { Model } from '../src/core/Model';
 import { addEdge } from '../src/core/ops/addEdge';
 import { makeComponent, placeInstance } from '../src/core/ops/component';
@@ -8,6 +9,7 @@ import { makeGroup } from '../src/core/ops/group';
 import { pushPull } from '../src/core/ops/pushPull';
 import { reverseFace } from '../src/core/ops/reverseFace';
 import { exportFiles } from '../src/io/exportModel';
+import { textureInfo } from '../src/textures/catalogue';
 import { analyzeMesh, buildMesh, visitsForModel, visitsForSelection, type ExportMesh } from '../src/io/meshExport';
 
 const P = (x: number, y: number, z = 0) => new Vector3(x, y, z);
@@ -309,5 +311,61 @@ describe('STL a slicer can read (automated stand-in for the manual check)', () =
     });
     expect(holed.report).toMatchObject({ closed: true, inverted: false, openEdges: 0, inconsistentEdges: 0 });
     expect(holed.parsed.volume).toBeCloseTo((4000 * 4000 - 1000 * 1000) * 500, 0);
+  });
+});
+
+describe('textured materials', () => {
+  /** A box whose every face has `texture` at the colour. */
+  function texturedBox(texture: Material['texture'], color = '#ffffff', opacity = 1) {
+    const model = new Model();
+    box(model.root);
+    const material = model.root.addMaterial('Wood', color, opacity);
+    model.root.updateMaterial(material.id, { texture });
+    for (const face of model.root.faces.values()) model.root.setFaceMaterials(face, material.id, undefined);
+    return model;
+  }
+  const oak = { pattern: 'oak', width: 600, height: 600 };
+  const only = (mesh: ExportMesh) => {
+    expect(mesh.parts).toHaveLength(1);
+    return mesh.parts[0]!.material;
+  };
+
+  it("exports an oak material at white as the catalogue's average colour", () => {
+    const { color } = only(meshOf(texturedBox(oak)));
+    const average = parseColor(textureInfo('oak')!.color);
+    color.forEach((c, k) => expect(c).toBeCloseTo(average[k]!, 6));
+  });
+
+  it('exports a darker tint darker, and keeps the opacity', () => {
+    const white = only(meshOf(texturedBox(oak)));
+    const grey = only(meshOf(texturedBox(oak, '#808080', 0.5)));
+    grey.color.forEach((c, k) => expect(c).toBeCloseTo(white.color[k]! * (0x80 / 255), 6));
+    expect(grey.opacity).toBe(0.5);
+  });
+
+  it('exports an image, and a texture this version does not have, as the colour alone', () => {
+    for (const texture of [
+      { image: 'data:image/png;base64,AAAA', width: 500, height: 500 },
+      { ...oak, pattern: 'gone' },
+    ]) {
+      const { color } = only(meshOf(texturedBox(texture as Material['texture'], '#336699')));
+      const own = parseColor('#336699');
+      color.forEach((c, k) => expect(c).toBeCloseTo(own[k]!, 6));
+    }
+  });
+
+  it('writes the same colour in OBJ and GLB', () => {
+    const mesh = meshOf(texturedBox(oak, '#ffffff'));
+    const [r, g, b] = parseColor(textureInfo('oak')!.color);
+    const [, mtl] = exportFiles(mesh, 'obj', 'floor');
+    expect(new TextDecoder().decode(mtl!.bytes)).toContain(`Kd ${r!.toFixed(4)} ${g!.toFixed(4)} ${b!.toFixed(4)}`);
+    const [glb] = exportFiles(mesh, 'glb', 'floor');
+    const view = new DataView(glb!.bytes.buffer, glb!.bytes.byteOffset);
+    const json = JSON.parse(new TextDecoder().decode(glb!.bytes.subarray(20, 20 + view.getUint32(12, true))));
+    const factor = json.materials[0].pbrMetallicRoughness.baseColorFactor as number[];
+    expect(factor[0]).toBeCloseTo(r!, 6);
+    expect(factor[1]).toBeCloseTo(g!, 6);
+    expect(factor[2]).toBeCloseTo(b!, 6);
+    expect(factor[3]).toBe(1);
   });
 });
