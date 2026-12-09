@@ -3,6 +3,7 @@ import { Model } from '../src/core/Model';
 import { addEdge } from '../src/core/ops/addEdge';
 import { addPolyline } from '../src/core/ops/addPolyline';
 import { planFillet } from '../src/core/ops/fillet';
+import { makeGroup } from '../src/core/ops/group';
 import { pushPull } from '../src/core/ops/pushPull';
 import {
   box,
@@ -17,6 +18,7 @@ import {
   report,
   snapshotOf,
 } from './filletHelpers';
+import { analyzeMesh, buildMesh, visitsForModel } from '../src/io/meshExport';
 import { World } from './helpers';
 
 describe('fillet: one edge of a box', () => {
@@ -419,5 +421,19 @@ describe('fillet: picking', () => {
     expect(seamPick.kind).toBe('none');
     const other = at(P(500, 1000, 1000));
     expect(w.picker.pick(other.x, other.y, 3, edgesOnly).kind).toBe('edge');
+  });
+});
+
+describe('fillet: the solid in a group', () => {
+  it('keeps the rings of strip edges from becoming faces inside the solid when it is grouped or copied', () => {
+    const model = new Model();
+    const e = box(model, 1800, 900, 40);
+    const top = [...e.edges.values()].filter((x) => x.start.position.z === 40 && x.end.position.z === 40);
+    fillet(e, top, 15);
+    const faces = e.faces.size;
+    const group = makeGroup(e, e.edges.values(), e.faces.values())!;
+    expect(group.entities.faces.size).toBe(faces);
+    const mesh = buildMesh(visitsForModel(model), model.registry.materials);
+    expect(analyzeMesh(mesh).closed).toBe(true);
   });
 });

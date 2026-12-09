@@ -65,6 +65,27 @@ export function insertGeometry(entities: Entities, geometry: LooseGeometry): voi
     placed.add(target);
   }
   removeFacesOverHoles(entities, placed, facesBefore);
+  removeFacesInsideSolids(entities, placed, facesBefore);
+}
+
+/**
+ * Inserting a solid's edges one at a time can close a loop that lies inside it (the ring of edges
+ * between two rounded strips, a latitude of a sphere), and the loop makes a face there. A face this
+ * insertion made on its own, none of the source's, whose every edge already has two placed faces is
+ * such a face: inside the solid, it would leave its surface open to a slicer. It goes. Faces that were
+ * there before, and source faces, are left alone.
+ */
+function removeFacesInsideSolids(entities: Entities, placed: ReadonlySet<Face>, before: ReadonlySet<Face>): void {
+  for (const face of [...entities.faces.values()]) {
+    if (before.has(face) || placed.has(face)) continue;
+    const inside = face.loops().every((loop) =>
+      loop.every((v, i) => {
+        const edge = entities.edgeBetween(v, loop[(i + 1) % loop.length]!);
+        return !!edge && [...edge.faces].filter((f) => placed.has(f)).length >= 2;
+      }),
+    );
+    if (inside) entities.removeFace(face);
+  }
 }
 
 /**
