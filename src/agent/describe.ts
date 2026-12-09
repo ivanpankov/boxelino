@@ -51,6 +51,10 @@ export function describeCall(name: string, input: unknown, format: (mm: number) 
       return `${i.copy || (num('copies') ?? 1) > 1 ? 'Copy' : 'Rotate'} ${target(i)} by ${angle('angle_degrees')}${times(i)}`;
     case 'scale':
       return `Scale ${target(i)} by ${(vec('factors') ?? []).map(round).join(' × ')}`;
+    case 'fillet': {
+      const what = Array.isArray(i.edges) ? target({ edges: i.edges }) : `a corner of face ${id('face')}`;
+      return `${num('segments') === 1 ? 'Chamfer' : 'Round'} ${what} by ${format(num('radius') ?? 0)}`;
+    }
     case 'erase':
       return `Erase ${target(i)}`;
     case 'make_group':

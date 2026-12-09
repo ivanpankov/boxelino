@@ -7,6 +7,8 @@ import { drawingBasis, from2D } from '../core/geometry';
 import { isPatternTexture, type Texture } from '../core/Material';
 import type { Model } from '../core/Model';
 import { addPolyline } from '../core/ops/addPolyline';
+import { applyFillet, DEFAULT_SEGMENTS, MESSAGES, planFillet } from '../core/ops/fillet';
+import { applyCorner, planCorner } from '../core/ops/filletCorner';
 import { followMe } from '../core/ops/followMe';
 import { offset } from '../core/ops/offset';
 import { paintFaces } from '../core/ops/paint';
@@ -255,6 +257,61 @@ export class ModelApi {
       if (!offset(e, { kind: 'face', face: e.faces.get(faceId)! }, distance).edges.length)
         throw new ToolError(`Face ${faceId} cannot be offset by ${distance} mm`);
     });
+  }
+
+  /**
+   * Rounds edges that join two flat faces, or a corner of a flat face, with an arc of `radius` made of
+   * `segments` flat strips (1 is a chamfer). A radius the faces cannot take is reduced, and the note says so.
+   */
+  fillet(options: { edges?: number[]; face?: number; corner?: Vec3; radius: number; segments?: number }): EditReport {
+    const { edges, face, corner, radius } = options;
+    const segments = options.segments ?? DEFAULT_SEGMENTS;
+    const hasEdges = edges !== undefined && edges.length > 0;
+    const hasCorner = face !== undefined || corner !== undefined;
+    if (hasEdges && hasCorner) throw new ToolError('Give either edges or a face with a corner point, not both');
+    if (!hasEdges && !hasCorner) throw new ToolError('Give the edges to round, or a face and a corner point on it');
+    if (!hasEdges && (face === undefined || corner === undefined))
+      throw new ToolError('To round a corner, give both the face and a point at its corner');
+    if (!(radius > 0)) throw new ToolError(MESSAGES.radius);
+
+    let used = radius;
+    let run: (entities: Entities) => number;
+    if (hasEdges) {
+      edges.forEach((id) => this.edge(id));
+      run = (e) => {
+        const out = planFillet(
+          e,
+          edges.map((id) => e.edges.get(id)!),
+          radius,
+          segments,
+        );
+        if (!out.ok) throw new ToolError(out.reason);
+        applyFillet(e, out.plan);
+        return out.plan.radius;
+      };
+    } else {
+      const target = this.face(face!);
+      const at = vec(corner!);
+      const vertex = target
+        .loops()
+        .flat()
+        .find((v) => v.position.distanceTo(at) <= 1);
+      if (!vertex) throw new ToolError(`The point is not within 1 mm of a corner of face ${face}`);
+      const vertexId = vertex.id;
+      run = (e) => {
+        const f = e.faces.get(face!)!;
+        const out = planCorner(e, f, e.vertices.get(vertexId)!, radius, segments);
+        if (!out.ok) throw new ToolError(out.reason);
+        applyCorner(e, out.plan);
+        return out.plan.radius;
+      };
+    }
+    const report = this.edit('Fillet', (e) => {
+      used = run(e);
+    });
+    if (report.changed && used < radius - 1e-6)
+      report.note = `The radius was reduced to ${round(used)} mm: the faces could not take ${round(radius)} mm`;
+    return report;
   }
 
   /** Sweeps a profile face along a chain of edges. */

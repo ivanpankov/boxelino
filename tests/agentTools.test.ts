@@ -491,6 +491,90 @@ describe('organising, material and context tools', () => {
 
 // ------------------------------------------------------------------------------------------------
 
+describe('fillet', () => {
+  /** The ids of the edges of the box's top face, found by height. */
+  const topEdges = (s: Setup, z: number) =>
+    [...s.model.root.edges.values()].filter((e) => e.start.position.z === z && e.end.position.z === z).map((e) => e.id);
+
+  it('Round four top edges: one undo step, with mitred corners', async () => {
+    const s = setup();
+    await box(s, [0, 0, 0], [1000, 600, 100]);
+    const before = state(s.model);
+    const report = await s.call('fillet', { edges: topEdges(s, 100), radius: 20 });
+    expect(report.changed).toBe(true);
+    expect(report.created.faces.length).toBeGreaterThan(4 * 8);
+    expect(report.note).toBeUndefined();
+    expect(s.history.undoLabel).toMatch(/Fillet/);
+    s.history.undo();
+    expect(state(s.model)).toBe(before);
+  });
+
+  it('Chamfer a corner of a rectangle: one flat cut, no curve', async () => {
+    const s = setup();
+    const rect = await s.call('draw_rectangle', { corner: [0, 0, 0], side_a: [1000, 0, 0], side_b: [0, 600, 0] });
+    const report = await s.call('fillet', {
+      face: rect.created.faces[0]!.id,
+      corner: [1000, 600, 0],
+      radius: 100,
+      segments: 1,
+    });
+    expect(report.changed).toBe(true);
+    const face = [...s.model.root.faces.values()][0]!;
+    expect(face.loops().flat()).toHaveLength(5);
+  });
+
+  it('Round a corner of a rectangle: the arc is added as a curve', async () => {
+    const s = setup();
+    const rect = await s.call('draw_rectangle', { corner: [0, 0, 0], side_a: [1000, 0, 0], side_b: [0, 600, 0] });
+    await s.call('fillet', { face: rect.created.faces[0]!.id, corner: [0, 0, 0], radius: 100 });
+    const face = [...s.model.root.faces.values()][0]!;
+    expect(face.loops().flat().length).toBeGreaterThan(8);
+  });
+
+  it('A radius the faces cannot take is reduced, and the reply says so', async () => {
+    const s = setup();
+    await box(s, [0, 0, 0], [50, 50, 50]);
+    const report = await s.call('fillet', { edges: topEdges(s, 50).slice(0, 1), radius: 200 });
+    expect(report.changed).toBe(true);
+    expect(report.note).toMatch(/radius was reduced to .* mm/);
+  });
+
+  it('Edges together with a face, a missing form or a missing id fail with a reason', async () => {
+    const s = setup();
+    const { face } = await box(s, [0, 0, 0], [500, 500, 100]);
+    const edges = topEdges(s, 100);
+    expect(await s.fail('fillet', { edges, face, corner: [0, 0, 100], radius: 10 })).toMatch(/not both/);
+    expect(await s.fail('fillet', { radius: 10 })).toMatch(/Give the edges/);
+    expect(await s.fail('fillet', { face, radius: 10 })).toMatch(/both the face and a point/);
+    expect(await s.fail('fillet', { edges: [9999], radius: 10 })).toMatch(/no edge 9999/);
+    expect(await s.fail('fillet', { edges, radius: 0 })).toMatch(/above zero/);
+    expect(await s.fail('fillet', { face, corner: [250, 250, 100], radius: 10 })).toMatch(/within 1 mm/);
+  });
+
+  it('A refusal changes nothing and is not an undo step', async () => {
+    const s = setup();
+    await box(s, [0, 0, 0], [500, 500, 100]);
+    const top = topEdges(s, 100);
+    const before = state(s.model);
+    const label = s.history.undoLabel;
+    // Three edges meeting at one corner cannot be rounded together.
+    const corner = [...s.model.root.edges.values()].filter((e) =>
+      [e.start, e.end].some((v) => v.position.x === 0 && v.position.y === 0 && v.position.z === 100),
+    );
+    expect(await s.fail('fillet', { edges: corner.map((e) => e.id), radius: 10 })).toMatch(/\S/);
+    expect(top.length).toBe(4);
+    expect(state(s.model)).toBe(before);
+    expect(s.history.undoLabel).toBe(label);
+  });
+
+  it('Its summary names the edges and the radius, and a chamfer is called one', () => {
+    expect(describeCall('fillet', { edges: [1, 2], radius: 20 }, (mm) => `${mm}mm`)).toBe('Round 2 edges by 20mm');
+    expect(describeCall('fillet', { face: 4, corner: [0, 0, 0], radius: 20, segments: 1 }, (mm) => `${mm}mm`)).toBe(
+      'Chamfer a corner of face 4 by 20mm',
+    );
+  });
+});
+
 describe('the tool list', () => {
   it('Listing the tools: every tool, in a fixed order, with a description', () => {
     expect(AGENT_TOOLS.map((t) => t.name)).toEqual([
@@ -510,6 +594,7 @@ describe('the tool list', () => {
       'move',
       'rotate',
       'scale',
+      'fillet',
       'erase',
       'make_group',
       'make_component',

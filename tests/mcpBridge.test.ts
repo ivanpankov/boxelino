@@ -80,7 +80,7 @@ describe('MCP bridge server', () => {
     const { client } = await setup();
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name)).toEqual(AGENT_TOOLS.map((t) => t.name));
-    expect(tools).toHaveLength(27);
+    expect(tools).toHaveLength(28);
     for (const [i, tool] of tools.entries()) {
       expect(tool.description).toBe(AGENT_TOOLS[i]!.description);
       expect(tool.inputSchema).toEqual(AGENT_TOOLS[i]!.input_schema);
@@ -241,7 +241,7 @@ describe('MCP bridge server', () => {
     const { bridge: first } = await setup();
     const { bridge: second, client, call } = await setup({ port: first.port! });
     expect(second.port).toBeNull();
-    expect((await client.listTools()).tools).toHaveLength(27);
+    expect((await client.listTools()).tools).toHaveLength(28);
     const result = await call('get_model_summary');
     expect(result.isError).toBe(true);
     expect(result.content[0]!.text).toContain(`port ${first.port} because it is in use`);

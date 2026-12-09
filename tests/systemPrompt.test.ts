@@ -6,10 +6,10 @@ describe('system prompt and bridge instructions', () => {
   it('keeps the in-app system prompt byte-identical to the recorded text', () => {
     // Recorded from the single-string prompt on 2026-11-21, before WORKING_NOTES was split out, and
     // again on 2026-12-03, when only the product name in it had changed, and on 2026-12-09, when the
-    // Materials note (textures) was added to WORKING_NOTES.
-    expect(SYSTEM_PROMPT.length).toBe(2593);
+    // Materials note (textures) was added to WORKING_NOTES, and on the same day the fillet note.
+    expect(SYSTEM_PROMPT.length).toBe(2720);
     expect(createHash('sha256').update(SYSTEM_PROMPT).digest('hex')).toBe(
-      'f00672b9d08911c033f3c4da7745e37e1337a3ab54df516ec2786b29f1d236e0',
+      '1146dda5da052174d4c6b6a8e423501556b6cbe403d030e92b75adb1fac5024c',
     );
     expect(SYSTEM_PROMPT).toContain(WORKING_NOTES);
   });

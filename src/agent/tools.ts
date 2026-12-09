@@ -311,6 +311,28 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
     run: (api, i) => api.scale(targetOf(i), i.origin as Vec3, i.factors as Vec3),
   },
   {
+    name: 'fillet',
+    description: `Rounds edges, or a corner of a flat face, with an arc of a radius (mm); with segments 1 it bevels instead (a chamfer). Give either edges (ids of edges that each join two flat faces of a solid, inside or outside; edges in a straight run between the same two faces are rounded whole) or a face and a corner (a point at one of that face's corners, for a flat face such as a rectangle), not both. Several edges are rounded together with mitred corners, but not three edges at one corner. A radius the faces cannot take is reduced and the reply says so; edges that are soft, part of a circle or arc, or end where no other face meets them are refused with the reason. ${EDIT_REPORT}`,
+    input_schema: object(
+      {
+        edges: { ...ids('Ids of the edges to round'), minItems: 1 },
+        face: id('With corner: the flat face whose corner to round'),
+        corner: vector('With face: a point at one of the face’s corners (mm), within 1 mm'),
+        radius: number('Radius of the arc (mm)'),
+        segments: integer('Number of flat strips in the arc, 1 for a chamfer (default 8)', 1, 99),
+      },
+      ['radius'],
+    ),
+    run: (api, i) =>
+      api.fillet({
+        edges: i.edges as number[] | undefined,
+        face: i.face as number | undefined,
+        corner: i.corner as Vec3 | undefined,
+        radius: i.radius as number,
+        segments: i.segments as number | undefined,
+      }),
+  },
+  {
     name: 'erase',
     description: `Erases entities. Erasing an edge also removes the faces it bounds; erasing a face keeps its edges. ${EDIT_REPORT}`,
     input_schema: object(TARGET),
