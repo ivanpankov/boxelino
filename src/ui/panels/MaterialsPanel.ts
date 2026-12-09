@@ -1,3 +1,4 @@
+import type { Texture } from '../../core/Material';
 import { releaseFocus } from '../focus';
 import { onRovingKeys, rovingAction } from '../rovingFocus';
 import { Panel } from './Panel';
@@ -11,7 +12,21 @@ export interface MaterialsHost {
   add(): void;
   duplicate(id: string): void;
   remove(id: string): void;
-  update(id: string, patch: { name?: string; color?: string; opacity?: number }): void;
+  /**
+   * Edits a material, as one undo step. Returns why the edit was refused (a texture size of zero or
+   * less), in which case nothing changed, or null.
+   */
+  update(id: string, patch: MaterialPatch): string | null;
+  /** Makes current the model's material for a library texture, adding one (one undo step) when there is none. */
+  chooseTexture(pattern: string): void;
+}
+
+export interface MaterialPatch {
+  name?: string;
+  color?: string;
+  opacity?: number;
+  /** The whole texture with its new size or turn; the pattern is never changed from here. */
+  texture?: Texture;
 }
 
 /**

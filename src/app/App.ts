@@ -16,6 +16,7 @@ import { Viewport } from '../render/Viewport';
 import { createTools, type PaletteGroup, paletteGroups } from '../tools/catalog';
 import { AssistantSettings } from './AssistantSettings';
 import { PaintState } from './PaintState';
+import { materialsHost } from './materialsHost';
 import {
   componentIds,
   deletePlane,
@@ -70,7 +71,6 @@ import {
   describePreferences,
   emptyHint,
   aboutLines,
-  listMaterials,
   listTags,
   proposeShortcut,
 } from '../ui/panels/viewModels';
@@ -969,33 +969,7 @@ export class App {
       assign: (id) => update(selectedNodes(), 'Set Tag', { tag: id }),
       canAssign: () => this.selection.groups.size + this.selection.instances.size > 0,
     });
-    const materials = new MaterialsPanel({
-      materials: (inModelOnly) => listMaterials(this.model, this.paint.current, inModelOnly),
-      select: (id) => {
-        this.paint.current = id;
-      },
-      add: () => {
-        let created = '';
-        const n = this.model.registry.materials.size + 1;
-        this.history.run('New Material', (entities) => {
-          created = entities.addMaterial(`Material ${n}`, '#c8c8c8').id;
-        });
-        if (created) this.paint.current = created;
-      },
-      duplicate: (id) => {
-        const source = this.model.registry.materials.get(id);
-        if (!source) return;
-        let created = '';
-        this.history.run('Duplicate Material', (entities) => {
-          const copy = entities.addMaterial(`${source.name} copy`, source.color, source.opacity);
-          if (source.texture) entities.updateMaterial(copy.id, { texture: structuredClone(source.texture) });
-          created = copy.id;
-        });
-        if (created) this.paint.current = created;
-      },
-      remove: (id) => void this.history.run('Delete Material', (entities) => entities.removeMaterial(id)),
-      update: (id, patch) => void this.history.run('Edit Material', (entities) => entities.updateMaterial(id, patch)),
-    });
+    const materials = new MaterialsPanel(materialsHost(this.model, this.history, this.paint));
     const styles = new StylesPanel({
       view: () => describeStyles(this.modelRenderer.style),
       choosePreset: (name) => {

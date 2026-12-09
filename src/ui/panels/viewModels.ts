@@ -2,9 +2,11 @@ import { type RovingItem, tabStop } from '../rovingFocus';
 import type { EntitySet } from '../../app/EntitySet';
 import type { Entities } from '../../core/Entities';
 import type { Model } from '../../core/Model';
+import { type Texture, isPatternTexture } from '../../core/Material';
 import { faceArea } from '../../core/ops/query';
 import { STYLE_KEYS, STYLE_LABELS, STYLE_PRESETS, type Style, presetOf } from '../../render/Style';
 import { type Sun, sunAngles } from '../../render/sun';
+import { textureInfo } from '../../textures/catalogue';
 import { type CommandId, type KeyCombo, type Keymap, comboLabel, refusal } from '../../input/Keymap';
 import { PREFERENCE_LIMITS, type PreferenceValues } from '../../app/Preferences';
 import { fovToFocalLength, parseFieldOfView } from '../../units/parse';
@@ -413,6 +415,20 @@ function forEachContainer(model: Model, visit: (entities: Entities) => void): vo
 
 // ----------------------------------------------------------------------------
 
+/** A material's texture as the panel shows it. */
+export interface MaterialTextureInfo {
+  /** The library id of a pattern; undefined for an image. */
+  pattern?: string;
+  /** The library's name for it ("Oak"), "Image" for an image, or the id as it is for a pattern this version lacks. */
+  name: string;
+  /** Whether it can be drawn: a texture of the library. An image or an unknown pattern shows the colour. */
+  known: boolean;
+  /** The size of one repeat (mm) and the quarter turn. */
+  width: number;
+  height: number;
+  turned: boolean;
+}
+
 export interface MaterialInfo {
   id: string;
   name: string;
@@ -421,6 +437,23 @@ export interface MaterialInfo {
   /** Faces sides, groups and instances that use it, anywhere in the model. */
   uses: number;
   current: boolean;
+  texture?: MaterialTextureInfo;
+}
+
+/** The texture of a material, described for the panel. */
+export function describeTexture(texture: Texture): MaterialTextureInfo {
+  if (isPatternTexture(texture)) {
+    const info = textureInfo(texture.pattern);
+    return {
+      pattern: texture.pattern,
+      name: info?.name ?? texture.pattern,
+      known: info !== undefined,
+      width: texture.width,
+      height: texture.height,
+      turned: texture.turned === true,
+    };
+  }
+  return { name: 'Image', known: false, width: texture.width, height: texture.height, turned: false };
 }
 
 /**
@@ -447,6 +480,7 @@ export function listMaterials(model: Model, current: string | undefined, inModel
       opacity: m.opacity,
       uses: uses.get(m.id) ?? 0,
       current: m.id === current,
+      ...(m.texture && { texture: describeTexture(m.texture) }),
     }))
     .filter((m) => !inModelOnly || m.uses > 0 || m.current);
 }
