@@ -27,6 +27,9 @@ To use textures, ask for them by name, for example: "In Boxelino, make an oak fl
 brick wall along one side". Claude Code looks up the texture library, makes the materials and paints
 them.
 
+To round or bevel edges, ask for it, for example: "In Boxelino, round the four top edges of the
+tabletop by 15 mm, and chamfer the legs' vertical edges by 3 mm".
+
 ## While it works
 
 - Each change Claude Code makes is one undo step, named "Claude Code: …".

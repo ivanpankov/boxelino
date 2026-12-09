@@ -74,7 +74,7 @@ src/
     ops/             addEdge, findFaces, regions, splitEdge, erase, cleanup, edgeFlags,
                      addPolyline, pushPull, reverseFace, mergeCoplanar, refitPlane,
                      transform, transformCurve, autoFold, copy, insertGeometry, offset,
-                     followMe, group, component, moveNode, paint, query, triangulate, section, smooth
+                     fillet, filletMath, filletCorner, followMe, group, component, moveNode, paint, query, triangulate, section, smooth
   commands/          Command (DiffCommand, CompoundCommand, SnapshotCommand), History
   input/             InputManager, Keymap, ModifierTracker, CtrlTap, thresholds, vcbKeys, types
   render/            Viewport, CameraController, ModelRenderer, ContainerGeometry, Overlay,
@@ -133,6 +133,17 @@ Model    { root, registry, activeContext, activeEntities, activeTransform, space
 `History.run(label, op, path?)` wraps the op in a `DiffCommand`. A command opens a tracking session on the registry. Every container it changes joins that session, and the command keeps one plain-data diff (before and after state of the touched entities) per container. Undo and redo apply only those states, and work after the edit context changes. `replaceLast` undoes the last command and runs a new one in its place. This is how "typed value right after an operation" works. `SnapshotCommand` remains for tests.
 
 `History.record` is `run` that returns the step's change sets (null when nothing changed), so a caller can tell what was created. `History.beginMerge(label)` returns a handle whose recorded steps become one `CompoundCommand` when it commits (one undo step for a whole assistant turn), or are undone when it aborts. While a merge is open, the history's own `run`, `replaceLast`, `execute`, `undo` and `redo` do nothing and `canUndo`/`canRedo` are false; `clear()` closes it.
+
+## Fillet and chamfer
+
+`core/ops/fillet.ts` rounds edges that join two planar faces, `filletCorner.ts` rounds a corner of one flat face, and `filletMath.ts` holds the pure maths. Both ops are plan, then apply: `planFillet` and `planCorner` work out every new vertex, face and removal from the model without changing it, and return either a plan or a refusal reason; `applyFillet` and `applyCorner` then make the change through `Entities`. A refusal therefore leaves the model untouched. The radius is clamped by bisection to the largest the plan accepts, and the plan says what it used, so a tool can tell the user the radius was reduced. A chamfer is the same op with one segment.
+
+- **The wedge.** Where two faces meet at an angle θ (the angle of the wedge they enclose, convex or concave alike), an arc of radius `r` touches each face at a distance `t = r / tan(θ/2)` from the edge, and its centre lies `r / sin(θ/2)` from it. The strip's normal points out of the solid when `nA · uB < 0`. Wedges close to flat or to a knife edge are refused (`FLAT_WEDGE`, `SHARP_WEDGE`).
+- **Runs.** Edges in a straight line between the same two faces, including those a line across a face split, are grown into one run and rounded whole.
+- **Rails and strips.** The arc is `n` parallel rails, each a line through one arc point. A station is where a rail meets a vertex's plane, so every strip quad is planar. Each rail is cut at its two ends by what the run meets there: a vertex of valence 3 (`end1`, the rails stop on the third face), two runs meeting at a corner (`end2`, cut by the mitre plane with normal `d1 − d2`, after checking that the two sets of rails are symmetric about it), or a vertex inside a run that has one extra edge in each face (`through`). Three runs at one corner, runs at different angles and open ends are refused.
+- **Flags.** Edges between strips are soft, so the arc shades smoothly. The seam between a strip and a cut-back face is hidden, so the flat face keeps its shading, while the arc on an end face stays visible. Mitre edges are soft when there is more than one strip. A strip takes the front and back material of the face it lies nearer. Edges at a replaced vertex are re-made with their flags and `curveId` copied. Polygon curves that a fillet touches are dissolved, and edges of circles and arcs are refused.
+- **Corner.** An arc tangent to both edges of a flat face's corner, added as an `arc` curve with `n ≥ 2`; with one segment it is a plain edge.
+- **The tool** (`tools/FilletTool.ts`, key `I`) previews with the plan's outline and never touches the model until it commits as one "Fillet" step through `History.run`; a typed radius right afterwards uses `replaceLast`. It picks vertices and edges. **The agent tool** `fillet` (`ModelApi.fillet`) runs the same plan and apply, with either `edges` or `face` and `corner`.
 
 ## Agent tools
 
