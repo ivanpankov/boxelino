@@ -15,7 +15,7 @@ import type { Scene } from '../core/Scene';
 
 /** The native file format: versioned JSON. */
 export const FORMAT = 'boxelino';
-export const VERSION = 2;
+export const VERSION = 3;
 
 /** What a file keeps besides the model: the display unit, the camera and the display style. */
 export interface ViewState {
@@ -62,6 +62,11 @@ export type Migration = (data: Data) => Data;
 export const MIGRATIONS: Record<number, Migration> = {
   /** Version 2 adds section planes in containers (a version-1 file has none), the display style, the sun and scenes. */
   1: (data) => ({ ...data, style: cloneStyle(DEFAULT_STYLE), sun: cloneSun(DEFAULT_SUN), scenes: [] }),
+  /**
+   * Version 3 lets a material's texture be a library pattern as well as an image. Nothing in a
+   * version 2 file changes; the version only keeps an older build from misreading a pattern.
+   */
+  2: (data) => data,
 };
 
 export function write(model: Model, view: ViewState): string {
@@ -309,13 +314,14 @@ function loadModel(data: Data, model: Model): { id: number; name: string; entiti
     const opacity = num(material.opacity, `materials[${i}].opacity`);
     if (opacity <= 0 || opacity > 1) fail(`materials[${i}].opacity`, 'expected a number above 0 and up to 1');
     if (material.texture !== undefined) {
-      const texture = object(material.texture, `materials[${i}].texture`);
-      if (typeof texture.image !== 'string') fail(`materials[${i}].texture.image`, 'expected an image');
-      if (
-        num(texture.width, `materials[${i}].texture.width`) <= 0 ||
-        num(texture.height, `materials[${i}].texture.height`) <= 0
-      )
-        fail(`materials[${i}].texture`, 'expected a positive size');
+      const at = `materials[${i}].texture`;
+      const texture = object(material.texture, at);
+      if ('pattern' in texture) {
+        if (typeof texture.pattern !== 'string' || !texture.pattern) fail(`${at}.pattern`, 'expected a texture id');
+        if (texture.turned !== undefined && texture.turned !== true) fail(`${at}.turned`, 'expected true');
+      } else if (typeof texture.image !== 'string') fail(`${at}.image`, 'expected an image');
+      if (num(texture.width, `${at}.width`) <= 0 || num(texture.height, `${at}.height`) <= 0)
+        fail(at, 'expected a positive size');
     }
   }
 

@@ -4,6 +4,7 @@ import { History } from '../src/commands/History';
 import type { Entities } from '../src/core/Entities';
 import { Model } from '../src/core/Model';
 import { addEdge } from '../src/core/ops/addEdge';
+import { type Texture, isPatternTexture } from '../src/core/Material';
 import { restoreModel, snapshotModel } from '../src/core/serialize';
 
 const P = (x: number, y: number, z = 0) => new Vector3(x, y, z);
@@ -164,5 +165,43 @@ describe('what export needs', () => {
     expect(effectiveMaterial(model.registry.materials, 'm999', blue.id)).toBe(blue);
     expect(effectiveMaterial(model.registry.materials, undefined, undefined)).toBeUndefined();
     void painted;
+  });
+});
+
+describe('material textures', () => {
+  const kinds: [string, Texture][] = [
+    ['a library pattern', { pattern: 'oak-boards', width: 600, height: 900, turned: true }],
+    ['an image', { image: 'data:image/png;base64,AAAA', width: 300, height: 300 }],
+  ];
+
+  it.each(kinds)('adds, edits, removes and undoes a material with %s', (_name, texture) => {
+    const model = new Model();
+    const history = new History(model);
+    let id = '';
+    history.run('New Material', (e) => {
+      id = e.addMaterial('Textured', '#ffffff').id;
+      e.updateMaterial(id, { texture: structuredClone(texture) });
+    });
+    expect(model.registry.materials.get(id)!.texture).toEqual(texture);
+    expect(isPatternTexture(texture)).toBe('pattern' in texture);
+
+    history.run('Edit Material', (e) => e.updateMaterial(id, { texture: { ...texture, width: 100 } }));
+    expect(model.registry.materials.get(id)!.texture!.width).toBe(100);
+    history.undo();
+    expect(model.registry.materials.get(id)!.texture).toEqual(texture);
+
+    history.run('Edit Material', (e) => e.updateMaterial(id, { texture: undefined }));
+    expect('texture' in model.registry.materials.get(id)!).toBe(false);
+    history.undo();
+    expect(model.registry.materials.get(id)!.texture).toEqual(texture);
+
+    // A snapshot (the undo history's and the autosave's) keeps and restores it as a copy.
+    const snapshot = snapshotModel(model);
+    history.run('Delete Material', (e) => e.removeMaterial(id));
+    expect(model.registry.materials.has(id)).toBe(false);
+    history.undo();
+    expect(model.registry.materials.get(id)!.texture).toEqual(texture);
+    expect(snapshot.materials.find((m) => m.id === id)!.texture).toEqual(texture);
+    expect(snapshot.materials.find((m) => m.id === id)!.texture).not.toBe(model.registry.materials.get(id)!.texture);
   });
 });

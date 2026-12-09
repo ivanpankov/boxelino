@@ -1,10 +1,32 @@
-/** A texture: an image and how big one repeat is in the model. */
-export interface Texture {
+/**
+ * A texture drawn from the library: a pattern the program generates, and how big one repeat is in
+ * the model. The id is an opaque string, so a file from a newer version with a pattern this one
+ * does not know still opens (the material then draws its colour).
+ */
+export interface PatternTexture {
+  /** The library id of the pattern (`src/textures/catalogue.ts`). */
+  pattern: string;
+  /** Real-world size of one repeat (mm). */
+  width: number;
+  height: number;
+  /** A quarter turn of the pattern on every face, to run boards the other way. */
+  turned?: true;
+}
+
+/** A texture from an image: kept and saved, but not drawn yet. */
+export interface ImageTexture {
   /** The image as a data URL, so it travels inside the file. */
   image: string;
   /** Real-world size of one repeat of the image (mm). */
   width: number;
   height: number;
+}
+
+export type Texture = PatternTexture | ImageTexture;
+
+/** True for a texture drawn from the library, false for one from an image. */
+export function isPatternTexture(texture: Texture): texture is PatternTexture {
+  return 'pattern' in texture;
 }
 
 /** A face material: a colour with optional transparency and texture. */

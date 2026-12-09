@@ -215,6 +215,21 @@ describe('file format: round trip', () => {
         if (a.distanceTo(b) > 1) addEdge(model.root, a, b);
       }
       if (seed % 5 === 0) model.root.addGroup(T(seed), `G${seed}`);
+      // Some drawings carry a material with a library texture or an image.
+      if (seed % 3 !== 0) {
+        const material = model.root.addMaterial(`Textured ${seed}`, '#ffffff', 1);
+        model.root.updateMaterial(material.id, {
+          texture:
+            seed % 3 === 1
+              ? {
+                  pattern: 'oak-boards',
+                  width: 100 + seed,
+                  height: 200 + seed,
+                  ...(seed % 2 ? { turned: true as const } : {}),
+                }
+              : { image: 'data:image/png;base64,AAAA', width: 50 + seed, height: 80 },
+        });
+      }
       const text = write(model, VIEW);
       expect(write(read(text).model, VIEW)).toBe(text);
     }
@@ -226,7 +241,7 @@ describe('file format: hidden section planes', () => {
 
   it('writes `hidden` only for a hidden plane, in the same file version', () => {
     const data = saved();
-    expect(data.version).toBe(2);
+    expect(data.version).toBe(VERSION);
     expect(data.root.sections.map((s: Record<string, unknown>) => ('hidden' in s ? s.hidden : 'absent'))).toEqual([
       'absent',
       true,
@@ -329,6 +344,81 @@ describe('file format: bad files', () => {
     bad.root.edges[0].a = 424242;
     expect(() => read(JSON.stringify(bad))).toThrow(FormatError);
     expect(JSON.stringify(snapshotModel(model))).toBe(before);
+  });
+});
+
+describe('file format: textures', () => {
+  const PATTERN = { pattern: 'oak-boards', width: 600, height: 900, turned: true as const };
+  const IMAGE = { image: 'data:image/png;base64,AAAA', width: 300, height: 400 };
+  const withTextures = () => {
+    const model = new Model();
+    const floor = model.root.addMaterial('Floor', '#ffffff');
+    model.root.updateMaterial(floor.id, { texture: { ...PATTERN } });
+    const photo = model.root.addMaterial('Photo', '#808080');
+    model.root.updateMaterial(photo.id, { texture: { ...IMAGE } });
+    return { model, floor: floor.id, photo: photo.id };
+  };
+  const messageOf = (data: unknown): string => {
+    try {
+      read(JSON.stringify(data));
+    } catch (error) {
+      return (error as Error).message;
+    }
+    return 'opens';
+  };
+
+  it('round-trips a library texture and an image texture, and writes the same text again', () => {
+    const { model, floor, photo } = withTextures();
+    const text = write(model, VIEW);
+    const copy = read(text).model;
+    expect(copy.registry.materials.get(floor)!.texture).toEqual(PATTERN);
+    expect(copy.registry.materials.get(photo)!.texture).toEqual(IMAGE);
+    expect(write(copy, VIEW)).toBe(text);
+  });
+
+  it('says which material has a bad texture', () => {
+    const data = JSON.parse(write(withTextures().model, VIEW)) as Record<string, any>;
+    const index = data.materials.findIndex((m: any) => m.texture && 'pattern' in m.texture);
+    const break_ = (change: (texture: any) => void) => {
+      const copy = structuredClone(data);
+      change(copy.materials[index].texture);
+      return messageOf(copy);
+    };
+    expect(break_((t) => (t.width = 0))).toMatch(new RegExp(`materials\\[${index}\\]\\.texture.*positive size`));
+    expect(break_((t) => (t.height = -5))).toMatch(/positive size/);
+    expect(break_((t) => (t.pattern = ''))).toMatch(/texture\.pattern.*texture id/);
+    expect(break_((t) => (t.pattern = 7))).toMatch(/texture\.pattern/);
+    expect(break_((t) => (t.turned = 'yes'))).toMatch(/texture\.turned/);
+    const noImage = structuredClone(data);
+    const image = noImage.materials.findIndex((m: any) => m.texture && 'image' in m.texture);
+    delete noImage.materials[image].texture.image;
+    expect(messageOf(noImage)).toMatch(/texture\.image.*image/);
+    const neither = structuredClone(data);
+    neither.materials[index].texture = { width: 10, height: 10 };
+    expect(messageOf(neither)).toMatch(/texture\.image/);
+  });
+
+  it('opens a pattern this version does not know and writes it back unchanged', () => {
+    const { model } = withTextures();
+    const data = JSON.parse(write(model, VIEW)) as Record<string, any>;
+    for (const m of data.materials) if (m.texture && 'pattern' in m.texture) m.texture.pattern = 'herringbone-oak';
+    const text = JSON.stringify(data);
+    const opened = read(text).model;
+    expect([...opened.registry.materials.values()].some((m) => (m.texture as any)?.pattern === 'herringbone-oak')).toBe(
+      true,
+    );
+    expect(write(opened, VIEW)).toBe(text);
+  });
+
+  it('opens a version-2 file and saves it as version 3, and refuses version 4', () => {
+    const v2 = JSON.parse(write(withTextures().model, VIEW)) as Record<string, any>;
+    for (const m of v2.materials) delete m.texture;
+    v2.version = 2;
+    const { model } = read(JSON.stringify(v2));
+    expect(model.registry.materials.size).toBe(v2.materials.length);
+    expect(JSON.parse(write(model, VIEW)).version).toBe(3);
+    expect(VERSION).toBe(3);
+    expect(messageOf({ ...v2, version: 4 })).toMatch(/newer version/);
   });
 });
 
