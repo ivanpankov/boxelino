@@ -61,6 +61,18 @@ export async function nameChecks({ browser, check, checkNames, axTree, menu }) {
   await clickButton('Front'); // a current scene shows its buttons
   await settle(browser);
   await checkNames(browser, 'With a current scene');
+  await clickButton('Textures'); // the texture library
+  await waitFor(browser, `document.querySelectorAll('.texture-swatch').length > 0`, { timeout: 3000 });
+  tree = await nodes();
+  await checkNames(browser, 'With the texture library open');
+  check(
+    'The texture library is a listbox named "Library textures" of options named for texture and group, and its button says it is expanded (Name a texture)',
+    named(tree, 'listbox').includes('Library textures') &&
+      named(tree, 'option').includes('Oak, Wood') &&
+      String(state('button', 'Textures', 'expanded')) === 'true',
+    `${named(tree, 'listbox').join(', ')}; expanded=${state('button', 'Textures', 'expanded')}`,
+  );
+  await clickButton('Textures');
   await evaluate(
     `document.querySelector('.swatch.current').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`,
   );

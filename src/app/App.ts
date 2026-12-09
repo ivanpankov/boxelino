@@ -969,7 +969,7 @@ export class App {
       assign: (id) => update(selectedNodes(), 'Set Tag', { tag: id }),
       canAssign: () => this.selection.groups.size + this.selection.instances.size > 0,
     });
-    const materials = new MaterialsPanel(materialsHost(this.model, this.history, this.paint));
+    const materials = new MaterialsPanel(materialsHost(this.model, this.history, this.paint, this.units));
     const styles = new StylesPanel({
       view: () => describeStyles(this.modelRenderer.style),
       choosePreset: (name) => {

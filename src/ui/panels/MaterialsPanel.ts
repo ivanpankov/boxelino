@@ -1,6 +1,8 @@
 import type { Texture } from '../../core/Material';
+import { TEXTURES, TEXTURE_GROUPS, type TextureGroup, type TextureInfo } from '../../textures/catalogue';
 import { releaseFocus } from '../focus';
-import { onRovingKeys, rovingAction } from '../rovingFocus';
+import { onRovingKeys, rovingAction, tabStop } from '../rovingFocus';
+import { thumbnailUrl } from '../textureThumbnails';
 import { Panel } from './Panel';
 import { type MaterialInfo, materialTabStop } from './viewModels';
 
@@ -19,6 +21,9 @@ export interface MaterialsHost {
   update(id: string, patch: MaterialPatch): string | null;
   /** Makes current the model's material for a library texture, adding one (one undo step) when there is none. */
   chooseTexture(pattern: string): void;
+  /** Formats a length (mm) in the display unit, and reads one typed in it (null for text that is not a length). */
+  format(mm: number): string;
+  parse(text: string): number | null;
 }
 
 export interface MaterialPatch {
@@ -33,13 +38,21 @@ export interface MaterialPatch {
  * Materials: a grid of swatches with the current one marked. Click picks the material to paint with;
  * double-click edits its name, colour and opacity. New, duplicate and delete are undoable. "In model"
  * shows only the materials in use. By keyboard the list is one Tab stop: the arrows move, Enter or
- * Space choose, and on the current material open its editor.
+ * Space choose, and on the current material open its editor. Under the grid, the texture library:
+ * a disclosure with a group selector and a grid of thumbnails, which works the same way; choosing
+ * one makes the model's material for it current. A textured material's editor adds its size and turn.
  */
 export class MaterialsPanel extends Panel {
   private inModelOnly = false;
   private editing: string | null = null;
   /** The swatch the keyboard is on, or was last on. */
   private focused: string | null = null;
+  private libraryOpen = false;
+  private libraryGroup: TextureGroup | 'All' = 'All';
+  /** The texture the keyboard is on, or was last on. */
+  private focusedTexture: string | null = null;
+  /** Why the last size edit was refused, shown until the next edit. */
+  private sizeError = '';
 
   constructor(private readonly host: MaterialsHost) {
     super('Materials');
@@ -104,9 +117,101 @@ export class MaterialsPanel extends Panel {
     for (const m of materials) grid.appendChild(this.swatch(m, m.id === stop));
     this.body.appendChild(grid);
 
+    // The editor sits right under the swatches it edits; the library, which is long, goes last.
     const editing = materials.find((m) => m.id === this.editing);
     if (editing) this.body.appendChild(this.editor(editing));
     else this.editing = null;
+    this.body.appendChild(this.library(current));
+  }
+
+  /** The texture library: a disclosure, and when open a group selector and the thumbnails of the group. */
+  private library(current: MaterialInfo | undefined): HTMLElement {
+    const section = document.createElement('div');
+    section.className = 'texture-library';
+    const toggle = this.button(
+      'Textures',
+      this.libraryOpen ? 'Hide the texture library' : 'Show the texture library',
+      () => {
+        this.libraryOpen = !this.libraryOpen;
+        this.refresh();
+      },
+      undefined,
+      'Textures', // the name holds the words on the button
+    );
+    toggle.setAttribute('aria-expanded', String(this.libraryOpen));
+    toggle.classList.add('texture-toggle');
+    toggle.dataset.focusKey = 'texture library';
+    section.appendChild(toggle);
+    if (!this.libraryOpen) return section;
+
+    const groupField = document.createElement('label');
+    groupField.className = 'panel-field';
+    const label = document.createElement('span');
+    label.textContent = 'Group';
+    const select = document.createElement('select');
+    select.dataset.focusKey = 'texture group';
+    for (const name of ['All', ...TEXTURE_GROUPS]) {
+      const option = document.createElement('option');
+      option.value = option.textContent = name;
+      option.selected = name === this.libraryGroup;
+      select.appendChild(option);
+    }
+    select.addEventListener('change', () => {
+      this.libraryGroup = select.value as TextureGroup | 'All';
+      this.refresh();
+    });
+    groupField.append(label, select);
+    section.appendChild(groupField);
+
+    const shown = TEXTURES.filter((t) => this.libraryGroup === 'All' || t.group === this.libraryGroup);
+    const grid = document.createElement('div');
+    grid.className = 'swatches texture-grid';
+    grid.setAttribute('role', 'listbox');
+    grid.setAttribute('aria-label', 'Library textures');
+    const selected = current?.texture?.pattern;
+    const stop = tabStop(
+      shown.map((t) => t.id),
+      this.focusedTexture,
+      undefined,
+      selected,
+    );
+    for (const texture of shown)
+      grid.appendChild(this.textureSwatch(texture, texture.id === stop, texture.id === selected));
+    section.appendChild(grid);
+    return section;
+  }
+
+  /** One texture of the library: its thumbnail, named for the texture and its group ("Oak, Wood"). */
+  private textureSwatch(texture: TextureInfo, tabStop: boolean, selected: boolean): HTMLElement {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'swatch texture-swatch';
+    b.tabIndex = tabStop ? 0 : -1;
+    b.dataset.id = texture.id;
+    b.dataset.focusKey = `texture ${texture.id}`;
+    b.setAttribute('role', 'option');
+    b.setAttribute('aria-selected', String(selected));
+    b.classList.toggle('current', selected);
+    const name = `${texture.name}, ${texture.group}`;
+    b.title = name;
+    b.setAttribute('aria-label', name);
+    b.addEventListener('focus', () => {
+      this.focusedTexture = texture.id;
+      for (const other of b.parentElement?.querySelectorAll<HTMLElement>('.swatch') ?? [])
+        other.tabIndex = other === b ? 0 : -1;
+    });
+    const fill = document.createElement('span');
+    fill.className = 'swatch-fill texture-thumb';
+    fill.setAttribute('aria-hidden', 'true');
+    const url = thumbnailUrl(texture.id);
+    if (url) fill.style.backgroundImage = `url(${url})`;
+    else fill.style.background = texture.color;
+    b.appendChild(fill);
+    b.addEventListener('click', () => {
+      releaseFocus(b);
+      this.host.chooseTexture(texture.id);
+    });
+    return b;
   }
 
   private swatch(m: MaterialInfo, tabStop: boolean): HTMLElement {
@@ -124,11 +229,17 @@ export class MaterialsPanel extends Panel {
     b.setAttribute('role', 'option');
     b.setAttribute('aria-selected', String(m.current));
     b.classList.toggle('current', m.current);
-    b.title = `${m.name}${m.opacity < 1 ? ` (${Math.round(m.opacity * 100)}% opaque)` : ''} — double-click to edit`;
+    b.title = `${m.name}${m.texture ? `, ${m.texture.name}` : ''}${m.opacity < 1 ? ` (${Math.round(m.opacity * 100)}% opaque)` : ''} — double-click to edit`;
     b.setAttribute('aria-label', m.name);
     const fill = document.createElement('span');
     fill.className = 'swatch-fill';
     fill.style.background = m.color;
+    // A texture the library has shows as its thumbnail, tinted by the colour; any other shows the colour.
+    const thumbnail = m.texture?.known && m.texture.pattern ? thumbnailUrl(m.texture.pattern) : null;
+    if (thumbnail) {
+      fill.classList.add('textured');
+      fill.style.backgroundImage = `url(${thumbnail})`;
+    }
     fill.style.opacity = String(Math.max(m.opacity, 0.25));
     b.appendChild(fill);
     b.addEventListener('click', (event) => {
@@ -188,7 +299,70 @@ export class MaterialsPanel extends Panel {
       this.editing = null;
       this.refresh();
     });
-    box.append(row('Name', name), row('Colour', color), row('Opacity', opacity), done);
+    box.append(row('Name', name), row('Colour', color), row('Opacity', opacity));
+    if (m.texture) box.append(...this.textureFields(m, m.texture, row));
+    box.append(done);
     return box;
+  }
+
+  /**
+   * The editor's texture rows. A library texture has the size of one repeat (in the display unit)
+   * and a quarter turn; an image, or a texture this version lacks, is only named, as it is not drawn.
+   */
+  private textureFields(
+    m: MaterialInfo,
+    texture: NonNullable<MaterialInfo['texture']>,
+    row: (label: string, input: HTMLElement) => HTMLElement,
+  ): HTMLElement[] {
+    const note = document.createElement('p');
+    note.className = 'panel-empty';
+    if (!texture.known || !texture.pattern) {
+      note.textContent = `Texture: ${texture.name} (not drawn, the colour shows)`;
+      return [note];
+    }
+    note.textContent = `Texture: ${texture.name}`;
+    const pattern = texture.pattern;
+    const edit = (patch: { width?: number; height?: number; turned?: boolean }): string | null => {
+      const turned = patch.turned ?? texture.turned;
+      const next: Texture = {
+        pattern,
+        width: patch.width ?? texture.width,
+        height: patch.height ?? texture.height,
+        ...(turned && { turned: true as const }),
+      };
+      return this.host.update(m.id, { texture: next });
+    };
+    const size = (label: string, key: 'width' | 'height') => {
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.value = this.host.format(texture[key]);
+      input.setAttribute('aria-label', `Texture ${label.toLowerCase()}`);
+      input.addEventListener('change', () => {
+        const mm = this.host.parse(input.value);
+        const refused = mm === null ? 'Type a length, such as 600 mm.' : edit({ [key]: mm });
+        if (refused) {
+          input.value = this.host.format(texture[key]);
+          this.sizeError = refused;
+          this.refresh();
+        } else this.sizeError = '';
+      });
+      return row(label, input);
+    };
+    const turn = document.createElement('input');
+    turn.type = 'checkbox';
+    turn.checked = texture.turned;
+    turn.addEventListener('change', () => {
+      this.sizeError = '';
+      edit({ turned: turn.checked });
+    });
+    const turnRow = document.createElement('label');
+    turnRow.className = 'panel-check';
+    turnRow.append(turn, ' Turn 90°');
+    const error = document.createElement('p');
+    error.className = 'panel-error';
+    error.setAttribute('role', 'alert');
+    error.textContent = this.sizeError;
+    error.hidden = !this.sizeError;
+    return [note, size('Width', 'width'), size('Height', 'height'), turnRow, error];
   }
 }

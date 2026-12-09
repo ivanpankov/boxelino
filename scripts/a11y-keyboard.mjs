@@ -305,6 +305,52 @@ export async function keyboardChecks({ browser, check }) {
     [swatch, beside, current, field].map(describe).join(' → '),
   );
 
+  // ------------------------------------------------ the texture library
+  {
+    await fromStart();
+    const toggle = await tabTo((x) => x.tag === 'BUTTON' && x.name === 'Textures', 'the texture library button');
+    const closed = toggle.expanded;
+    await press(browser, 'Enter');
+    await waitFor(browser, `document.querySelectorAll('.texture-swatch').length > 0`, { timeout: 3000 });
+    const opened = await at();
+    const group = await tabTo((x) => x.tag === 'SELECT' && x.panel === 'Materials', 'the texture group list');
+    const first = await tabTo((x) => x.role === 'option' && x.cls.includes('texture-swatch'), 'the textures');
+    const stops = await evaluate(`document.querySelectorAll('.texture-swatch[tabindex="0"]').length`);
+    await press(browser, 'ArrowRight');
+    const next = await at();
+    await press(browser, 'End');
+    const last = await at();
+    await press(browser, 'Home');
+    const home = await at();
+    await press(browser, 'Enter');
+    await settle(browser);
+    const chosen = await at();
+    const wanted = await evaluate(`document.querySelectorAll('.texture-swatch').length`);
+    check(
+      'Textures: a button opens the library, the list is one Tab stop, the arrows, Home and End move, Enter chooses (Choose a texture without a pointer)',
+      closed === 'false' &&
+        opened.expanded === 'true' &&
+        group.tag === 'SELECT' &&
+        stops === 1 &&
+        /^[^,]+, [^,]+$/.test(first.name) &&
+        next.name !== first.name &&
+        last.name !== next.name &&
+        home.name === first.name &&
+        chosen.name === first.name &&
+        chosen.selected === 'true' &&
+        wanted === 26,
+      [toggle, opened, group, first, next, last, home, chosen].map(describe).join(' → '),
+    );
+    // The choice made a material in the model: one step back removes it.
+    await press(browser, 'z', { ctrl: true });
+    await settle(browser);
+    check(
+      'Textures: choosing is one undo step',
+      (await evaluate(`document.querySelectorAll('.texture-swatch[aria-selected="true"]').length`)) === 0,
+      describe(await at()),
+    );
+  }
+
   // ------------------------------------------------ a redraw keeps the keyboard's place
   await fromStart();
   await tabTo((x) => x.panel === 'Styles' && x.name === 'Edges', 'the Edges switch');

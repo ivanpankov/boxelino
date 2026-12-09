@@ -4,13 +4,14 @@ import { PaintState } from '../src/app/PaintState';
 import { History } from '../src/commands/History';
 import { Model } from '../src/core/Model';
 import { textureInfo } from '../src/textures/catalogue';
+import { UnitSettings } from '../src/units/UnitSettings';
 import { materialTabStop } from '../src/ui/panels/viewModels';
 
 const setup = () => {
   const model = new Model();
   const history = new History(model);
   const paint = new PaintState();
-  return { model, history, paint, host: materialsHost(model, history, paint) };
+  return { model, history, paint, host: materialsHost(model, history, paint, new UnitSettings()) };
 };
 
 describe('Materials panel host: textures', () => {

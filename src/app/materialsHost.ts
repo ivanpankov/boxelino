@@ -3,14 +3,22 @@ import type { Model } from '../core/Model';
 import { ensureTextureMaterial, findTextureMaterial, materialEditError } from '../core/ops/textureMaterial';
 import type { MaterialsHost } from '../ui/panels/MaterialsPanel';
 import { listMaterials } from '../ui/panels/viewModels';
+import type { UnitSettings } from '../units/UnitSettings';
 import type { PaintState } from './PaintState';
 
 /**
  * What the Materials panel does to the model: every change is one undo step, and the material it
  * leaves current is the one the Paint Bucket paints with.
  */
-export function materialsHost(model: Model, history: History, paint: PaintState): MaterialsHost {
+export function materialsHost(
+  model: Model,
+  history: History,
+  paint: PaintState,
+  units: Pick<UnitSettings, 'format' | 'parse'>,
+): MaterialsHost {
   return {
+    format: (mm) => units.format(mm),
+    parse: (text) => units.parse(text),
     materials: (inModelOnly) => listMaterials(model, paint.current, inModelOnly),
     select: (id) => {
       paint.current = id;

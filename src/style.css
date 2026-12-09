@@ -1075,6 +1075,44 @@ button {
   inset: 3px;
   border-radius: 3px;
 }
+/* A textured swatch: the thumbnail, tinted by the material's colour (white leaves it as it is). */
+.swatch-fill.textured {
+  background-size: cover;
+  background-blend-mode: multiply;
+  image-rendering: auto;
+}
+.texture-library {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.texture-toggle {
+  width: 100%;
+  text-align: left;
+}
+/* The disclosure arrow, drawn by the page so that it follows the state the button reports. */
+.texture-toggle::before {
+  content: '\25B8';
+  display: inline-block;
+  width: 1.2em;
+}
+.texture-toggle[aria-expanded='true']::before {
+  content: '\25BE';
+}
+.texture-swatch {
+  background: var(--bg);
+}
+.texture-grid {
+  margin-top: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+}
+.texture-thumb {
+  background-size: cover;
+}
+.panel-error {
+  margin: 4px 0 0;
+  color: var(--danger);
+}
 .material-editor {
   margin-top: 8px;
   padding-top: 8px;
