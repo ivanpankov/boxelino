@@ -1,7 +1,7 @@
 {
   "name": "boxelino",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "description": "The simple solution for everything.",
   "license": "Apache-2.0",
   "type": "module",

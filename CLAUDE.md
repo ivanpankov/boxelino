@@ -13,3 +13,9 @@
 - Loose coupling, strong cohesion, separation of concerns: each module has one clear job and talks to others through small, explicit interfaces.
 - In object-oriented code, prefer composition over inheritance.
 - Keep changes typed, linted and tested: `npm run typecheck`, `npm run lint`, `npm test`.
+
+## Versioning
+
+- Boxelino uses Semantic Versioning, from 1.0.0. `package.json` holds the version (and `package-lock.json` its two copies); the build shows it in Help → About.
+- Add every user-visible change to `CHANGELOG.md` under the next version, newest first. Breaking changes (including to the `.boxe` format) bump the major version, new features the minor, fixes the patch.
+- When the user asks for a release: bump the version, finish the changelog entry, run typecheck, lint, tests and build, commit, and tag `vX.Y.Z`. Push the tag only if asked.
