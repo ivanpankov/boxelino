@@ -43,6 +43,11 @@ export async function nameChecks({ browser, check, checkNames, axTree, menu }) {
       String(state('button', 'Select', 'pressed')) === 'true',
     `Push/Pull pressed=${state('button', 'Push/Pull', 'pressed')}, Select pressed=${state('button', 'Select', 'pressed')}`,
   );
+  check(
+    'The Fillet button is named for its tool and is not pressed until the tool is active (Icon button name)',
+    String(state('button', 'Fillet', 'pressed')) === 'false',
+    `Fillet pressed=${state('button', 'Fillet', 'pressed')}`,
+  );
   await menu(browser, 'Hidden Geometry');
   await settle(browser);
   tree = await nodes();

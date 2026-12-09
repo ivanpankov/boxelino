@@ -3,7 +3,7 @@ import { focusPageStart, mouse, press, settle, waitFor } from './a11y-cdp.mjs';
 
 /** The tool buttons in palette order, with "|" for a separator. */
 const ALL =
-  'Select, Line, Eraser, |, Rectangle, Circle, Polygon, Arc, |, Push/Pull, Move, Rotate, Align, Scale, |, ' +
+  'Select, Line, Eraser, |, Rectangle, Circle, Polygon, Arc, |, Push/Pull, Move, Rotate, Align, Scale, Fillet, |, ' +
   'Offset, Follow Me, Tape Measure, Protractor, Section Plane, |, Dimension, Text, |, Paint Bucket, |, Orbit, Pan, Zoom';
 const NAMES = ALL.split(', ').filter((name) => name !== '|');
 /** The palette without these buttons, its separators as they are with every group still there. */
@@ -155,9 +155,9 @@ export async function toolbarChecks({ browser, check, checkNames, axTree, menu, 
   await toggle('Offset', 'Follow Me', 'Tape Measure', 'Protractor', 'Section Plane', 'Dimension', 'Text');
   let shown = await palette();
   check(
-    'With the construction and annotation tools hidden, one separator stands between Scale and Paint Bucket (Hide a whole group)',
+    'With the construction and annotation tools hidden, one separator stands between Fillet and Paint Bucket (Hide a whole group)',
     shown ===
-      'Select, Line, Eraser, |, Rectangle, Circle, Polygon, Arc, |, Push/Pull, Move, Rotate, Align, Scale, |, Paint Bucket, |, Orbit, Pan, Zoom',
+      'Select, Line, Eraser, |, Rectangle, Circle, Polygon, Arc, |, Push/Pull, Move, Rotate, Align, Scale, Fillet, |, Paint Bucket, |, Orbit, Pan, Zoom',
     shown,
   );
   await reset();

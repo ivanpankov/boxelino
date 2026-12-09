@@ -644,10 +644,10 @@ describe('shortcut editor', () => {
       key: 'E',
       conflicts: [{ id: 'tool:eraser', label: 'Eraser' }],
     });
-    expect(proposeShortcut(k, 'tool:line', { key: 'i' })).toEqual({ key: 'I', conflicts: [] });
-    k.assign('tool:line', { key: 'i' });
+    expect(proposeShortcut(k, 'tool:line', { key: 'j' })).toEqual({ key: 'J', conflicts: [] });
+    k.assign('tool:line', { key: 'j' });
     const line = describeShortcuts(k)[0]!.rows.find((r) => r.id === 'tool:line')!;
-    expect(line).toMatchObject({ keys: ['I'], defaults: ['L'], changed: true });
+    expect(line).toMatchObject({ keys: ['J'], defaults: ['L'], changed: true });
     k.reset('tool:line');
     expect(describeShortcuts(k)[0]!.rows.find((r) => r.id === 'tool:line')!.changed).toBe(false);
   });
@@ -655,8 +655,8 @@ describe('shortcut editor', () => {
   it('menus and tooltips show the current key', () => {
     const k = keymap();
     expect(withKey('Line', k.labelOf('tool:line'))).toBe('Line (L)');
-    k.assign('tool:line', { key: 'i' });
-    expect(withKey('Line', k.labelOf('tool:line'))).toBe('Line (I)');
+    k.assign('tool:line', { key: 'j' });
+    expect(withKey('Line', k.labelOf('tool:line'))).toBe('Line (J)');
     k.clear('tool:line');
     expect(withKey('Line', k.labelOf('tool:line'))).toBe('Line');
     expect(k.labelOf('saveDocumentAs')).toBe('Ctrl+Shift+S');

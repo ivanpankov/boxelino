@@ -264,6 +264,53 @@ export async function keyboardChecks({ browser, check }) {
   await press(browser, ' ');
   check('Space then selects the Select tool again', (await activeTool()) === 'Select', await activeTool());
 
+  // ------------------------------------------------ Fillet, from the keyboard alone
+  const readout = () =>
+    evaluate(`({
+      label: document.querySelector('.vcb-label')?.textContent ?? '',
+      status: document.querySelector('.status-text')?.textContent ?? '',
+    })`);
+  await press(browser, 'i');
+  await waitFor(
+    browser,
+    `document.querySelector('.tool-button[aria-pressed="true"]')?.getAttribute('aria-label') === 'Fillet'`,
+    {
+      timeout: 2000,
+    },
+  );
+  let fillet = await readout();
+  check(
+    'The key I makes Fillet the active tool, and the measurements box is labelled Radius (Fillet by keyboard)',
+    (await activeTool()) === 'Fillet' && fillet.label === 'Radius',
+    `${await activeTool()}; ${fillet.label}`,
+  );
+  // With every edge selected and a radius of zero typed, the refusal is in the status line, which is announced.
+  await press(browser, 'a', { ctrl: true });
+  await press(browser, '0');
+  await press(browser, 'Enter');
+  await waitFor(browser, `document.querySelector('.status-text').textContent.includes('above zero')`, {
+    timeout: 2000,
+  });
+  fillet = await readout();
+  check(
+    'A radius of zero is refused with its reason in the status line (Fillet by keyboard)',
+    /above zero/.test(fillet.status),
+    fillet.status,
+  );
+  // A radius typed with every edge selected rounds them or says why not in the status line; Ctrl+Z undoes a fillet.
+  await press(browser, '1');
+  await press(browser, 'Enter');
+  await settle(browser);
+  const outcome = (await readout()).status;
+  check(
+    'A radius typed with edges selected is applied or refused in words, never silently (Fillet by keyboard)',
+    outcome.length > 0,
+    outcome,
+  );
+  await press(browser, 'z', { ctrl: true });
+  await press(browser, 'Escape');
+  await press(browser, ' ');
+
   // ------------------------------------------------ scene tabs
   await fromStart();
   const tab = await tabTo((x) => x.role === 'tab', 'the scene tabs');

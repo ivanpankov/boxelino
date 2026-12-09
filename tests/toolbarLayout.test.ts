@@ -10,8 +10,8 @@ const KEY = 'boxelino.toolbarHidden';
 const shown = (layout: ToolbarLayout) => IDS.filter((id) => layout.isShown(id));
 
 describe('toolbar layout', () => {
-  it('shows all 23 tools on first start', () => {
-    expect(IDS).toHaveLength(23);
+  it('shows all 24 tools on first start', () => {
+    expect(IDS).toHaveLength(24);
     expect(shown(new ToolbarLayout(new MemoryPlatform().prefs, IDS))).toEqual(IDS);
   });
 

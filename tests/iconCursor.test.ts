@@ -24,6 +24,7 @@ describe('Icon pointers', () => {
     protractor: 'crosshair',
     dimension: 'crosshair',
     offset: 'crosshair',
+    fillet: 'crosshair',
     followMe: 'crosshair',
     text: 'crosshair',
     section: 'crosshair',

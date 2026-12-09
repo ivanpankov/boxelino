@@ -102,3 +102,48 @@ size.
 
 ![A selected box with Scale: square grips at its corners, at the middle of its edges and at the middle
 of its faces. The corner grip under the pointer is orange.](../images/scale-grips.png)
+
+## Fillet
+
+Key: `I`
+
+Rounds an edge, or a corner of a flat face, with an arc of the radius you give. With one segment it
+cuts the edge off flat instead (a chamfer).
+
+1. Move the pointer over an edge. It is highlighted. To round the corner of a flat face, such as a
+   rectangle drawn on the ground, point at the corner.
+2. Click it, or press on it.
+3. Move away from it, along the faces, and click again or release. The new outline is shown as you
+   move, and the measurements box reads **Radius**. Or type the radius and press `Enter`.
+
+It works on the outside edge of a box and on the inside edge of an L, and on edges where the faces
+meet at any angle between about 10° and 170°. A straight run of edges between the same two faces, for
+example a side that a line drawn across it split in two, is rounded as one.
+
+- **Several edges:** select them first, then click one of them, or just type the radius. Where two of
+  them meet at a corner, their roundings meet in a clean mitre. The four top edges of a box, or the
+  four vertical edges of a plate, round together.
+- **Segments:** the arc is made of 8 flat strips. Type a number with `s` (`12s`) to change it, and
+  `1s` for a chamfer. Together with the radius, it is `0.05 4s`. The number is kept for the next
+  fillet.
+- **A radius that does not fit** is reduced to the largest the faces allow, and the status bar says
+  so. A radius of zero or less changes nothing.
+- Type another radius right afterwards to replace the last fillet.
+- Double-click another edge to round it by the same radius.
+- The strips of a rounded edge shade smoothly, and the lines where they meet the flat faces are
+  hidden, so the flat faces keep their shading. The arc where a rounded edge ends against another
+  face stays visible.
+- Each fillet takes the material of the faces it was cut from: where they differ, the half of the
+  strip nearer each face takes that face's material.
+
+**What it cannot round.** It changes nothing and says why when:
+
+- three of the edges at one corner are selected: round fewer of them at a time;
+- two edges meet at a corner at different angles, as on a slanted prism;
+- an edge ends where no other face meets it (an open sheet), or more than three faces meet at its end;
+- the edge is soft or hidden, or part of a circle or an arc, such as the rim of a cylinder;
+- the two faces lie in one plane.
+
+A corner of a solid, where three edges meet, is not a corner of a flat face: round its edges
+instead. Edges inside a group or component can be rounded once you open it, and a locked group
+cannot.

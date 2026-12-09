@@ -130,18 +130,18 @@ describe('unit preferences go through the platform', () => {
 describe('keymap through the platform', () => {
   const commands = () => commandsFor(Object.values(createTools()).flat());
 
-  it('a remap survives a reload: I activates Line, L does nothing, and the menus show I', () => {
+  it('a remap survives a reload: J activates Line, L does nothing, and the menus show J', () => {
     const platform = new MemoryPlatform();
     const before = new Keymap(commands(), platform.prefs);
-    expect(before.assign('tool:line', { key: 'i' }).ok).toBe(true);
+    expect(before.assign('tool:line', { key: 'j' }).ok).toBe(true);
 
     // A reload: a new keymap from the same stored preferences.
     const after = new Keymap(commands(), platform.prefs);
-    expect(after.lookup({ key: 'i' })).toBe('tool:line');
+    expect(after.lookup({ key: 'j' })).toBe('tool:line');
     expect(after.lookup({ key: 'l' })).toBeNull();
-    expect(after.labelOf('tool:line')).toBe('I');
+    expect(after.labelOf('tool:line')).toBe('J');
     // Only the change is stored, not the whole table.
-    expect(JSON.parse(platform.prefs.get('boxelino.keymap')!)).toEqual({ 'tool:line': [{ key: 'i' }] });
+    expect(JSON.parse(platform.prefs.get('boxelino.keymap')!)).toEqual({ 'tool:line': [{ key: 'j' }] });
   });
 
   it('a key taken from another command stays taken after a reload, and reset clears what is stored', () => {

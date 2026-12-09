@@ -268,11 +268,11 @@ describe('keymap', () => {
 
   it('a remapped key works and the old key does nothing', () => {
     const keymap = new Keymap(commandsFor(all));
-    expect(keymap.assign('tool:line', { key: 'i' })).toEqual({ ok: true, displaced: [] });
+    expect(keymap.assign('tool:line', { key: 'j' })).toEqual({ ok: true, displaced: [] });
     const { press } = typist(keymap);
-    expect(press({ key: 'i' }).did).toEqual(['tool:line']);
+    expect(press({ key: 'j' }).did).toEqual(['tool:line']);
     expect(press({ key: 'l' })).toEqual({ used: false, did: [] });
-    expect(keymap.labelOf('tool:line')).toBe('I');
+    expect(keymap.labelOf('tool:line')).toBe('J');
 
     // The tool manager activates what the command names.
     const manager = new ToolManager({ setLeftDragMode: () => {} } as never, new World().ctx);

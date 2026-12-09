@@ -21,6 +21,7 @@ current ones.
 | Move | `M` |
 | Rotate | `Q` |
 | Scale | `S` |
+| Fillet | `I` |
 | Offset | `F` |
 | Follow Me | `W` |
 | Tape Measure | `T` |
