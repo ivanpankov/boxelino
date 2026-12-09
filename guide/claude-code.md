@@ -23,6 +23,10 @@ You need [Node.js](https://nodejs.org/), Claude Code and a copy of the
 5. Ask Claude Code, for example: "In Boxelino, build a 1.8 × 0.9 m table, 75 cm high, with four 5 cm
    square legs".
 
+To use textures, ask for them by name, for example: "In Boxelino, make an oak floor 4 × 3 m and a red
+brick wall along one side". Claude Code looks up the texture library, makes the materials and paints
+them.
+
 ## While it works
 
 - Each change Claude Code makes is one undo step, named "Claude Code: …".

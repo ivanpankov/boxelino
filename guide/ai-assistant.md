@@ -25,6 +25,8 @@ Type what you want and press `Enter` (`Shift+Enter` for a new line). Your messag
 have selected, the group you are editing and your display unit, so "make this 20 cm taller" can
 work. To answer, Claude also reads the model.
 
+- It can use the [texture library](./tools/materials.md#textures) too: "make the floor oak and the back
+  wall red brick, with bricks 430 × 130 mm".
 - Its edits appear in the model as it makes them. Each step is a row that you can open to see the
   exact values, and **Thinking** rows summarise its reasoning.
 - While it works you can look around and select, but your own edits and undo wait. **Stop** ends the

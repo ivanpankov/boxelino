@@ -43,7 +43,8 @@ for saving a file.
 | glTF binary (`.glb`) | viewers, games, the web | metres, Y up |
 
 Export the whole model or only the selection. For STL, you are warned when what you export is not a
-closed solid, which a 3D printer needs. Only the materials on the front of faces are exported.
+closed solid, which a 3D printer needs. Only the materials on the front of faces are exported, and a textured material
+is exported as one colour (see [Textures](./tools/materials.md#textures)).
 
 ## Import
 

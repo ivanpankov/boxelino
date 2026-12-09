@@ -85,6 +85,8 @@ src/
   ui/                Toolbar, ViewBar, ViewCube, MenuBar, MeasurementsBox, StatusBar, Dialog,
                      ExportDialog, ProgressDialog, AnnotationLabels, SceneTabs, ShortcutEditor,
                      ToolbarDialog, PreferencesDialog, HelpDialogs, icons, DockResize, panels/
+  textures/          generated textures: noise, patterns/ (seven generators), catalogue (the 26
+                     textures, their groups, default sizes and average colours, `generate`)
   units/             units, parse, UnitSettings
   io/                format (.boxe files), fileTypes, meshExport, exportModel, importModel,
                      export/ (STL, OBJ, GLB), import/ (parseStl, parseObj, parseGltf, parseDxf,
@@ -114,7 +116,8 @@ Group    { id, entities, transform, name, tag?, hidden, locked, material? }
 ComponentInstance   { id, definition, transform, name, tag?, hidden, locked, material? }
 ComponentDefinition { id, name, entities }                       // in the registry
 Registry { definitions, tags, materials, nextId, nextMaterial, root, session }
-Material { id, name, color, opacity, texture? }                   // texture stored, not drawn
+Material { id, name, color, opacity, texture? }                   // texture: a library pattern (drawn) or an image (stored, not drawn)
+Texture  PatternTexture { pattern, width, height, turned? } | ImageTexture { image, width, height }
 Entities { vertices, edges, faces, curves, guides, dimensions, notes, groups, instances }
 Model    { root, registry, activeContext, activeEntities, activeTransform, space }
 ```
@@ -169,6 +172,20 @@ Claude Code ──MCP over stdio──▶ mcp-bridge (Node) ──WebSocket on 1
 - The display style (`render/Style.ts`) is view state: switching it rebuilds material sets (and, for monochrome, hidden line or profiles, the chunks), never the model. Faces next to soft edges get averaged normals when their chunk is built.
 - Section planes are entities (`core/Section.ts`). The active plane of each container on a node's path clips its materials (three's `clippingPlanes`). The Picker skips hits on the cut-away side. `render/SectionCuts.ts` keeps the thick cut lines per face chunk, so an edit recomputes only the faces it touched.
 - `render/SunLight.ts` holds the lights. With shadows on, the directional light follows the sun (`render/sun.ts`) and its shadow camera is fitted to the model's bounds.
+
+## Textures
+
+A material's texture is a recipe, never pixels: `{pattern, width, height, turned?}` names a library pattern and the size in mm of one repeat. The file stores the recipe, so a texture costs a few bytes. An image texture is stored the old way and not drawn.
+
+- **`src/textures/`** is pure code with no DOM or three.js. `noise.ts` has a seeded random source, hashes, value noise, fractal noise and cellular noise, all periodic so a repeat tiles. `patterns/` has seven generators (boards, bricks, tiles, stone, surfaces, metal, fabric) that each take a parameter set, and `catalogue.ts` lists the 26 textures with their group, default size, average colour (a constant, kept in step with the pixels by a test) and a generator. `generate(id, size)` returns one repeat as RGBA bytes, the same bytes every time (`tests/fixtures/texture-checksums.json`), and tests check that opposite edges join. A repeat takes about 60 ms at 512 × 512.
+- **`render/TextureLibrary.ts`** is renderer-wide. It owns a `DataArrayTexture` (512 × 512 layers, mipmaps, sRGB, anisotropy 8, doubling its layer count as patterns are added, a layer uploaded when its pattern is first used) and a slot table, a 256 × 1 float texture of `(layer, width, height, turned)`. A textured material gets a slot (1 to 255, 0 is none) and a pattern gets a layer. A size or turn edit rewrites one table entry, with no geometry rebuilt. Unknown patterns, failed generation and a 256th material get no slot and draw as their colour.
+- **Placement is in the fragment shader**, from the object-space position and normal: on a floor `u = x, v = y`, on any other face `u` runs along the face (with a fixed sign, so coplanar faces agree) and `v` up the slope. Turning swaps them, `(u, v) → (v, −u)`. Dividing by the size in mm gives the repeat, so the pattern is continuous across faces in a plane, follows a group when it is moved and needs no per-vertex coordinates.
+- **Textured meshes.** A face chunk draws a textured side with `texFaces` (opaque), `texFrontT` and `texBackT` (translucent) instead of `faces`, `frontT` and `backT`. These meshes, and only these, carry an extra `slots` attribute (uint8 × 4: the front slot, the back slot and two spare bytes), so a model without textures has the buffers and the shader source it had before (`tests/renderer.test.ts` pins the plain shader's hash). The shader (`twoSidedFaces.ts`, `patchTwoSided(..., textures)`) multiplies the side's colour by the texel, so the colour is a tint. The Push/Pull target side stays a solid colour.
+- **Inherited textures.** A group or instance painted with a textured material passes it down through the material set; the set carries a `plainSlot` uniform, so faces without a material of their own draw that texture, and a face with its own keeps it. Sets are keyed by the inherited material and its slot.
+- **Display styles.** Hidden Line and Monochrome draw no textures (`look.plain` gives plain routing), and X-ray draws them translucent.
+- **The panel** (`ui/panels/MaterialsPanel.ts`, host `app/materialsHost.ts`) shows the library with thumbnails from `ui/textureThumbnails.ts` (`generate(id, 64)` drawn once and cached), and edits the size and turn through `core/ops/textureMaterial.ts` (which also finds or adds the material for a texture, as one undo step).
+- **Export** (`io/meshExport.ts`) gives a pattern texture's material the catalogue's average colour times its colour.
+- **Agents** get `list_textures` and a `create_material` that takes `texture`, `texture_width`, `texture_height` and `texture_turned` (the colour is optional with a texture). `ModelApi.createMaterial` checks everything before it changes anything, and a name already used by a material with another texture, size or turn is an error naming that material.
 
 ## Picking and inference
 
