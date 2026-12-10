@@ -71,6 +71,7 @@ import {
   describePreferences,
   emptyHint,
   aboutLines,
+  aboutLinks,
   listTags,
   proposeShortcut,
 } from '../ui/panels/viewModels';
@@ -1078,7 +1079,7 @@ export class App {
       zoomExtents: () => this.zoomExtents(),
       openGuide: () => openGuide(),
       showShortcuts: () => void shortcutSheet(describeShortcuts(this.keymap)),
-      showAbout: () => void aboutBox(aboutLines(VERSION)),
+      showAbout: () => void aboutBox(aboutLines(VERSION), aboutLinks()),
     };
   }
 

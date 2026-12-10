@@ -1,6 +1,6 @@
 import markUrl from '../assets/app-icon.svg';
 import { labelDialog } from './Dialog';
-import type { ShortcutGroup } from './panels/viewModels';
+import type { AboutLink, ShortcutGroup } from './panels/viewModels';
 
 /** The keys that are not shortcuts but always do the same thing, for the shortcut sheet. */
 const FIXED_KEYS: [string, string][] = [
@@ -28,8 +28,8 @@ export function shortcutSheet(groups: ShortcutGroup[], parent: HTMLElement = doc
   return modal('Keyboard Shortcuts', [body], parent);
 }
 
-/** Help → About Boxelino: the app mark over the given lines. */
-export function aboutBox(lines: string[], parent: HTMLElement = document.body): Promise<void> {
+/** Help → About Boxelino: the app mark over the given lines, then the links. */
+export function aboutBox(lines: string[], links: AboutLink[], parent: HTMLElement = document.body): Promise<void> {
   const mark = document.createElement('img');
   mark.className = 'about-mark';
   mark.src = markUrl;
@@ -39,7 +39,19 @@ export function aboutBox(lines: string[], parent: HTMLElement = document.body): 
     p.textContent = line;
     return p;
   });
-  return modal('About', [mark, ...text], parent);
+  return modal('About', [mark, ...text, ...links.map(linkLine)], parent);
+}
+
+/** A labelled link that opens outside the app, so the model and its undo history stay where they are. */
+function linkLine({ label, text, href }: AboutLink): HTMLElement {
+  const p = document.createElement('p');
+  const link = document.createElement('a');
+  link.href = href;
+  link.target = '_blank';
+  link.rel = 'noopener';
+  link.textContent = text;
+  p.append(`${label}: `, link);
+  return p;
 }
 
 function line(keys: string, what: string): HTMLElement {

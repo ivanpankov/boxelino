@@ -21,6 +21,7 @@ import {
   describeSun,
   emptyHint,
   aboutLines,
+  aboutLinks,
   findNode,
   listMaterials,
   listTags,
@@ -689,6 +690,14 @@ describe('help', () => {
     expect(VERSION).toBe(version);
     expect(aboutLines(VERSION)[0]).toBe(`Boxelino ${version}`);
     expect(aboutLines(VERSION)[1]).toContain('The simple solution for everything');
+  });
+
+  it('About links to the website, the support address and the issue tracker', () => {
+    expect(aboutLinks()).toEqual([
+      { label: 'Website', text: 'boxelino.com', href: 'https://boxelino.com' },
+      { label: 'Support', text: 'support@boxelino.com', href: 'mailto:support@boxelino.com' },
+      { label: 'Report a problem', text: 'GitHub Issues', href: 'https://github.com/ivanpankov/boxelino/issues' },
+    ]);
   });
 });
 

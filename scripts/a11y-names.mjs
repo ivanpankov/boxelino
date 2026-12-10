@@ -114,6 +114,12 @@ export async function nameChecks({ browser, check, checkNames, axTree, menu }) {
         images.includes('Boxelino logo: a box with its top pulled up'),
         images.join(', ') || 'no image',
       );
+      const links = named(await nodes(), 'link');
+      check(
+        'The About dialog’s links are named by what they lead to (About shows how to reach Boxelino)',
+        ['boxelino.com', 'support@boxelino.com', 'GitHub Issues'].every((name) => links.includes(name)),
+        links.join(', ') || 'no link',
+      );
     }
     // The menu that opened it must not take the focus back: keys would then be shortcuts.
     const inside = await evaluate(`!!document.activeElement.closest('dialog')`);

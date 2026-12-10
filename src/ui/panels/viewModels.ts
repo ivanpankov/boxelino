@@ -1,4 +1,5 @@
 import { type RovingItem, tabStop } from '../rovingFocus';
+import { ISSUES_URL, SUPPORT_EMAIL, WEBSITE_URL } from '../../app/contact';
 import type { EntitySet } from '../../app/EntitySet';
 import type { Entities } from '../../core/Entities';
 import type { Model } from '../../core/Model';
@@ -731,5 +732,21 @@ export function aboutLines(version: string): string[] {
     `Boxelino ${version}`,
     'The simple solution for everything: a push/pull 3D modeller that runs in the browser.',
     'Built with three.js. Your models stay on your computer.',
+  ];
+}
+
+/** A link in the About box, shown as "label: text". */
+export interface AboutLink {
+  label: string;
+  text: string;
+  href: string;
+}
+
+/** The About box: how to reach Boxelino. */
+export function aboutLinks(): AboutLink[] {
+  return [
+    { label: 'Website', text: new URL(WEBSITE_URL).host, href: WEBSITE_URL },
+    { label: 'Support', text: SUPPORT_EMAIL, href: `mailto:${SUPPORT_EMAIL}` },
+    { label: 'Report a problem', text: 'GitHub Issues', href: ISSUES_URL },
   ];
 }
