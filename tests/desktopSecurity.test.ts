@@ -172,7 +172,14 @@ describe('leaving the app (Leaving the app)', () => {
     expect(newWindow(GUIDE_URL)).toEqual({ action: 'deny', openExternally: GUIDE_URL });
   });
 
-  it('opens no new window: an https link goes to the browser, anything else is dropped', () => {
+  it('hands an email address to the person’s mail app', () => {
+    expect(newWindow('mailto:support@boxelino.com')).toEqual({
+      action: 'deny',
+      openExternally: 'mailto:support@boxelino.com',
+    });
+  });
+
+  it('opens no new window: an https link goes to the browser, other kinds are dropped', () => {
     expect(newWindow('https://www.anthropic.com/')).toEqual({
       action: 'deny',
       openExternally: 'https://www.anthropic.com/',

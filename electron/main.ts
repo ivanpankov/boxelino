@@ -88,7 +88,7 @@ function start(): void {
       if (!win.isDestroyed()) contents.send(channel, ...args);
     };
 
-    // Leaving the app: no navigation away, no new windows; https links open in the browser.
+    // Leaving the app: no navigation away, no new windows; https and mailto links open outside it.
     contents.on('will-navigate', (event, url) => {
       if (!mayNavigate(url)) event.preventDefault();
     });

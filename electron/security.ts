@@ -49,13 +49,17 @@ export function mayNavigate(url: string): boolean {
   return isAppUrl(url);
 }
 
+/** The links handed to the system: web pages to the browser, addresses to the mail app. */
+const EXTERNAL_PROTOCOLS: ReadonlySet<string> = new Set(['https:', 'mailto:']);
+
 /**
  * What to do when the page tries to open `url` in a new window: never a new window; an `https:`
- * link goes to the person's browser instead, and anything else is dropped.
+ * link goes to the person's browser and a `mailto:` link to their mail app instead, and anything
+ * else is dropped.
  */
 export function newWindow(url: string): { action: 'deny'; openExternally?: string } {
   try {
-    if (new URL(url).protocol === 'https:') return { action: 'deny', openExternally: url };
+    if (EXTERNAL_PROTOCOLS.has(new URL(url).protocol)) return { action: 'deny', openExternally: url };
   } catch {
     // Not a URL: drop it.
   }
