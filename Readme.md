@@ -50,6 +50,12 @@ npm run desktop:build  # installers for the system it runs on, in release/
 
 **In WSL:** WSLg draws with software unless it is told to use the GPU. `npm run desktop` sets `GALLIUM_DRIVER=d3d12` and Chromium's `--ignore-gpu-blocklist --use-gl=angle --use-angle=gl` for you. An installed app or the AppImage started without them still works, but draws with software, more slowly. Also, `xdg-open` in WSL hands files to Windows rather than to Linux apps.
 
+## Contact
+
+- Website: [boxelino.com](https://boxelino.com)
+- Questions and help: [support@boxelino.com](mailto:support@boxelino.com)
+- Bugs and ideas: [GitHub Issues](https://github.com/ivanpankov/boxelino/issues)
+
 ## License
 
 Boxelino is licensed under the [Apache License 2.0](LICENSE).

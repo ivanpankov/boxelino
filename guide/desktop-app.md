@@ -34,6 +34,11 @@ with a `SHA256SUMS.txt` file to check them against.
 The installers are not signed. If Windows says "Windows protected your PC", choose **More info**,
 then **Run anyway**. Linux does not warn. There is no automatic updating yet.
 
+::: warning Upgrading from 1.0.0 on Windows
+Uninstall Boxelino 1.0.0 (**Settings → Apps**) before you install a newer version: Windows sees the
+newer one as a different app. Uninstalling keeps your settings and autosaved work.
+:::
+
 ## Build it
 
 You need [Node.js](https://nodejs.org/) and a copy of the

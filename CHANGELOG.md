@@ -4,6 +4,15 @@ Boxelino follows [Semantic Versioning](https://semver.org/): a major version for
 saved `.boxe` files or how people work, a minor version for new features, a patch version for fixes.
 The version lives in `package.json` and is shown in Help → About. Newest first.
 
+## 1.1.0 (unreleased)
+
+- Help → About links to the website, [boxelino.com](https://boxelino.com), to the support address,
+  support@boxelino.com, and to the issue tracker.
+- The desktop installers and packages name Boxelino as the publisher, with the same website and
+  support address.
+- Windows desktop app: it has a new app ID, so uninstall 1.0.0 before installing this version. Your
+  settings and autosaved work stay.
+
 ## 1.0.0 - 2026-12-09
 
 The first stable release.
