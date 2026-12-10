@@ -4,6 +4,16 @@
   "version": "1.0.0",
   "description": "The simple solution for everything.",
   "license": "Apache-2.0",
+  "author": {
+    "name": "Boxelino",
+    "email": "support@boxelino.com",
+    "url": "https://boxelino.com"
+  },
+  "homepage": "https://boxelino.com",
+  "bugs": {
+    "url": "https://github.com/ivanpankov/boxelino/issues",
+    "email": "support@boxelino.com"
+  },
   "type": "module",
   "main": "electron/dist/main.cjs",
   "desktopName": "boxelino.desktop",

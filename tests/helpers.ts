@@ -274,7 +274,7 @@ export function headlessHost(
  * dialog answers, a held close request, and the recorded title.
  */
 export class FakeDesktopHost implements DesktopHost {
-  static readonly APP_DATA = '/home/me/.local/share/app.boxelino.desktop';
+  static readonly APP_DATA = '/home/me/.local/share/com.boxelino.desktop';
   readonly files = new Map<string, Uint8Array>();
   readonly dirs = new Set<string>();
   readonly titles: string[] = [];

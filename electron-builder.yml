@@ -1,6 +1,6 @@
 # Desktop installers: `npm run desktop:build`
 # makes them for the system it runs on, into release/.
-appId: app.boxelino.desktop # placeholder, to confirm before a first release
+appId: com.boxelino.desktop
 productName: Boxelino
 directories:
   output: release
@@ -26,7 +26,7 @@ linux:
   syncDesktopName: true # window association: WM_CLASS matches the .desktop entry
   category: Graphics
   icon: icon.png
-  maintainer: Boxelino <noreply@boxelino.invalid> # placeholder: a .deb needs a maintainer
+  maintainer: Boxelino <support@boxelino.com>
 win:
   target: nsis
   icon: icon.ico
