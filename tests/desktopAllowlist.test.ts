@@ -62,8 +62,14 @@ describe('desktop path allowlist', () => {
     await expect(list.check(join(appData, '..', '..', 'home', 'secret.txt'))).rejects.toThrow('Not allowed');
   });
 
-  it('does not let a symbolic link in the app data folder lead out of it', async () => {
-    symlinkSync(home, join(appData, 'escape'));
+  it('does not let a symbolic link in the app data folder lead out of it', async (context) => {
+    try {
+      symlinkSync(home, join(appData, 'escape'));
+    } catch (error) {
+      // Windows lets only an administrator, or a user in developer mode, make symbolic links.
+      if ((error as NodeJS.ErrnoException).code === 'EPERM') context.skip('this account may not make symbolic links');
+      throw error;
+    }
     symlinkSync(join(home, 'secret.txt'), join(appData, 'secret-link'));
     const list = await load();
     await expect(list.check(join(appData, 'escape', 'secret.txt'))).rejects.toThrow('Not allowed');

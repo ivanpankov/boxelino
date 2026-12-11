@@ -4,7 +4,7 @@
  * from the guide's own packages. Whether the prose is true it cannot tell.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, join, normalize } from 'node:path';
+import { join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { comboLabel, commandsFor } from '../src/input/Keymap';
@@ -13,7 +13,8 @@ import { clockTime, readVideoList, videoAddress, type ListedVideo } from '../gui
 
 const GUIDE = fileURLToPath(new URL('../guide/', import.meta.url));
 
-const read = (page: string) => readFileSync(join(GUIDE, page), 'utf8');
+/** A page's text with Unix line ends, which a Windows checkout may have changed (`core.autocrlf`). */
+const read = (page: string) => readFileSync(join(GUIDE, page), 'utf8').replace(/\r\n/g, '\n');
 
 /** Every page of the guide, as paths below `guide/`; included snippets are not pages. */
 function pages(folder = ''): string[] {
@@ -97,7 +98,7 @@ describe('guide pages', () => {
 const pictures = (page: string, markdown: string) =>
   [...markdown.matchAll(/!\[([^\]]*)\]\(([^)\s]+)\)/g)].map(([, alt = '', target = '']) => ({
     alt: alt.trim(),
-    file: normalize(join(dirname(page), target)),
+    file: posix.normalize(posix.join(posix.dirname(page), target)),
   }));
 
 /** The pictures of a page that are not there, or have nothing to stand in for them. */
@@ -129,7 +130,7 @@ describe('pictures', () => {
   });
 
   it('are all shown on some page: none is left over', () => {
-    const files = readdirSync(join(GUIDE, 'images')).map((name) => join('images', name));
+    const files = readdirSync(join(GUIDE, 'images')).map((name) => posix.join('images', name));
     expect([...new Set(shown().map(({ file }) => file))].sort()).toEqual(files.sort());
   });
 });

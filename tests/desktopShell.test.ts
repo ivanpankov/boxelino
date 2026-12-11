@@ -375,7 +375,7 @@ describe('the window follows the theme', () => {
 describe('the installers’ file associations', () => {
   /** The entries under `fileAssociations`, read without a YAML library: a flat list of plain values. */
   function associations(): Record<string, string>[] {
-    const yaml = readFileSync(new URL('../electron-builder.yml', import.meta.url), 'utf8');
+    const yaml = readFileSync(new URL('../electron-builder.yml', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
     const block = /^fileAssociations:\n((?:[ -].*\n)+)/m.exec(yaml)![1]!;
     return block
       .split(/^ {2}- /m)
