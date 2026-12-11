@@ -52,7 +52,7 @@ export const steady = (browser, expression, { frames = 6, timeout = 5000 } = {})
     requestAnimationFrame(step);
   })`);
 
-/** `CHROME_PATH`, or the newest Chromium in Playwright's cache. */
+/** `CHROME_PATH`, or the newest Chromium in Playwright's cache, or on Windows the installed Chrome. */
 export function chromePath() {
   if (process.env.CHROME_PATH) return process.env.CHROME_PATH;
   const cache = join(homedir(), '.cache', 'ms-playwright');
@@ -61,31 +61,37 @@ export function chromePath() {
     .sort((a, b) => Number(b.split('-')[1]) - Number(a.split('-')[1]))
     .flatMap((name) => ['chrome-linux64', 'chrome-linux'].map((sub) => join(cache, name, sub, 'chrome')))
     .find(existsSync);
+  const installed = [process.env.PROGRAMFILES, process.env['PROGRAMFILES(X86)'], process.env.LOCALAPPDATA]
+    .filter((folder) => process.platform === 'win32' && folder)
+    .map((folder) => join(folder, 'Google', 'Chrome', 'Application', 'chrome.exe'))
+    .find(existsSync);
+  if (!found && installed) return installed;
   if (!found) throw new Error('No Chromium found: set CHROME_PATH');
   return found;
 }
 
-/** Serves `dist/` as `npm run preview` does. */
-export async function serve() {
+/** Serves `dist/` as `npm run preview` does, with any more Vite plugins given. */
+export async function serve({ plugins = [] } = {}) {
   if (!existsSync('dist/index.html')) throw new Error('No dist/index.html: run `npm run build` first');
-  const server = await preview({ preview: { port: 4180, strictPort: false }, logLevel: 'silent' });
+  const server = await preview({ preview: { port: 4180, strictPort: false }, logLevel: 'silent', plugins });
   return { url: server.resolvedUrls.local[0], close: () => server.close() };
 }
 
-/** A fresh browser with one blank page. */
-export async function launch({ width = 1400, height = 1300 } = {}) {
+/** A fresh browser with one blank page. It draws in software unless `software` is false. */
+export async function launch({ width = 1400, height = 1300, software = true, flags = [] } = {}) {
   const profile = mkdtempSync(join(tmpdir(), 'boxelino-a11y-'));
   const chrome = spawn(
     chromePath(),
     [
       '--headless=new',
-      '--use-angle=swiftshader',
-      '--enable-unsafe-swiftshader',
+      ...(software ? ['--use-angle=swiftshader'] : []),
+      '--enable-unsafe-swiftshader', // lets WebGL fall back to software where there is no graphics card
       '--remote-debugging-port=0', // Chromium picks a free one and writes it into the profile
       `--window-size=${width},${height}`,
       `--user-data-dir=${profile}`,
       '--no-first-run',
       '--hide-scrollbars',
+      ...flags,
       'about:blank',
     ],
     { stdio: 'ignore' },
