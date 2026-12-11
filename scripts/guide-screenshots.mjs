@@ -5,10 +5,8 @@
 //   npm run guide:screenshots              every picture
 //   npm run guide:screenshots -- scale     only the scenes whose name has one of these words
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { Plane, Raycaster, Vector2, Vector3, Box3 } from 'three';
-import { runnerImport } from 'vite';
-import { launch, mouse, press, serve, settle, waitFor } from './a11y-cdp.mjs';
+import { appActions } from './app-actions.mjs';
+import { launch, serve, settle, waitFor } from './a11y-cdp.mjs';
 
 const OUT = new URL('../guide/images/', import.meta.url);
 /** Pixels in a picture per CSS pixel: sharp on dense screens without making large files. */
@@ -17,10 +15,6 @@ const PIXELS = 1.25;
 const WHOLE_PALETTE = { width: 1200, height: 1040 };
 /** A small window, so that what a picture shows stays readable in the width of a guide page. */
 const WINDOW = { width: 1000, height: 720 };
-
-// The app's own camera, to find where a point of the model is on the screen.
-const { module } = await runnerImport(fileURLToPath(new URL('../src/render/CameraController.ts', import.meta.url)));
-const { CameraController } = module;
 
 /** The app in a fresh browser, with the light theme and no animation, and what a scene does with it. */
 async function openStudio(url, size) {
@@ -34,100 +28,21 @@ async function openStudio(url, size) {
   });
   await browser.send('Page.navigate', { url });
 
-  /** Waits for a condition, and on a time-out says what the app showed instead. */
-  const expect = async (expression, what) => {
-    try {
-      await waitFor(browser, expression, { required: true, timeout: 15000, what });
-    } catch (error) {
-      const shown = await browser.evaluate(
-        `[document.querySelector('.statusbar')?.innerText, document.querySelector('.panel')?.innerText].join('\\n')`,
-      );
-      throw new Error(`${error.message}\n${shown}`);
-    }
-  };
-  await expect(`!!document.querySelector('.empty-hint:not([hidden])')`, 'the empty app');
+  await waitFor(browser, `!!document.querySelector('.empty-hint:not([hidden])')`, {
+    required: true,
+    timeout: 15000,
+    what: 'the empty app',
+  });
   await browser.evaluate(`document.fonts.ready.then(() => true)`);
   await settle(browser, 4);
-
-  const view = await browser.evaluate(`(() => {
-    const r = document.querySelector('.viewport-canvas').getBoundingClientRect();
-    return { x: r.x, y: r.y, width: r.width, height: r.height };
-  })()`);
-  const camera = new CameraController();
-  camera.setViewport(view.width, view.height);
-
-  /** Where a point of the model (millimetres) is in the page. */
-  const onScreen = ([x, y, z]) => {
-    camera.camera.updateMatrixWorld();
-    const p = new Vector3(x, y, z).project(camera.camera);
-    return { x: view.x + ((p.x + 1) / 2) * view.width, y: view.y + ((1 - p.y) / 2) * view.height };
-  };
-  /** The point of the ground seen at a place in the view, given as shares of its width and height. */
-  const groundAt = (fx, fy) => {
-    camera.camera.updateMatrixWorld();
-    const ray = new Raycaster();
-    ray.setFromCamera(new Vector2(fx * 2 - 1, 1 - fy * 2), camera.camera);
-    return ray.ray.intersectPlane(new Plane(new Vector3(0, 0, 1)), new Vector3()).toArray();
-  };
-
-  const hover = async (point) => {
-    const { x, y } = onScreen(point);
-    if (x < view.x || y < view.y || x > view.x + view.width || y > view.y + view.height)
-      throw new Error(`The point ${point} is outside the 3D view`);
-    await mouse(browser, x, y, { event: 'mouseMoved' });
-    await settle(browser);
-  };
-  const click = async (point, { shift = false } = {}) => {
-    await hover(point);
-    const { x, y } = onScreen(point);
-    const held = { button: 'left', clickCount: 1, modifiers: shift ? 8 : 0 };
-    await mouse(browser, x, y, { event: 'mousePressed', extra: { ...held, buttons: 1 } });
-    await mouse(browser, x, y, { event: 'mouseReleased', extra: held });
-    await settle(browser);
-  };
-  /** Takes the pointer to empty ground in the bottom left corner, so that nothing is under it. */
-  const park = async () => {
-    await mouse(browser, view.x + 5, view.y + view.height - 5, { event: 'mouseMoved' });
-    await settle(browser);
-  };
-  const key = async (name, held) => {
-    await press(browser, name, held);
-    await settle(browser);
-  };
-  /** Types a value into the measurements box, without entering it. */
-  const type = async (value) => {
-    for (const character of value) await press(browser, character);
-    await expect(
-      `document.querySelector('.vcb-value').textContent === ${JSON.stringify(value)}`,
-      `"${value}" in the measurements box`,
-    );
-  };
-  const enter = async (value) => {
-    await type(value);
-    await key('Enter');
-  };
-  const tool = async (label) => {
-    await browser.evaluate(`document.querySelector('.tool-button[aria-label="${label}"]').click()`);
-    await settle(browser);
-  };
-  /** Shift+Z on a model that fills the box from `min` to `max`. */
-  const zoomExtents = async (a, b) => {
-    await key('Z', { shift: true });
-    camera.zoomExtents(new Box3().setFromPoints([new Vector3(...a), new Vector3(...b)]), false);
-  };
-  /** Waits until Entity Info counts this many edges and faces: the steps so far did what they should. */
-  const counts = (edges, faces) =>
-    expect(
-      `/Edges\\s+${edges}\\s+Faces\\s+${faces}\\b/.test(document.querySelector('.panel').innerText)`,
-      `${edges} edges and ${faces} faces`,
-    );
+  const actions = await appActions(browser);
 
   /**
    * Writes `guide/images/<name>.png` once two shots in a row are alike. It shows the whole window, or
    * with `viewOnly` the 3D view.
    */
   const picture = async (name, { viewOnly = false } = {}) => {
-    const clip = viewOnly ? view : { x: 0, y: 0, ...size };
+    const clip = viewOnly ? actions.view : { x: 0, y: 0, ...size };
     let last;
     for (let i = 0; i < 40; i++) {
       await settle(browser, 3);
@@ -142,26 +57,7 @@ async function openStudio(url, size) {
     throw new Error(`${name}: the picture never came to rest`);
   };
 
-  /** Draws a rectangle on the ground from the origin and pulls it up. Sizes are typed, in metres. */
-  const box = async (width, depth, height) => {
-    const [w, d, h] = [width, depth, height].map((metres) => metres * 1000);
-    await key('r');
-    await click([0, 0, 0]);
-    // The pointer only shows which way the typed sizes go.
-    await hover([w / 4, d / 4, 0]);
-    await enter(`${width},${depth}`);
-    await key('p');
-    await click([w / 2, d / 2, 0]);
-    await hover([w / 2, d / 2, h]);
-    await enter(`${height}`);
-    await counts(12, 6);
-  };
-
-  return {
-    ...{ hover, click, park, key, type, enter, tool, box, zoomExtents, counts, expect, groundAt, picture },
-    errors: browser.errors,
-    close: browser.close,
-  };
+  return { ...actions, picture, errors: browser.errors, close: browser.close };
 }
 
 const SCENES = [
