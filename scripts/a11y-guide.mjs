@@ -182,6 +182,8 @@ async function checks({ browser, check, checkNames, theme, url }) {
   // ------------------------------------------------ every page
   const pictures = [];
   const withoutLink = [];
+  /** The pages that link to a tutorial video: there are some once videos are published. */
+  const withVideo = [];
   for (const page of builtPages()) {
     const where = page || 'front page';
     await visit(page);
@@ -196,6 +198,8 @@ async function checks({ browser, check, checkNames, theme, url }) {
     );
     const offers = await evaluate(`!!document.querySelector('.VPNavBarMenuLink[href="${BASE}app/"][target="_self"]')`);
     if (!offers) withoutLink.push(where);
+    if (await evaluate(`!!document.querySelector('.vp-doc a[href^="https://www.youtube.com/watch"]')`))
+      withVideo.push(page);
   }
   check('Guide: every picture loads and has a text alternative', !pictures.length, pictures.join('\n'));
   check('Guide: every page offers "Open Boxelino"', !withoutLink.length, withoutLink.join(', '));
@@ -243,6 +247,13 @@ async function checks({ browser, check, checkNames, theme, url }) {
   await key('Enter');
   const files = await waitFor(browser, `location.pathname.endsWith('/files.html')`);
   check('Guide: Tab and Enter open a page from the side menu', files);
+  // ------------------------------------------------ by keyboard: the links to videos
+  for (const page of withVideo) {
+    await visit(page);
+    await focusPageStart(browser);
+    await tabTo((at) => at.name.startsWith('Watch:') && at.region === 'VPContent', `a video link on ${page}`);
+  }
+
   focusShown('wide window');
 
   // ------------------------------------------------ narrow: the menus

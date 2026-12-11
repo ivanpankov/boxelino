@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { comboLabel, commandsFor } from '../src/input/Keymap';
 import { createTools } from '../src/tools/catalog';
+import { clockTime, readVideoList, videoAddress, type ListedVideo } from '../guide/.vitepress/videoList';
 
 const GUIDE = fileURLToPath(new URL('../guide/', import.meta.url));
 
@@ -216,5 +217,85 @@ describe('notices about Claude', () => {
     const page = read('index.md');
     const item = page.split(/\n(?=- |\n)/).find((part) => /assistant/i.test(part));
     expect(item).toContain('untested');
+  });
+});
+
+/** Where the list of published videos disagrees with the guide's pages, or with itself, naming the task. */
+function videoListProblems(list: readonly ListedVideo[], pageText: (page: string) => string | undefined): string[] {
+  const problems: string[] = [];
+  const [places, tasks] = [new Set<string>(), new Set<string>()];
+  for (const video of list) {
+    const problem = (what: string) => problems.push(`${video.task}: ${what}`);
+    const markdown = pageText(`${video.page}.md`);
+    if (markdown === undefined) problem(`unknown page ${video.page}`);
+    else if (!sections(markdown).has(video.section)) problem(`unknown section "${video.section}" on ${video.page}`);
+    const place = `${video.page}#${video.section}`;
+    if (places.has(place)) problem(`section listed twice: ${place}`);
+    if (tasks.has(video.task)) problem('task listed twice');
+    places.add(place);
+    tasks.add(video.task);
+    if (!/^[\w-]{11}$/.test(video.id)) problem(`not a YouTube ID: ${video.id}`);
+    if (!(video.length > 0)) problem('no length');
+  }
+  return problems;
+}
+
+describe('list of published tutorial videos', () => {
+  const pageText = (page: string) => (existsSync(join(GUIDE, page)) ? read(page) : undefined);
+  const rectangle: ListedVideo = {
+    task: 'rectangle',
+    title: 'Draw a rectangle',
+    id: 'abcdefghijk',
+    length: 16,
+    page: 'tools/draw',
+    section: 'Rectangle',
+  };
+
+  it('puts every video on a page and section the guide has', () => {
+    expect(videoListProblems(readVideoList(), pageText)).toEqual([]);
+  });
+
+  it('would show an unknown page, an unknown section and a section listed twice, by task', () => {
+    const list: ListedVideo[] = [
+      rectangle,
+      { ...rectangle, task: 'again' },
+      { ...rectangle, task: 'nowhere', page: 'tools/teapot' },
+      { ...rectangle, task: 'circle', section: 'Square' },
+    ];
+    expect(videoListProblems(list, pageText)).toEqual([
+      'again: section listed twice: tools/draw#Rectangle',
+      'nowhere: unknown page tools/teapot',
+      'circle: unknown section "Square" on tools/draw',
+    ]);
+  });
+
+  it('would show a task listed twice, an ID that is not YouTube’s and a missing length', () => {
+    const list: ListedVideo[] = [
+      rectangle,
+      { ...rectangle, section: 'Circle', id: 'watch?v=abc' },
+      { ...rectangle, task: 'arc', section: 'Arc', length: 0 },
+    ];
+    expect(videoListProblems(list, pageText)).toEqual([
+      'rectangle: task listed twice',
+      'rectangle: not a YouTube ID: watch?v=abc',
+      'arc: no length',
+    ]);
+  });
+});
+
+describe('video links', () => {
+  it('give lengths as YouTube shows them', () => {
+    expect([0, 9.9, 65, 600, 3600, 3725].map(clockTime)).toEqual([
+      '0:00',
+      '0:09',
+      '1:05',
+      '10:00',
+      '1:00:00',
+      '1:02:05',
+    ]);
+  });
+
+  it('lead to the video', () => {
+    expect(videoAddress('abc123')).toBe('https://www.youtube.com/watch?v=abc123');
   });
 });

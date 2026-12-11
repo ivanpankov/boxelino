@@ -5,5 +5,6 @@ electron/dist
 guide/.vitepress/cache
 release
 openspec/
+videos/
 CLAUDE.local.md
 .claude/

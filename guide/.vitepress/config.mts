@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vitepress';
+import { readVideoList } from './videoList';
+import { watchLinks } from './watchLinks';
 
 /** Where the site is served: the repository's GitHub Pages address. The app is published below it, in `app/`. */
 const BASE = '/boxelino/';
@@ -68,7 +70,11 @@ export default defineConfig({
   titleTemplate: ':title | Boxelino user guide',
   description: 'The user guide for Boxelino, a push/pull 3D modeller that runs in the browser.',
   // Code colours that keep 4.5:1 on the code blocks, comments included.
-  markdown: { theme: { light: 'github-light-high-contrast', dark: 'github-dark-high-contrast' } },
+  markdown: {
+    theme: { light: 'github-light-high-contrast', dark: 'github-dark-high-contrast' },
+    // A link to the tutorial video, where a section has one published.
+    config: (md) => watchLinks(md, readVideoList()),
+  },
   // Snippets that pages include; not pages of their own.
   srcExclude: ['parts/**'],
   head: [['link', { rel: 'icon', type: 'image/svg+xml', href: `data:image/svg+xml,${encodeURIComponent(icon)}` }]],
