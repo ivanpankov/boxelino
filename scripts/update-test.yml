@@ -1,0 +1,26 @@
+# The builder configuration for the update test builds (`node scripts/build-update-test.mjs`): the
+# app of electron-builder.yml under another name, so that installing it cannot touch a real
+# Boxelino: its own app ID (so its own install folder, uninstall entry and registry key), its own
+# product name (so its own data folder), no file associations, and an update address that
+# is a local server. The version and the output folder come from the command line.
+appId: com.boxelino.updatetest
+productName: BoxelinoUpdateTest
+directories:
+  buildResources: electron/resources
+files:
+  - dist/**
+  - electron/dist/main.cjs
+  - electron/dist/preload.cjs
+  - '!node_modules/**'
+asar: true
+publish:
+  provider: generic
+  url: http://localhost:8923/
+win:
+  target: nsis
+  icon: icon.ico
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  artifactName: ${productName}-Setup-${version}.${ext}

@@ -58,3 +58,11 @@ With the GitHub CLI: `gh release create vX.Y.Z --title "Boxelino X.Y.Z" --notes-
 
 - Open the release page and check that the six files are there, the release is marked Latest, and the links in the guide work.
 - From the second release that has an updater onwards, install the previous version and try Help → Check for Updates… against the new release. Installs of 1.1.0 and older have no updater and install the first updating version by hand.
+
+## Trying an update without a release
+
+To see a real update on Windows before releasing, build two copies of the app that cannot touch a real Boxelino, and serve the newer one from your own computer:
+
+1. `npm run build`, `npm run desktop:shell`, then `node scripts/build-update-test.mjs`. It makes `BoxelinoUpdateTest-Setup-1.2.0-test.1.exe` and `...test.2.exe` in `release/update-test/<version>/`. The copies are named BoxelinoUpdateTest, with their own app ID, data folder and update cache, no `.boxe` association, and an update address of `http://localhost:8923/`.
+2. Install the `test.1` copy, then run `node scripts/serve-update-test.mjs 1.2.0-test.2` and, in the installed copy, choose Help → Check for Updates….
+3. Uninstall BoxelinoUpdateTest from **Settings → Apps** when done.
