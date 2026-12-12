@@ -92,6 +92,12 @@ export interface InferenceContext {
   /** With `line`: faces of the edited container not to snap onto (the ones a push changes). */
   ignoreFaces?: ReadonlySet<number>;
   /**
+   * With `line`: points on it that the result snaps to when the pointer is within the pick radius
+   * of one on screen (Push/Pull: the far face of the solid), each with its tooltip. A point snap
+   * elsewhere in the model that lands at another place on the line wins over them.
+   */
+  stops?: readonly { point: Vector3; tooltip: string }[];
+  /**
    * Limits the result to the visible face under the pointer (Align's pivot): a point or edge snap
    * counts only where it lies on that face, and otherwise the result is the point of the face
    * ("On Face"). None where there is no face. Locks, direction guides and tracking do not apply.
@@ -259,7 +265,8 @@ export class InferenceEngine {
 
     if (ctx.line) {
       const surfaces = { ignore: ctx.ignoreFaces };
-      const onLine = this.computeOnLine(ctx.line, this.withForeignSnap(pick, x, y, opts), x, y, opts, surfaces);
+      const along = this.computeOnLine(ctx.line, this.withForeignSnap(pick, x, y, opts), x, y, opts, surfaces);
+      const onLine = this.lineStop(ctx.stops, along, x, y, opts) ?? along;
       this.last = onLine;
       return onLine;
     }
@@ -490,6 +497,28 @@ export class InferenceEngine {
           guides: [],
         }
       : null;
+  }
+
+  /**
+   * The stop on the tool's line within the pick radius of the pointer, as a result along that line;
+   * null when there is none, or when `along` snapped to a point that is somewhere else on the line.
+   */
+  private lineStop(
+    stops: InferenceContext['stops'],
+    along: InferenceResult | null,
+    x: number,
+    y: number,
+    opts: InferenceOptions,
+  ): InferenceResult | null {
+    if (!stops?.length || !along?.line) return null;
+    const pointSnap = POINT_SNAPS.has(along.kind) || along.kind === 'onAxis';
+    for (const stop of stops) {
+      if (pointSnap && along.point.distanceTo(stop.point) > INTERSECT_TOL) continue;
+      const s = this.picker.project(stop.point);
+      if (!s || Math.hypot(s.x - x, s.y - y) > opts.radius) continue;
+      return { ...onFace(stop.point.clone()), tooltip: stop.tooltip, line: along.line };
+    }
+    return null;
   }
 
   /** The snap under the pointer if it lies on the visible face there, else that face's point. */

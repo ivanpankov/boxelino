@@ -9,6 +9,7 @@ import { addEdge } from '../src/core/ops/addEdge';
 import { addPolyline } from '../src/core/ops/addPolyline';
 import { offset } from '../src/core/ops/offset';
 import { maxPushDistance, pushPull } from '../src/core/ops/pushPull';
+import { triangulate } from '../src/core/ops/triangulate';
 import { analyzeMesh, buildMesh, visitsForModel } from '../src/io/meshExport';
 
 const P = (x: number, y: number, z = 0) => new Vector3(x, y, z);
@@ -323,6 +324,148 @@ describe('pushPull: cut through (rule 4b)', () => {
     const model = new Model();
     const { window } = wallWithWindow(model);
     expect(maxPushDistance(window, 1)).toBe(Infinity);
+  });
+});
+
+/** The signed volume a container's faces enclose: positive when they are closed and face outward. */
+function volumeOf(e: Entities): number {
+  let sum = 0;
+  for (const face of e.faces.values()) {
+    const p: number[] = [];
+    triangulate(face, p, []);
+    for (let i = 0; i + 8 < p.length; i += 9) {
+      const a = new Vector3(p[i], p[i + 1], p[i + 2]);
+      const b = new Vector3(p[i + 3], p[i + 4], p[i + 5]);
+      const c = new Vector3(p[i + 6], p[i + 7], p[i + 8]);
+      sum += a.dot(b.cross(c)) / 6;
+    }
+  }
+  return sum;
+}
+
+/** Every edge of the container has exactly two faces. */
+function everyEdgeTwice(e: Entities): boolean {
+  return [...e.edges.values()].every((edge) => edge.faces.size === 2);
+}
+
+function bounds(e: Entities): { min: Vector3; max: Vector3 } {
+  const ps = [...e.vertices.values()].map((v) => v.position);
+  return {
+    min: new Vector3(Math.min(...ps.map((p) => p.x)), Math.min(...ps.map((p) => p.y)), Math.min(...ps.map((p) => p.z))),
+    max: new Vector3(Math.max(...ps.map((p) => p.x)), Math.max(...ps.map((p) => p.y)), Math.max(...ps.map((p) => p.z))),
+  };
+}
+
+/** A 1 m by 1 m plank 18 mm thick on the ground, with a 400 mm square drawn in the middle of its top. */
+function plankWithSquare(model: Model): { e: Entities; square: Face } {
+  const e = box(model, 18);
+  draw(e, P(300, 300, 18), P(700, 300, 18), P(700, 700, 18), P(300, 700, 18), P(300, 300, 18));
+  const square = faceWhere(e, (f) => isTop(18)(f) && f.inner.length === 0 && f.outer.every((v) => v.position.x >= 300));
+  return { e, square };
+}
+
+describe('pushPull: past the far face', () => {
+  it('cuts the opening and makes the rest a block in a new group, under the opening', () => {
+    const model = new Model();
+    const { e, square } = plankWithSquare(model);
+    pushPull(e, square, -30);
+
+    expect(e.groups.size).toBe(1);
+    expect(everyEdgeTwice(e)).toBe(true);
+    expect(volumeOf(e)).toBeCloseTo(1000 * 1000 * 18 - 400 * 400 * 18, 0);
+    expect(faceWhere(e, (f) => f.normal.z < -0.99).inner).toHaveLength(1);
+    const block = [...e.groups.values()][0]!.entities;
+    expect(block.faces.size).toBe(6);
+    expect(everyEdgeTwice(block)).toBe(true);
+    expect(volumeOf(block)).toBeCloseTo(400 * 400 * 12, 0);
+    const { min, max } = bounds(block);
+    expect(min.toArray()).toEqual([300, 300, -12]);
+    expect(max.toArray()).toEqual([700, 700, 0]);
+    // Each container is closed on its own. Merged into one mesh, as an export does, the block's top
+    // edges lie on the opening's: two solids touching along an edge, as any touching parts are.
+    expect(report(model)).toMatchObject({ openEdges: 0, inverted: false, inconsistentEdges: 4 });
+  });
+
+  it('makes no group when the push stops exactly at the far face', () => {
+    const model = new Model();
+    const { e, square } = plankWithSquare(model);
+    pushPull(e, square, -18);
+    expect(e.groups.size).toBe(0);
+    expect(volumeOf(e)).toBeCloseTo(1000 * 1000 * 18 - 400 * 400 * 18, 0);
+  });
+
+  it('makes a cylinder with soft sides from a circle pushed past a wall', () => {
+    const model = new Model();
+    const e = model.root;
+    rect(e, 0, 0, 4000, 200);
+    pushPull(e, [...e.faces.values()][0]!, 3000);
+    const points = Array.from({ length: 24 }, (_, i) => {
+      const t = (i / 24) * Math.PI * 2;
+      return P(2000 + 500 * Math.cos(t), 0, 1500 + 500 * Math.sin(t));
+    });
+    addPolyline(e, points, {
+      closed: true,
+      curve: { kind: 'circle', center: P(2000, 0, 1500), normal: P(0, -1, 0), radius: 500 },
+    });
+    pushPull(e, faceWhere(e, (f) => f.outer.length === 24 && f.inner.length === 0), -500);
+
+    expect(everyEdgeTwice(e)).toBe(true);
+    const block = [...e.groups.values()][0]!.entities;
+    expect(everyEdgeTwice(block)).toBe(true);
+    expect(volumeOf(block)).toBeGreaterThan(0);
+    const { min, max } = bounds(block);
+    expect(min.y).toBeCloseTo(200, 6);
+    expect(max.y).toBeCloseTo(500, 6);
+    const sides = [...block.edges.values()].filter((edge) => Math.abs(edge.start.position.y - edge.end.position.y) > 1);
+    expect(sides).toHaveLength(24);
+    expect(sides.every((edge) => edge.soft)).toBe(true);
+  });
+
+  it('makes a tube from a face with a hole', () => {
+    const model = new Model();
+    const { e } = plankWithSquare(model);
+    draw(e, P(450, 450, 18), P(550, 450, 18), P(550, 550, 18), P(450, 550, 18), P(450, 450, 18));
+    const ring = faceWhere(e, (f) => isTop(18)(f) && f.inner.length === 1 && f.outer.every((v) => v.position.x >= 300));
+    pushPull(e, ring, -30);
+
+    const block = [...e.groups.values()][0]!.entities;
+    expect(block.faces.size).toBe(10);
+    expect(everyEdgeTwice(block)).toBe(true);
+    expect(volumeOf(block)).toBeCloseTo((400 * 400 - 100 * 100) * 12, 0);
+  });
+
+  it('keeps the starting face with "new starting face" and still makes the block', () => {
+    const model = new Model();
+    const { e, square } = plankWithSquare(model);
+    pushPull(e, square, -30, { keepOriginal: true });
+    expect(e.faces.has(square.id)).toBe(true);
+    const block = [...e.groups.values()][0]!.entities;
+    expect(volumeOf(block)).toBeCloseTo(400 * 400 * 12, 0);
+  });
+
+  it('undoes the opening and the block in one step, and redoes them', () => {
+    const model = new Model();
+    const { e, square } = plankWithSquare(model);
+    const before = snapshot(e);
+    const history = new History(model);
+    history.run('Push/Pull', (entities) => void pushPull(entities, entities.faces.get(square.id)!, -30));
+    const after = snapshot(e);
+    const blockAfter = snapshot([...e.groups.values()][0]!.entities);
+    history.undo();
+    expect(sorted(snapshot(e))).toEqual(sorted(before));
+    expect(e.groups.size).toBe(0);
+    history.redo();
+    expect(sorted(snapshot(e))).toEqual(sorted(after));
+    expect(sorted(snapshot([...e.groups.values()][0]!.entities))).toEqual(sorted(blockAfter));
+  });
+
+  it('shares no vertex between the block and the body', () => {
+    const model = new Model();
+    const { e, square } = plankWithSquare(model);
+    pushPull(e, square, -30);
+    const block = [...e.groups.values()][0]!.entities;
+    const body = new Set(e.vertices.values());
+    expect([...block.vertices.values()].some((v) => body.has(v))).toBe(false);
   });
 });
 

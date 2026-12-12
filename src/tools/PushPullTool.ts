@@ -1,7 +1,8 @@
 import { Vector3 } from 'three';
 import type { Entities } from '../core/Entities';
 import type { Face } from '../core/Face';
-import { clampPush, pushPull } from '../core/ops/pushPull';
+import { maxPushDistance, pushPull } from '../core/ops/pushPull';
+import { connectedGeometry } from '../core/ops/query';
 import { copyRegion, pushRegion } from '../core/ops/region';
 import type { ToolAction, ToolPointerEvent } from '../input/types';
 import { PREVIEW_FACE_LIMIT } from '../render/EditPreview';
@@ -16,6 +17,7 @@ const FACES: PickFilter = { vertices: false, edges: false, faces: true };
 /** During the push: everything, so the distance can snap to points and edges elsewhere. */
 const ALL: PickFilter = { vertices: true, edges: true, faces: true };
 const LABEL = 'Push/Pull';
+const FAR_FACE = 'Far Face';
 
 interface Last {
   faceId: number;
@@ -33,8 +35,8 @@ interface Region {
 /**
  * Push/Pull. Hover a face, click it (or press on it), move along its normal and
  * click (or release). The push starts where the face was clicked. The distance snaps to the height
- * of points and edges elsewhere in the model, stops where a push into the solid would cut
- * through, and can be typed. A value typed right after a push replaces it; a double click repeats
+ * of points and edges elsewhere in the model and to the far face of the solid, where a push cuts
+ * through (past it, the rest becomes a block in a new group), and can be typed. A value typed right after a push replaces it; a double click repeats
  * the last distance on another face; Ctrl keeps the starting face.
  */
 export class PushPullTool implements Tool {
@@ -52,12 +54,16 @@ export class PushPullTool implements Tool {
   private distance = 0;
   /** The faces the push changes, which it does not snap onto: they move with it. */
   private changing = new Set<number>();
+  /** Where a push into the solid reaches its far face and cuts through: a snap stop, or none. */
+  private stops: { point: Vector3; tooltip: string }[] = [];
   private pressed = false;
   private keepOverride: boolean | null = null;
   private keepNow = false;
   private last: Last | null = null;
   /** The live preview's region: undefined until the first preview, null above the size limit (outline). */
   private region: Region | null | undefined = undefined;
+  /** How many parts the preview showing has: the region, and past the far face the block's group. */
+  private previewParts = 0;
 
   /** `previewFaceLimit`: region faces above which the preview is an outline. */
   constructor(private readonly previewFaceLimit = PREVIEW_FACE_LIMIT) {}
@@ -81,7 +87,12 @@ export class PushPullTool implements Tool {
 
   inferenceContext(): InferenceContext | null {
     if (!this.face) return null; // no snap marker before a push: it starts where the face is clicked
-    return { start: this.origin, line: { origin: this.origin, dir: this.normal }, ignoreFaces: this.changing };
+    return {
+      start: this.origin,
+      line: { origin: this.origin, dir: this.normal },
+      ignoreFaces: this.changing,
+      stops: this.stops,
+    };
   }
 
   onPointerDown(e: ToolPointerEvent): void {
@@ -95,6 +106,10 @@ export class PushPullTool implements Tool {
       this.changing = new Set(pushRegion(face).faces.map((f) => f.id));
       this.origin.copy(point);
       this.normal.copy(face.normal).normalize();
+      const far = maxPushDistance(face, -1);
+      this.stops = Number.isFinite(far)
+        ? [{ point: this.origin.clone().addScaledVector(this.normal, -far), tooltip: FAR_FACE }]
+        : [];
       this.distance = 0;
       this.pressed = true;
       this.keepNow = this.keepFor(e);
@@ -162,20 +177,19 @@ export class PushPullTool implements Tool {
     const last = this.last;
     if (!last || ctx.history.undoLabel !== LABEL) return false;
     const distance = signed ? parsed : (Math.sign(last.distance) || 1) * parsed;
-    let applied = distance;
-    const ok = ctx.history.replaceLast(LABEL, (entities) => {
-      applied = this.apply(entities, last.faceId, distance, last.keep);
-    });
-    if (ok) this.last = { ...last, distance: applied };
+    const ok = ctx.history.replaceLast(LABEL, (entities) => this.apply(entities, last.faceId, distance, last.keep));
+    if (ok) this.last = { ...last, distance };
     return ok;
   }
 
   cancel(): void {
     this.face = null;
+    this.stops = [];
     this.distance = 0;
     this.pressed = false;
     this.keepOverride = null;
     this.region = undefined;
+    this.previewParts = 0;
     this.ctx?.preview.clear();
     this.ctx?.hover.clear();
     this.ctx?.inference.clearLocks();
@@ -199,7 +213,7 @@ export class PushPullTool implements Tool {
 
   // ----------------------------------------------------------------- helpers
 
-  /** The distance from the pointer (snapped onto the normal by inference), clamped, and its preview. */
+  /** The distance from the pointer (snapped onto the normal by inference, or to the far face), and its preview. */
   private track(e: ToolPointerEvent): void {
     const ctx = this.ctx;
     const face = this.face;
@@ -208,7 +222,8 @@ export class PushPullTool implements Tool {
     if (!point) return;
     let distance = this.along(point);
     if (Math.abs(distance) < 1e-6) distance = 0; // rounding must not give a typed value its sign
-    distance = clampPush(face, distance);
+    // Exactly at the far face, so a click there cuts the opening and makes no sliver of a block.
+    if (e.inference?.tooltip === FAR_FACE) distance = this.along(this.stops[0]!.point);
     this.distance = distance;
     this.keepNow = this.keepFor(e);
     this.preview(face, distance);
@@ -220,8 +235,9 @@ export class PushPullTool implements Tool {
   }
 
   /**
-   * The solid the push would make, as a live preview: `pushPull` run on a copy of
-   * the region, with the region hidden in the model. Above the size limit, the outline.
+   * The solid the push would make, as a live preview: `pushPull` run on a copy of the region, with
+   * the region hidden in the model, and past the far face the block it makes in a group, as a second
+   * part. Above the size limit, the outline.
    */
   private preview(face: Face, distance: number): void {
     const ctx = this.ctx;
@@ -233,30 +249,47 @@ export class PushPullTool implements Tool {
     const part = copyRegion(region.copy, region.copy.faces.values(), region.copy.edges.values());
     const pushed = part.faces.get(face.id);
     if (pushed && Math.abs(distance) >= 1e-6) pushPull(part, pushed, distance, { keepOriginal: this.keepNow });
-    if (ctx.preview.showing) ctx.preview.rebuildPart(0, part);
-    else ctx.preview.show({ hiddenFaces: region.faces, hiddenEdges: region.edges, parts: [{ entities: part }] });
+    const block = [...part.groups.values()][0]?.entities;
+    const parts = block ? [part, block] : [part];
+    if (ctx.preview.showing && this.previewParts === parts.length) parts.forEach((p, i) => ctx.preview.rebuildPart(i, p));
+    else {
+      const shown = parts.map((entities) => ({ entities }));
+      ctx.preview.show({ hiddenFaces: region.faces, hiddenEdges: region.edges, parts: shown });
+    }
+    this.previewParts = parts.length;
     ctx.overlay.setSegments([]);
   }
 
-  /** The region a push of `face` can change, copied, or null when it is over the size limit. */
+  /**
+   * The region a push of `face` can change, copied, or null when it is over the size limit. When the
+   * push can reach a far face, the whole solid: the push cuts through that face, which the region
+   * around the face does not hold.
+   */
   private copyRegionOf(face: Face): Region | null {
     const entities = this.ctx!.model.activeEntities;
     if (entities.faces.get(face.id) !== face) return null; // gone in a model change: the outline until the commit
-    const { faces, edges } = pushRegion(face);
+    const solid = this.stops.length ? connectedGeometry([], [face]) : null;
+    const { faces, edges } = solid ? { faces: [...solid.faces], edges: [...solid.edges] } : pushRegion(face);
     if (faces.length > this.previewFaceLimit) return null;
     const copy = copyRegion(entities, faces, edges);
     return { copy, faces: [...copy.faces.keys()], edges: [...copy.edges.keys()] };
   }
 
-  /** The face's outline at the distance, and the edges that join it to where it starts. */
+  /**
+   * The face's outline at the distance, and the edges that join it to where it starts; past the far
+   * face, its outline there too, where the block starts.
+   */
   private outline(face: Face, distance: number): void {
     const offset = this.normal.clone().multiplyScalar(distance);
+    const stop = this.stops[0];
+    const far = stop && distance < this.along(stop.point) ? this.normal.clone().multiplyScalar(this.along(stop.point)) : null;
     const segments: [Vector3, Vector3][] = [];
     for (const loop of face.loops()) {
       for (let i = 0; i < loop.length; i++) {
         const a = loop[i]!.position;
         const b = loop[(i + 1) % loop.length]!.position;
         segments.push([a.clone().add(offset), b.clone().add(offset)], [a.clone(), a.clone().add(offset)]);
+        if (far) segments.push([a.clone().add(far), b.clone().add(far)]);
       }
     }
     this.ctx?.overlay.setSegments(distance ? segments : [], this.keepNow ? 'selectionSpace' : 'ink');
@@ -267,26 +300,17 @@ export class PushPullTool implements Tool {
     const face = this.face;
     if (!ctx || !face || Math.abs(distance) < 1e-6) return false;
     const faceId = face.id;
-    let applied = distance;
-    const ok = ctx.history.run(LABEL, (entities) => {
-      applied = this.apply(entities, faceId, distance, keep);
-    });
-    if (ok) this.last = { faceId, distance: applied, keep };
+    const ok = ctx.history.run(LABEL, (entities) => this.apply(entities, faceId, distance, keep));
+    if (ok) this.last = { faceId, distance, keep };
     this.cancel();
     ctx.selection.clear();
     return ok;
   }
 
-  /**
-   * Looks the face up again by id (after an undo it is the same id in `entities`) and pushes it as
-   * far as it can go; returns the distance applied. Every way of pushing ends here, so none overshoots.
-   */
-  private apply(entities: Entities, faceId: number, distance: number, keep: boolean): number {
+  /** Looks the face up again by id: after an undo it is the same id in `entities`. */
+  private apply(entities: Entities, faceId: number, distance: number, keep: boolean): void {
     const face = entities.faces.get(faceId);
-    if (!face) return distance;
-    const clamped = clampPush(face, distance);
-    pushPull(entities, face, clamped, { keepOriginal: keep });
-    return clamped;
+    if (face) pushPull(entities, face, distance, { keepOriginal: keep });
   }
 
   private keepFor(e: ToolPointerEvent): boolean {

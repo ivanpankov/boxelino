@@ -6,6 +6,7 @@ import type { Face } from '../src/core/Face';
 import { makeGroup } from '../src/core/ops/group';
 import { offset } from '../src/core/ops/offset';
 import { pushPull } from '../src/core/ops/pushPull';
+import { containerBounds } from '../src/core/ops/query';
 import { thresholdsFor } from '../src/input/thresholds';
 import { createTools } from '../src/tools/catalog';
 import { PushPullTool } from '../src/tools/PushPullTool';
@@ -45,6 +46,12 @@ function preview(w: World): { hidden: number[]; part: Entities | null } {
   };
 }
 
+/** What the root holds: its faces' loops by vertex position, and how many groups. */
+const modelKey = (w: World) =>
+  JSON.stringify([
+    [...w.model.root.faces.values()].map((f) => f.loops().map((l) => l.map((v) => v.position.toArray()))),
+    w.model.root.groups.size,
+  ]);
 const zs = (f: Face) => f.outer.map((v) => Math.round(v.position.z));
 const facesUp = (e: Entities, z: number) =>
   [...e.faces.values()].filter((f) => f.normal.z > 0.99 && zs(f).every((h) => h === z));
@@ -204,52 +211,119 @@ describe('Push/Pull tool', () => {
     expect(topFace(w, 1500)).toBeDefined();
   });
 
-  it('stops at the far side of a wall and cuts an opening', () => {
-    const w = new World('front'); // looks at the y = 0 side
+  /** A 4 m by 0.2 m by 3 m wall, looked at from `view`, with a window drawn on its side at `y`. */
+  function wall(view: 'front' | 'back', y: number): { w: World; tool: PushPullTool } {
+    const w = new World(view);
     w.units.setUnit('m');
     const tool = new PushPullTool();
     w.use(tool);
     w.draw(P(0, 0), P(4000, 0), P(4000, 200), P(0, 200), P(0, 0));
     w.history.run('Wall', (e) => void pushPull(e, [...e.faces.values()][0]!, 3000));
-    w.draw(P(1000, 0, 500), P(2000, 0, 500), P(2000, 0, 2000), P(1000, 0, 2000), P(1000, 0, 500));
-    const window = w.faces.find(
-      (f: Face) =>
-        f.normal.y < -0.99 && f.inner.length === 0 && f.outer.every((v) => v.position.x >= 999 && v.position.x <= 2001),
-    )!;
-    w.click(P(1500, 0, 1250));
-    expect(tool.onVcbInput('-1')).toBe(true); // asked for 1 m, the wall is 0.2 m thick
-    expect(w.model.root.faces.has(window.id)).toBe(false);
-    const walls = w.faces.filter(
-      (f) => Math.abs(Math.abs(f.normal.y) - 1) < 1e-6 && f.outer.some((v) => v.position.x === 0),
-    );
+    w.draw(P(1000, y, 500), P(2000, y, 500), P(2000, y, 2000), P(1000, y, 2000), P(1000, y, 500));
+    return { w, tool };
+  }
+
+  /** The wall has an opening: both its big faces have a hole, and no vertex of it left the wall. */
+  function opened(w: World): void {
+    const walls = w.faces.filter((f) => Math.abs(Math.abs(f.normal.y) - 1) < 1e-6 && f.outer.some((v) => v.position.x === 0));
+    expect(walls).toHaveLength(2);
     expect(walls.every((f) => f.inner.length === 1)).toBe(true);
-    expect(Math.max(...[...w.model.root.vertices.values()].map((v) => v.position.y))).toBeCloseTo(200, 6);
-  });
+    const ys = [...w.model.root.vertices.values()].map((v) => v.position.y);
+    expect(Math.min(...ys)).toBeCloseTo(0, 6);
+    expect(Math.max(...ys)).toBeCloseTo(200, 6);
+  }
+
+  /** The one group's bounds along y: where the block past the wall is. */
+  function blockAlongY(w: World): [number, number] {
+    expect(w.model.root.groups.size).toBe(1);
+    const box = containerBounds([...w.model.root.groups.values()][0]!.entities)!;
+    return [box.min.y, box.max.y];
+  }
 
   describe.each([
-    ['front', 0],
-    ['back', 200],
-  ] as const)('a longer distance typed after a push on the %s of a wall', (view, y) => {
-    it('stops at the far side too and cuts an opening', () => {
-      const w = new World(view);
-      w.units.setUnit('m');
-      const tool = new PushPullTool();
-      w.use(tool);
-      w.draw(P(0, 0), P(4000, 0), P(4000, 200), P(0, 200), P(0, 0));
-      w.history.run('Wall', (e) => void pushPull(e, [...e.faces.values()][0]!, 3000));
-      w.draw(P(1000, y, 500), P(2000, y, 500), P(2000, y, 2000), P(1000, y, 2000), P(1000, y, 500));
+    ['front', 0, [200, 1000]],
+    ['back', 200, [-800, 0]],
+  ] as const)('a distance past the far side of a wall, from the %s', (view, y, [from, to]) => {
+    it('cuts an opening and makes the rest a block in a new group', () => {
+      const { w, tool } = wall(view, y);
       w.click(P(1500, y, 1250));
-      expect(tool.onVcbInput('-0.1')).toBe(true); // a blind hole, half way through
-      expect(tool.onVcbInput('-1')).toBe(true); // replaced by more than the wall is thick
-      const verts = [...w.model.root.vertices.values()];
-      expect(Math.min(...verts.map((v) => v.position.y))).toBeCloseTo(0, 6);
-      expect(Math.max(...verts.map((v) => v.position.y))).toBeCloseTo(200, 6);
-      const walls = w.faces.filter(
-        (f) => Math.abs(Math.abs(f.normal.y) - 1) < 1e-6 && f.outer.some((v) => v.position.x === 0),
-      );
-      expect(walls).toHaveLength(2);
-      expect(walls.every((f) => f.inner.length === 1)).toBe(true);
+      expect(tool.onVcbInput('-1')).toBe(true); // 1 m, the wall is 0.2 m thick
+      opened(w);
+      const [min, max] = blockAlongY(w);
+      expect(min).toBeCloseTo(from, 6);
+      expect(max).toBeCloseTo(to, 6);
     });
+
+    it('does the same when typed right after a push, in one undo step', () => {
+      const { w, tool } = wall(view, y);
+      const before = w.faces.length;
+      w.click(P(1500, y, 1250));
+      expect(tool.onVcbInput('-0.1')).toBe(true); // a pocket, half way through
+      expect(tool.onVcbInput('-1')).toBe(true); // replaced by more than the wall is thick
+      opened(w);
+      const [min, max] = blockAlongY(w);
+      expect(max - min).toBeCloseTo(800, 6);
+      w.history.undo();
+      expect(w.faces).toHaveLength(before);
+      expect(w.model.root.groups.size).toBe(0);
+    });
+  });
+});
+
+describe('Push/Pull snaps to the far face of the solid', () => {
+  /**
+   * A 1 m square slab, 200 mm thick (thick enough that its top and bottom are well apart on screen),
+   * with a 400 mm square on its top whose push has started.
+   */
+  function slab(view = true): { w: World; tool: PushPullTool } {
+    const { w, tool } = setup();
+    w.units.setUnit('mm');
+    w.history.run('Slab', (e) => void pushPull(e, [...e.faces.values()][0]!, 200));
+    w.draw(P(300, 300, 200), P(700, 300, 200), P(700, 700, 200), P(300, 700, 200), P(300, 300, 200));
+    w.click(P(500, 500, 200));
+    if (view) side(w);
+    return { w, tool };
+  }
+
+  it('a pointer a few pixels from the far face pushes exactly to it: the opening, no block', () => {
+    const { w, tool } = slab();
+    const near = P(500, 500, -3 * w.camera.worldPerPixel());
+    w.hoverAt(near);
+    expect(tool.vcbValue()).toBe(w.units.format(-200));
+    w.click(near);
+    expect(w.model.root.groups.size).toBe(0);
+    expect(w.faces.find((f) => f.normal.z < -0.99)!.inner).toHaveLength(1);
+  });
+
+  it('shows the far face with a marker and its tooltip', () => {
+    const { w, tool } = slab();
+    const near = P(500, 500, -2 * w.camera.worldPerPixel());
+    const { x, y } = w.px(near);
+    const pick = w.picker.pick(x, y, MOUSE_RADIUS, tool.pickFilter);
+    const result = w.inference.infer(pick, x, y, tool.inferenceContext()!, { radius: MOUSE_RADIUS, lockHeld: false, time: w.now });
+    expect(result).toMatchObject({ tooltip: 'Far Face', shape: 'diamondOutline' });
+    expect(result!.point.z).toBeCloseTo(0, 6);
+  });
+
+  it('well past the far face makes the block', () => {
+    const { w } = slab();
+    w.hoverAt(P(500, 500, -300));
+    w.click(P(500, 500, -300));
+    expect(w.model.root.groups.size).toBe(1);
+    const box = containerBounds([...w.model.root.groups.values()][0]!.entities)!;
+    expect(box.max.z).toBeCloseTo(0, 6);
+    expect(box.min.z).toBeLessThan(-100);
+  });
+
+  it('a vertex at another height wins over the far face', () => {
+    const { w, tool } = slab(false); // seen from the corner, so a point can be off the push line
+    // A short line in the air, 300 mm up, whose end lies on the ray through the far face's stop.
+    const stop = w.px(P(500, 500, 0));
+    const ray = w.picker.ray(stop.x, stop.y);
+    const end = ray.origin.clone().addScaledVector(ray.direction, (300 - ray.origin.z) / ray.direction.z);
+    w.draw(end, end.clone().add(P(50, 0, 0)));
+    w.hoverAt(end);
+    expect(tool.vcbValue()).toBe(w.units.format(300 - 200));
   });
 });
 
@@ -411,7 +485,7 @@ describe('Push/Pull previews the solid (live edit preview)', () => {
     side(w);
     w.hoverAt(P(500, 500, 750));
     const { hidden, part } = preview(w);
-    expect(hidden).toHaveLength(5); // the top and the four sides
+    expect(hidden).toHaveLength(6); // the whole box: a push of its top can reach the bottom
     expect(hidden).toContain(top.id);
     expect(zs(part!.faces.get(top.id)!)).toEqual([750, 750, 750, 750]);
     const sides = [...part!.faces.values()].filter((f) => Math.abs(f.normal.z) < 1e-6);
@@ -435,13 +509,24 @@ describe('Push/Pull previews the solid (live edit preview)', () => {
     expect(zs(preview(w).part!.faces.get(top.id)!)).toEqual([1400, 1400, 1400, 1400]);
   });
 
-  it('a push past the opposite face is previewed clamped where the commit clamps it', () => {
-    const { w, tool, top } = boxSetup();
+  it('past the far face, the opening and the block are previewed as the commit makes them', () => {
+    const { w } = boxSetup();
+    w.draw(P(300, 300, 1000), P(700, 300, 1000), P(700, 700, 1000), P(300, 700, 1000), P(300, 300, 1000));
+    const before = modelKey(w);
     w.click(P(500, 500, 1000));
     side(w);
-    w.hoverAt(P(500, 500, -800));
-    expect(tool.vcbValue()).toBe(w.units.format(-1000));
-    expect(zs(preview(w).part!.faces.get(top.id)!)).toEqual([0, 0, 0, 0]);
+    const parts = () => (w.renderer as unknown as { live: { parts: { geometry: ContainerGeometry }[] } | null }).live!.parts;
+
+    w.hoverAt(P(500, 500, -300)); // 1.3 m in: the opening and 0.3 m beyond the bottom
+    expect(parts()).toHaveLength(2);
+    const block = parts()[1]!.geometry.entities;
+    expect(block.faces.size).toBe(6);
+    expect(Math.min(...[...block.vertices.values()].map((v) => v.position.z))).toBeCloseTo(-300, 0);
+    expect(modelKey(w)).toEqual(before);
+
+    w.hoverAt(P(500, 500, 500)); // back inside: a pocket, one part
+    expect(parts()).toHaveLength(1);
+    expect(modelKey(w)).toEqual(before);
   });
 
   it('Esc: the model is unchanged and the display shows it as before', () => {
@@ -479,6 +564,23 @@ describe('Push/Pull previews the solid (live edit preview)', () => {
     tool.onAction({ type: 'toggleCopy' });
     w.hoverAt(P(500, 500, 1600));
     expect(w.overlay.segmentsRole).toBe('selectionSpace');
+  });
+
+  it('above the size limit, a push past the far face outlines where the block starts too', () => {
+    const w = new World('front');
+    w.units.setUnit('m');
+    const tool = new PushPullTool(4);
+    w.use(tool);
+    w.draw(P(0, 0), P(1000, 0), P(1000, 1000), P(0, 1000), P(0, 0));
+    w.history.run('Box', (e) => void pushPull(e, [...e.faces.values()][0]!, 1000));
+    w.draw(P(300, 0, 300), P(700, 0, 300), P(700, 0, 700), P(300, 0, 700), P(300, 0, 300)); // a window on the front
+    w.click(P(500, 0, 500));
+    w.camera.setView('top', false);
+    w.hoverAt(P(500, 500, 500)); // 0.5 m in: inside the box
+    expect(w.renderer.preview.showing).toBe(false);
+    expect(w.overlay.segments).toHaveLength(8);
+    w.hoverAt(P(500, 1500, 500)); // 1.5 m in: past the back
+    expect(w.overlay.segments).toHaveLength(12);
   });
 
   it('a commit clears the preview: the display shows the pushed model', () => {

@@ -1,4 +1,5 @@
 import { Matrix4, Vector3 } from 'three';
+import type { Curve } from '../Curve';
 import type { Edge } from '../Edge';
 import type { Entities } from '../Entities';
 import type { Face } from '../Face';
@@ -49,16 +50,24 @@ const OPPOSITE = 1 - 1e-6;
  *   faces. When every vertex slides, the face itself moves.
  * - A push that lands on an opposite face of the same solid cuts through it (rule 4b), and a face
  *   pushed flush with a coplanar face merges with it (rule 4c).
+ * - A push into a solid past that opposite face cuts through it the same way, and the rest of the
+ *   distance becomes a block of the face's outline beyond it, in a new group: joined to the body,
+ *   the block would touch it only along the outline.
  *
  * New edges go through the sticky `addEdge`, so an extrusion merges with geometry it touches.
  */
-export function pushPull(
-  entities: Entities,
-  face: Face,
-  distance: number,
-  { keepOriginal = false }: PushPullOptions = {},
-): Face[] {
+export function pushPull(entities: Entities, face: Face, distance: number, options: PushPullOptions = {}): Face[] {
   if (Math.abs(distance) < POINT_EPS || !entities.faces.has(face.id)) return [];
+  const limit = distance < 0 && !isSheet(entities, face) ? maxPushDistance(face, -1) : Infinity;
+  if (-distance <= limit + POINT_EPS) return pushFace(entities, face, distance, options);
+  const block = blockBase(entities, face, limit);
+  const created = pushFace(entities, face, -limit, options);
+  buildBlock(entities, block, -distance - limit);
+  return created;
+}
+
+/** The push itself, up to the first opposite face at most. */
+function pushFace(entities: Entities, face: Face, distance: number, { keepOriginal = false }: PushPullOptions): Face[] {
 
   const n = face.normal.clone().normalize();
   const offset = n.clone().multiplyScalar(distance);
@@ -213,12 +222,78 @@ export function maxPushDistance(face: Face, direction: 1 | -1): number {
   return best;
 }
 
-/** `distance`, shortened so that a push into the solid stops where it cuts through. */
-export function clampPush(face: Face, distance: number): number {
-  return distance < 0 ? Math.max(distance, -maxPushDistance(face, -1)) : distance;
+// ---------------------------------------------------------------------------------------------
+
+/** No boundary edge of the face has another face. */
+function isSheet(entities: Entities, face: Face): boolean {
+  return face
+    .loops()
+    .flatMap(loopPairs)
+    .every(([a, b]) => [...(entities.edgeBetween(a, b)?.faces ?? [])].every((f) => f === face));
 }
 
-// ---------------------------------------------------------------------------------------------
+/** Where a block past the far face starts: the face's loops moved onto the far face, facing on along the push. */
+interface BlockBase {
+  loops: Vector3[][];
+  /** The curve of each loop's edge `i` (from vertex `i` to `i + 1`), moved with the loops. */
+  curves: (Curve | undefined)[][];
+  normal: Vector3;
+  front: string | undefined;
+  back: string | undefined;
+}
+
+/** Read before the push changes the face: its outline, holes, curves and materials, `depth` into the solid. */
+function blockBase(entities: Entities, face: Face, depth: number): BlockBase {
+  const n = face.normal.clone().normalize();
+  const shift = n.clone().multiplyScalar(-depth);
+  const loops = face.loops();
+  return {
+    loops: loops.map((loop) => loop.map((v) => v.position.clone().add(shift))),
+    curves: loops.map((loop) =>
+      loopPairs(loop).map(([a, b]) => {
+        const id = entities.edgeBetween(a, b)?.curveId;
+        const curve = id ? entities.curves.get(id) : undefined;
+        return curve && { ...curve, center: curve.center.clone().add(shift), normal: curve.normal.clone() };
+      }),
+    ),
+    normal: n.negate(),
+    front: face.frontMaterial,
+    back: face.backMaterial,
+  };
+}
+
+/**
+ * The block past the far face: a new group holding the base, extruded `height` along its normal. The
+ * group is empty to start with, so the base is added as it is, holes and all, without the sticky
+ * kernel; curves are copied so circle sides come out soft.
+ */
+function buildBlock(entities: Entities, base: BlockBase, height: number): void {
+  const group = entities.addGroup(new Matrix4(), 'Group');
+  const inside = group.entities;
+  const copies = new Map<string, string>();
+  const loops = base.loops.map((positions, i) => {
+    const vertices = positions.map((p) => inside.addVertex(p));
+    loopPairs(vertices).forEach(([a, b], j) => {
+      const edge = inside.addEdge(a, b);
+      const curve = base.curves[i]![j];
+      if (!curve) return;
+      let copy = copies.get(curve.id);
+      if (!copy) {
+        copy = inside.addCurve(curve.kind, curve.center, curve.normal, curve.radius).id;
+        copies.set(curve.id, copy);
+      }
+      inside.setEdgeCurveId(edge, copy);
+    });
+    return vertices;
+  });
+  const face = inside.addFace(
+    orient(loops[0]!, base.normal, true),
+    loops.slice(1).map((loop) => orient(loop, base.normal, false)),
+    base.normal,
+  );
+  inside.setFaceMaterials(face, base.front, base.back);
+  pushPull(inside, face, height);
+}
 
 /**
  * Every vertex of the face slides: the face moves, and lands flush where it meets coplanar faces.

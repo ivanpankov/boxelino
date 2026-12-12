@@ -114,6 +114,24 @@ describe('file format: round trip', () => {
     expect(JSON.stringify(snapshotModel(result.model))).toBe(JSON.stringify(snapshotModel(model)));
   });
 
+  it('reads back a plank pushed past its far face, with the block in its group', () => {
+    const model = new Model();
+    const e = model.root;
+    rect(e, 0);
+    pushPull(e, [...e.faces.values()][0]!, 18);
+    addEdge(e, P(300, 300, 18), P(700, 300, 18));
+    addEdge(e, P(700, 300, 18), P(700, 700, 18));
+    addEdge(e, P(700, 700, 18), P(300, 700, 18));
+    addEdge(e, P(300, 700, 18), P(300, 300, 18));
+    const square = [...e.faces.values()].find(
+      (f) => f.normal.z > 0.99 && f.outer.every((v) => v.position.z === 18 && v.position.x >= 300),
+    )!;
+    pushPull(e, square, -30);
+    expect(e.groups.size).toBe(1);
+    const result = read(write(model, VIEW));
+    expect(JSON.stringify(snapshotModel(result.model))).toBe(JSON.stringify(snapshotModel(model)));
+  });
+
   it.each([
     ['corner', 700, 1000],
     ['edge', 300, 700],
