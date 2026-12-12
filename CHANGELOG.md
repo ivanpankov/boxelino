@@ -12,9 +12,11 @@ The version lives in `package.json` and is shown in Help → About. Newest first
   support address.
 - Windows desktop app: it has a new app ID, so uninstall 1.0.0 before installing this version. Your
   settings and autosaved work stay.
-- Push/Pull: a distance typed right after a push, replacing it, now stops where the push cuts
-  through the solid, like a distance dragged or typed during the push. Before, it could run past
-  the far side and leave a blind, inverted hole.
+- Push/Pull: a push into a solid no longer stops at its far side. It snaps there ("Far Face"), where
+  it cuts an opening as before; pushed past it, it cuts the opening and makes the rest of the
+  distance into a block beyond the far side, in a group of its own. A distance typed right after a
+  push follows the same rule (before, it could run past the far side and leave a blind, inverted
+  hole). Claude's `push_pull` follows it too, instead of refusing a push past the far side.
 - Push/Pull: pushing a rectangle on the corner or edge of a solid through to the other side, or
   the floor of such a notch, left a blind hole: duplicate edges, spurs in the walls and a loose
   sheet where the notch should be open, and the saved file could not be opened again. The notch

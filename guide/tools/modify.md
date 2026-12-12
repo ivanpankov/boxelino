@@ -16,8 +16,10 @@ Turns a face into a solid, or cuts into one.
    and press `Enter`; a negative distance goes the other way.
 
 The distance starts at zero where you clicked, and snaps to the height of points and edges
-elsewhere. Pushing into a solid stops at its far side and cuts an opening there. A face pushed
-level with another merges with it.
+elsewhere. Pushed into a solid, it also snaps to the solid's far side ("Far Face"): stop there to
+cut an opening. Go on past it and the opening is cut all the same, and the rest of the distance
+becomes a block beyond the far side, in a group of its own. A face pushed level with another merges
+with it.
 
 - Type another distance right afterwards to replace the last one.
 - Double-click another face to push or pull it by the same distance.
