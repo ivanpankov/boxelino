@@ -17,7 +17,8 @@ A style decides what is drawn; your [theme](./preferences.md#preferences) decide
   shows against the sky and the ground.
 - In the dark theme, faces without a material are toned down, and **Hidden Line** draws dark faces
   with light edges.
-- The selection is blue and hover a lighter blue, on faces and edges alike.
+- The selection is blue, on faces and edges alike. The edge under the pointer is a lighter blue;
+  a face lights up only once it is selected.
 
 ## Shadows
 

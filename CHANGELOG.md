@@ -6,6 +6,8 @@ The version lives in `package.json` and is shown in Help → About. Newest first
 
 ## 1.1.0 (unreleased)
 
+- With the Select tool, a face no longer lights up as the pointer passes over it; it is tinted once
+  you click it. Edges still light up under the pointer.
 - In browsers that cannot save over a file, such as Firefox, saving now says so: the status bar
   shows “Downloaded “name.boxe” (this browser cannot save in place)” for a few seconds. The guide
   now lists Firefox as working, and explains how its saving differs.
