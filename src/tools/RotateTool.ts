@@ -106,7 +106,7 @@ export class RotateTool implements Tool {
       return;
     }
     const angle = this.angleAt(event);
-    if (angle !== null) this.commit(angle, this.copyFor(event));
+    if (angle !== null) this.commit(this.snappedAngle(angle, event), this.copyFor(event));
   }
 
   onPointerMove(event: ToolPointerEvent): void {

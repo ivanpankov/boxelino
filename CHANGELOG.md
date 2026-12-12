@@ -6,6 +6,9 @@ The version lives in `package.json` and is shown in Help → About. Newest first
 
 ## 1.1.0 (unreleased)
 
+- Rotate now turns by the angle its preview shows. Clicking near the protractor used to apply the
+  exact angle under the pointer (for example 30.96°) while the preview and the status line showed the
+  15° step (30.0°).
 - Hold `Alt` to place points without snapping, for fine adjustments. In every tool that snaps, the
   point goes exactly where the pointer is, on the face under it or else on the ground or the tool's
   plane, instead of jumping to a nearby corner, edge, axis or guide; a small grey dot labelled "Free"

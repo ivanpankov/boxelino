@@ -135,6 +135,25 @@ describe('Rotate: the angle steps', () => {
   it('is free near the protractor while Alt is held (Free angle near the protractor)', () => {
     expect(setAngle(true)).toBe('31.0°');
   });
+
+  /** The turn the group ended up with, in degrees about Z, after a click near the protractor. */
+  function clickedAngle(noSnap: boolean): number {
+    const { w, group } = worldWithGroup('top', 'xy');
+    w.use(new RotateTool());
+    w.click(P(500, 500, 0));
+    w.click(P(1500, 500, 0));
+    w.click(P(600, 560, 0), { modifiers: { noSnap } });
+    const turned = new Vector3(1, 0, 0).transformDirection(group.transform);
+    return (Math.atan2(turned.y, turned.x) * 180) / Math.PI;
+  }
+
+  it('commits the angle the preview showed when the click lands near the protractor', () => {
+    expect(clickedAngle(false)).toBeCloseTo(30, 6);
+  });
+
+  it('commits the free angle when Alt is held at the click', () => {
+    expect(clickedAngle(true)).toBeCloseTo(31, 0);
+  });
 });
 
 describe('Rotate: an axis chosen with an arrow key', () => {
