@@ -16,6 +16,7 @@ import { motionChecks } from './a11y-motion.mjs';
 import { nameChecks } from './a11y-names.mjs';
 import { submenuChecks } from './a11y-submenu.mjs';
 import { toolbarChecks } from './a11y-toolbar.mjs';
+import { updateChecks } from './a11y-updates.mjs';
 import { focusPageStart, launch, press, serve, settle, waitFor } from './a11y-cdp.mjs';
 
 const FIXTURE = readFileSync(new URL('./a11y-fixture.json', import.meta.url), 'utf8');
@@ -287,6 +288,17 @@ const SECTIONS = [
       uiScaleChecks({ browser, check, chooseScale, reopen: () => reload(browser), theme }),
   },
   {
+    id: 'updates',
+    title: 'Updating the app',
+    bothThemes: true,
+    ownSite: true,
+    viewport: { width: 1280, height: 800 },
+    run: async ({ browser, check, checkNames, theme, serverUrl }) => {
+      await updateChecks({ browser, check, checkNames, serverUrl, theme });
+      await updateChecks({ browser, check, checkNames, serverUrl, theme, scale: 200, fitOnly: true });
+    },
+  },
+  {
     id: 'guide',
     title: 'User guide',
     bothThemes: true,
@@ -353,7 +365,7 @@ async function runSection(section, theme) {
         mobile: false,
       });
     if (!section.ownSite) await openApp(browser, server.url, { 'boxelino.theme': theme });
-    await section.run({ browser, check, checkNames, log, theme });
+    await section.run({ browser, check, checkNames, log, theme, serverUrl: server.url });
     check(`${section.title} (${theme}): no page errors`, !browser.errors.length, browser.errors.join('\n'));
   } catch (error) {
     check(`${section.title} (${theme}): the checks ran to the end`, false, error.stack ?? String(error));

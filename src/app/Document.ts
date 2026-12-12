@@ -102,10 +102,18 @@ export class Document {
   watchClose(): void {
     this.platform.confirmClose(
       () => this.dirty,
-      () => this.settle(() => this.hooks.discardedOnClose?.()),
+      () => this.mayClose(),
     );
     this.platform.onExternalOpen?.((ref) => void this.openRecent(ref));
     this.refresh();
+  }
+
+  /**
+   * The close question: with unsaved work, save, discard or cancel. True when the app may quit (the
+   * window closing, and an update restarting it, ask the same).
+   */
+  mayClose(): Promise<boolean> {
+    return this.settle(() => this.hooks.discardedOnClose?.());
   }
 
   // ------------------------------------------------------------------ actions

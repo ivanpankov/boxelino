@@ -690,6 +690,19 @@ button {
   background: rgba(15, 23, 42, 0.35);
 }
 
+/* The download's progress: a box in the corner, not modal, so the model stays workable behind it. */
+.update-progress {
+  position: fixed;
+  inset: auto 16px 40px auto;
+  margin: 0;
+  width: 300px;
+  z-index: 20;
+}
+.update-progress progress {
+  width: 100%;
+  margin-bottom: 6px;
+}
+
 .dimension-label {
   position: absolute;
   left: 0;

@@ -194,7 +194,8 @@ describe('input boundary', () => {
    * outside, the assistant pane, which has its own width handle and sends on Enter in its
    * text box, the dock's width handle, the Outliner, which drags its rows and cancels that drag
    * on Escape, and the roving-focus helper, through which the Outliner, scene tabs, Materials list
-   * and menus move between their items with the arrow keys.
+   * and menus move between their items with the arrow keys, and the update dialog, whose download
+   * box (not modal, so the browser does not close it on Escape) puts itself away on Escape.
    */
   const allowed = [
     'InputManager.ts',
@@ -204,6 +205,7 @@ describe('input boundary', () => {
     'DockResize.ts',
     'OutlinerPanel.ts',
     'rovingFocus.ts',
+    'UpdateDialog.ts',
   ];
   const offenders = (pattern: RegExp, allowPointerFiles: boolean): string[] =>
     files

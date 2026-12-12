@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type NativeItem, type NativeMenu, nativeMenu, toAccelerator } from '../src/ui/nativeMenu';
 import type { MenuDef, MenuItem } from '../src/ui/MenuBar';
+import { addUpdateMenuItem } from '../src/app/menus';
 import { menuWorld } from './helpers';
 
 /** The in-app items of each menu that run something, submenus' included, as they are when the menu opens. */
@@ -162,6 +163,23 @@ describe('native menu from the app menus', () => {
 
     const mac = await nativeMenu(menuWorld().menus, { macos: true });
     expect(names(mac, 'Help')).toEqual(['User Guide', 'Keyboard Shortcuts']);
+  });
+
+  it('has Check for Updates… in Help only once the app says it can update, before About, and runs it', async () => {
+    const w = menuWorld();
+    const without = (await nativeMenu(w.menus)).submenus;
+    expect(JSON.stringify(without)).not.toContain('Check for Updates');
+
+    const ran: string[] = [];
+    addUpdateMenuItem(w.menus, () => ran.push('check'));
+    addUpdateMenuItem(w.menus, () => ran.push('again')); // once only
+    const native = await nativeMenu(w.menus);
+    expect(names(native, 'Help')).toEqual(['User Guide', 'Keyboard Shortcuts', 'Check for Updates…', 'About Boxelino']);
+    native.actions.get(find(native, 'Help', 'Check for Updates…').id)!();
+    expect(ran).toEqual(['check']);
+
+    const mac = await nativeMenu(w.menus, { macos: true });
+    expect(names(mac, 'Help')).toEqual(['User Guide', 'Keyboard Shortcuts', 'Check for Updates…']);
   });
 
   it('shows a remapped shortcut', async () => {

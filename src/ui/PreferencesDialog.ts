@@ -19,12 +19,19 @@ export interface BridgeFields {
   bridgePort: number;
 }
 
+/** The Updates section: only in the desktop app that can update itself. */
+export interface UpdateFields {
+  checkAtStart: boolean;
+}
+
 type Accepted = Extract<PreferencesResult, { ok: true }> & {
   assistant: AssistantFields;
   bridge: BridgeFields;
   theme: ThemeSource;
   /** The UI scale in percent. */
   uiScale: number;
+  /** Present when the dialog had the Updates section. */
+  updates?: UpdateFields;
 };
 
 const LABELS: Record<keyof PreferenceFields, string> = {
@@ -51,6 +58,7 @@ export function preferencesDialog(
   bridge: BridgeFields,
   theme: ThemeSource,
   uiScale: number,
+  updates: UpdateFields | null = null,
   parent: HTMLElement = document.body,
 ): Promise<Accepted | null> {
   return new Promise((resolve) => {
@@ -182,6 +190,25 @@ export function preferencesDialog(
       "For the boxelino MCP server in this project's .mcp.json; it must use the same port. Only pages and programs on this computer can connect.";
     grid.append(bridgeSection, allowLabel, allow, portLabel, port, bridgeNote);
 
+    // Updates: only where the app can replace itself, and off until the person turns it on.
+    let checkAtStart: HTMLInputElement | null = null;
+    if (updates) {
+      const updatesSection = document.createElement('h3');
+      updatesSection.className = 'dialog-span';
+      updatesSection.textContent = 'Updates';
+      const checkLabel = document.createElement('label');
+      checkLabel.textContent = 'Check for updates when Boxelino starts';
+      checkAtStart = document.createElement('input');
+      checkAtStart.type = 'checkbox';
+      checkAtStart.checked = updates.checkAtStart;
+      checkAtStart.id = checkLabel.htmlFor = 'pref-checkUpdates';
+      const updatesNote = document.createElement('span');
+      updatesNote.className = 'dialog-note dialog-span';
+      updatesNote.textContent =
+        'Off until you turn it on. Boxelino then asks GitHub, once at start-up, whether a newer version exists, and tells you only if there is one. Nothing is downloaded until you agree. Help → Check for Updates… works either way.';
+      grid.append(updatesSection, checkLabel, checkAtStart, updatesNote);
+    }
+
     const buttons = document.createElement('div');
     buttons.className = 'dialog-buttons';
     const cancel = document.createElement('button');
@@ -223,6 +250,7 @@ export function preferencesDialog(
         bridge: { bridge: allow.checked, bridgePort },
         theme: themeSelect.value as ThemeSource,
         uiScale: Number(scaleSelect.value),
+        ...(checkAtStart && { updates: { checkAtStart: checkAtStart.checked } }),
       });
     });
     cancel.addEventListener('click', () => done(null));

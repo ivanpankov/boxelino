@@ -74,6 +74,16 @@ export function usesNativeMenus(platform: Platform): boolean {
   return typeof platform.showMenus === 'function';
 }
 
+/** Where the Help menu's Check for Updates… goes: before About. */
+export function addUpdateMenuItem(menus: MenuDef[], run: () => void): void {
+  const help = menus.find((m) => m.label === 'Help');
+  if (!help || help.items.some((i) => typeof i === 'object' && 'label' in i && i.label === UPDATE_LABEL)) return;
+  const about = help.items.findIndex((i) => typeof i === 'object' && 'label' in i && i.label === 'About Boxelino');
+  help.items.splice(about < 0 ? help.items.length : about, 0, { label: UPDATE_LABEL, run });
+}
+
+export const UPDATE_LABEL = 'Check for Updates…';
+
 /** The app's menus. */
 export function buildMenus(h: MenuHost): MenuDef[] {
   const key = (id: CommandId) => () => h.keymap.labelOf(id);

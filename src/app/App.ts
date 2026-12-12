@@ -15,6 +15,8 @@ import { Picker } from '../render/Picker';
 import { Viewport } from '../render/Viewport';
 import { createTools, type PaletteGroup, paletteGroups } from '../tools/catalog';
 import { AssistantSettings } from './AssistantSettings';
+import { UpdateSettings } from './UpdateSettings';
+import { Updates } from './Updates';
 import { PaintState } from './PaintState';
 import { materialsHost } from './materialsHost';
 import {
@@ -48,8 +50,8 @@ import { exportDialog } from '../ui/ExportDialog';
 import { Autosave } from './Autosave';
 import { Document as FileDocument } from './Document';
 import { type PhaseRecorder, read, write, type ViewState } from '../io/format';
-import { MenuBar } from '../ui/MenuBar';
-import { type MenuHost, NATIVE_MENUS_CLASS, buildMenus, usesNativeMenus } from './menus';
+import { MenuBar, type MenuDef } from '../ui/MenuBar';
+import { type MenuHost, NATIVE_MENUS_CLASS, addUpdateMenuItem, buildMenus, usesNativeMenus } from './menus';
 import { EntityInfoPanel } from '../ui/panels/EntityInfoPanel';
 import { MaterialsPanel } from '../ui/panels/MaterialsPanel';
 import { NewSelection } from '../ui/panels/NewSelection';
@@ -79,6 +81,7 @@ import { aboutBox, shortcutSheet } from '../ui/HelpDialogs';
 import { VERSION } from '../version';
 import { shortcutEditor } from '../ui/ShortcutEditor';
 import { preferencesDialog } from '../ui/PreferencesDialog';
+import { createUpdateView } from '../ui/UpdateDialog';
 import { AssistantPane } from '../ui/AssistantPane';
 import { Preferences } from './Preferences';
 import { Theme } from './Theme';
@@ -126,6 +129,12 @@ export class App {
   /** Segment defaults, autosave interval and field of view. */
   private readonly preferences: Preferences;
   private readonly assistantSettings: AssistantSettings;
+  /** Whether to look for a newer version at start-up (the desktop app that can update itself). */
+  private readonly updateSettings: UpdateSettings;
+  /** Updating the app; none where the platform has no way to (a browser). */
+  private updates: Updates | null = null;
+  /** True once the shell has said this install can update itself. */
+  private canUpdate = false;
   /** Light or dark, for the interface and the viewport together. */
   private readonly theme: Theme;
   /** How large the interface is drawn. */
@@ -188,6 +197,7 @@ export class App {
     this.units = UnitSettings.load(platform.prefs);
     this.preferences = new Preferences(platform.prefs);
     this.assistantSettings = new AssistantSettings(platform.prefs);
+    this.updateSettings = new UpdateSettings(platform.prefs);
     this.theme = new Theme(platform.prefs, {
       matchMedia: window.matchMedia?.bind(window),
       root: document.documentElement,
@@ -385,6 +395,7 @@ export class App {
       root.addEventListener('click', () => this.menuChanged());
       this.keymap.onChange(() => this.menuChanged());
     }
+    this.setUpUpdates(menus);
     root.append(
       menuBar.element,
       this.viewBar.element,
@@ -428,7 +439,8 @@ export class App {
     this.syncBridge();
     this.assistantSettings.onChange(() => this.syncBridge());
     this.doc.watchClose();
-    void this.recoverAutosave();
+    // The start-up update check waits for the restore question, so only one dialog is up at a time.
+    void this.recoverAutosave().finally(() => void this.updates?.checkAtStart());
     this.tools.onSwitch = () => this.clearToolDisplay();
     this.tools.onChange = (tool) => this.onToolChanged(tool);
     this.tools.activate('select');
@@ -731,6 +743,29 @@ export class App {
       else setTimeout(() => step(8), 16);
     };
     schedule();
+  }
+
+  /**
+   * Where the platform can replace the app with a newer version, asks whether this install can; if so,
+   * adds Help → Check for Updates… and the Preferences option. Elsewhere there is nothing to add.
+   */
+  private setUpUpdates(menus: MenuDef[]): void {
+    const service = this.platform.updates;
+    if (!service) return;
+    const updates = new Updates({
+      service,
+      view: createUpdateView(),
+      settings: this.updateSettings,
+      installed: VERSION,
+      mayClose: () => this.doc.mayClose(),
+    });
+    this.updates = updates;
+    void updates.supported().then((yes) => {
+      if (!yes) return;
+      this.canUpdate = true;
+      addUpdateMenuItem(menus, () => void updates.checkNow());
+      this.menuChanged();
+    });
   }
 
   /** At start-up: offers to restore work that was not saved when the app last closed. */
@@ -1209,8 +1244,10 @@ export class App {
       { bridge, bridgePort },
       this.theme.source,
       this.uiScale.percent,
+      this.canUpdate ? { checkAtStart: this.updateSettings.values.checkAtStart } : null,
     );
     if (!result) return;
+    if (result.updates) this.updateSettings.update(result.updates);
     this.theme.set(result.theme);
     this.uiScale.set(result.uiScale);
     this.assistantSettings.update({ ...result.assistant, ...result.bridge });
