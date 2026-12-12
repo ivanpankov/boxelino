@@ -8,6 +8,7 @@ import { addEdge } from '../src/core/ops/addEdge';
 import { snapshotModel } from '../src/core/serialize';
 import { type ViewState, read, write } from '../src/io/format';
 import { MemoryPlatform } from '../src/io/platform/MemoryPlatform';
+import { DOWNLOAD_ID } from '../src/io/platform/Platform';
 
 const VIEW: ViewState = {
   unit: 'm',
@@ -20,6 +21,7 @@ function setup(platform = new MemoryPlatform()) {
   const history = new History(model);
   const asked: string[] = [];
   const errors: string[] = [];
+  const downloads: string[] = [];
   const state = { answer: 'discard' as SaveChoice | null };
   const doc = new Document(platform, history, {
     serialize: () => write(model, VIEW),
@@ -33,15 +35,33 @@ function setup(platform = new MemoryPlatform()) {
       return state.answer;
     },
     showError: (message) => void errors.push(message),
+    downloaded: (name) => void downloads.push(name),
     changed: () => {},
   });
   const draw = (x = 0) =>
     history.run('Line', (e) => void addEdge(e, new Vector3(x, 0, 0), new Vector3(x + 1000, 0, 0)));
   const edges = () => model.root.edges.size;
-  return { platform, model, history, doc, asked, errors, state, draw, edges };
+  return { platform, model, history, doc, asked, errors, downloads, state, draw, edges };
 }
 
 describe('Document', () => {
+  it('tells the person when saving handed the file to the browser as a download', async () => {
+    const t = setup();
+    t.draw();
+    t.platform.saveFileAs = async (_data, name) => ({ id: DOWNLOAD_ID, name });
+    expect(await t.doc.save()).toBe(true);
+    expect(t.downloads).toEqual(['Untitled.boxe']);
+    expect(t.doc.dirty).toBe(false);
+  });
+
+  it('says nothing when the file is saved to a place of its own', async () => {
+    const t = setup();
+    t.draw();
+    t.platform.willSave('house.boxe');
+    expect(await t.doc.save()).toBe(true);
+    expect(t.downloads).toEqual([]);
+  });
+
   it('saves, and opening the file gives the same model', async () => {
     const a = setup();
     a.draw();

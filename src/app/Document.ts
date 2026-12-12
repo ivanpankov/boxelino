@@ -1,6 +1,13 @@
 import type { History } from '../commands/History';
 import { FormatError } from '../io/format';
-import { type AutosaveFile, type FileFilter, type FileRef, type Platform, toText } from '../io/platform/Platform';
+import {
+  type AutosaveFile,
+  type FileFilter,
+  type FileRef,
+  isDownload,
+  type Platform,
+  toText,
+} from '../io/platform/Platform';
 import { fingerprint } from './fingerprint';
 
 export const EXTENSION = '.boxe';
@@ -22,6 +29,11 @@ export interface DocumentHooks {
   askSave(name: string): Promise<SaveChoice | null>;
   /** Tells the person why a file could not be opened. */
   showError(message: string): void;
+  /**
+   * Saving handed the file to the browser as a download (it cannot save in place), so it is in the
+   * downloads folder or wherever the browser put it, and the next save makes another copy.
+   */
+  downloaded?(name: string): void;
   /** The name or the saved state changed. `dirty` is whether there are unsaved changes now. */
   changed(dirty: boolean): void;
   /**
@@ -187,6 +199,7 @@ export class Document {
     this.fileName = stripExtension(saved.name);
     this.savedPosition = this.history.position;
     this.hooks.changed(false);
+    if (isDownload(saved)) this.hooks.downloaded?.(saved.name);
     this.refresh();
     return true;
   }

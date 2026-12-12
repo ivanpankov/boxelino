@@ -1,10 +1,13 @@
 import type { MeasurementsBox } from './MeasurementsBox';
 
+/** How long a flashed message stays. */
+const FLASH_MS = 8000;
+
 /**
- * Bottom bar: instruction text on the left, then the Claude Code connection's state while
- * Preferences → Claude Code is on, and the measurements box on the right. The text and the
- * connection's state are announced politely as they change; the measurements box, whose value follows
- * the pointer, is outside those regions.
+ * Bottom bar: instruction text on the left, then a message that goes away by itself, the Claude
+ * Code connection's state while Preferences → Claude Code is on, and the measurements box on the
+ * right. The text, the message and the connection's state are announced politely as they change; the
+ * measurements box, whose value follows the pointer, is outside those regions.
  */
 export class StatusBar {
   readonly element: HTMLElement;
@@ -12,7 +15,10 @@ export class StatusBar {
   /** Heard, not seen: what has no visible words, such as a rejected value. */
   private readonly note: HTMLElement;
   private readonly bridge: HTMLElement;
+  /** A message that goes away by itself, such as where a downloaded file went. */
+  private readonly flashed: HTMLElement;
   private noteTimer = 0;
+  private flashTimer = 0;
 
   constructor(vcb: MeasurementsBox) {
     this.element = document.createElement('div');
@@ -25,11 +31,31 @@ export class StatusBar {
     this.note = document.createElement('span');
     this.note.className = 'visually-hidden';
     status.append(this.text, this.note);
+    this.flashed = document.createElement('div');
+    this.flashed.className = 'status-flash';
+    this.flashed.setAttribute('role', 'status');
+    this.flashed.hidden = true;
     this.bridge = document.createElement('div');
     this.bridge.className = 'status-bridge';
     this.bridge.setAttribute('role', 'status');
     this.bridge.hidden = true;
-    this.element.append(status, this.bridge, vcb.element);
+    this.element.append(status, this.flashed, this.bridge, vcb.element);
+  }
+
+  /** Shows `message` beside the instruction text for a few seconds, and announces it. */
+  flash(message: string, ms = FLASH_MS): void {
+    window.clearTimeout(this.flashTimer);
+    this.flashed.hidden = false;
+    this.flashed.textContent = '';
+    // Set a moment later so the same message is announced again when it repeats.
+    this.flashTimer = window.setTimeout(() => {
+      this.flashed.textContent = message;
+      this.flashed.title = message; // the whole text, when the bar is too narrow for it
+      this.flashTimer = window.setTimeout(() => {
+        this.flashed.hidden = true;
+        this.flashed.textContent = '';
+      }, ms);
+    }, 50);
   }
 
   setText(text: string): void {

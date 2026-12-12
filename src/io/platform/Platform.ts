@@ -23,6 +23,13 @@ export interface FileRef {
   name: string;
 }
 
+/** The `id` of a file that was handed to the browser as a download: it was not written to a place we know. */
+export const DOWNLOAD_ID = 'download';
+
+export function isDownload(ref: FileRef): boolean {
+  return ref.id === DOWNLOAD_ID;
+}
+
 export interface OpenedFile {
   ref: FileRef;
   bytes: Uint8Array;

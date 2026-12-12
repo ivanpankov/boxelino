@@ -333,6 +333,18 @@ button {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+.status-flash {
+  margin-left: auto;
+  flex: none;
+  max-width: 50%;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.status-flash[hidden] {
+  display: none;
+}
 .status-bridge {
   margin-left: auto;
   flex: none;

@@ -10,8 +10,15 @@
 | **File → Save** (`Ctrl+S`) | Save |
 | **File → Save As…** (`Ctrl+Shift+S`) | Save under another name |
 
-In browsers that let a page open and save files directly, **Save** writes back to the same file. In
-others, each save downloads a new copy, and there is no list of recent files.
+In browsers that let a page open and save files directly (Chrome and Edge), **Save** writes back to
+the same file, and **Save As…** lets you choose the name and folder.
+
+Other browsers, such as Firefox, do not allow that. There, each **Save** or **Save As…** downloads a
+new copy, and the status bar tells you so for a few seconds: “Downloaded “house.boxe” (this browser
+cannot save in place)”. The browser decides where the file goes, and a second save makes a second
+copy (`house (1).boxe`), so keep the newest. To be asked where each file goes, turn on “Always ask
+you where to save files” in Firefox's settings under General → Downloads. There is no list of recent
+files either. The [desktop app](./desktop-app.md) saves in place.
 
 A file ends in `.boxe`. It keeps the model, the display unit, the camera, the style, the sun and the
 scenes. It does not keep the undo history.

@@ -81,7 +81,8 @@ left do the same.
 ## 6. Save your box
 
 Press `Ctrl+S`, or choose **File → Save**. In browsers that let a page save files, you choose a
-name and a folder; in others the file is downloaded. Either way you get a file ending in `.boxe`.
+name and a folder; in others, such as Firefox, the file is downloaded (see [Files](./files.md#new-open-and-save)).
+Either way you get a file ending in `.boxe`.
 To open it again, use **File → Open…**.
 
 ## Where next

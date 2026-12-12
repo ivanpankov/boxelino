@@ -1,5 +1,6 @@
 import {
   type AutosaveEntry,
+  DOWNLOAD_ID,
   type FileFilter,
   type FileRef,
   MAX_RECENT,
@@ -178,7 +179,7 @@ export class WebPlatform implements Platform {
       }
     }
     download(data, suggestedName, 'application/octet-stream');
-    return { id: 'download', name: suggestedName };
+    return { id: DOWNLOAD_ID, name: suggestedName };
   }
 
   async exportFile(data: string | Uint8Array, suggestedName: string, mime: string): Promise<void> {

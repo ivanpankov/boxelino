@@ -211,6 +211,7 @@ export class App {
           { label: 'Cancel', value: null },
         ]),
       showError: (message) => void messageDialog(message),
+      downloaded: (name) => this.statusBar.flash(`Downloaded “${name}” (this browser cannot save in place)`),
       changed: (dirty) => {
         this.refreshPanels();
         if (!dirty) void this.autosave.clear(); // saved, new or opened: nothing unsaved to keep
