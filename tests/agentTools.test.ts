@@ -275,16 +275,15 @@ describe('reading and drawing tools', () => {
 // ------------------------------------------------------------------------------------------------
 
 describe('modifying tools', () => {
-  it('Push blocked: the error gives the largest distance', async () => {
+  it('Push past the far face: the opening and a block in a new group, not an error', async () => {
     const s = setup();
-    await box(s, [0, 0, 0], [1000, 1000, 1000]);
-    const top = (await s.call<{ id: number }[]>('find_faces', { normal: [0, 0, 1] }))[0]!.id;
-    const before = state(s.model);
-    expect(await s.fail('push_pull', { face: top, distance: -1500 })).toBe(
-      `Face ${top} can be pushed in at most 1000 mm before it cuts through the solid`,
-    );
-    expect(state(s.model)).toBe(before);
-    expect((await s.call('push_pull', { face: top, distance: -400 })).changed).toBe(true);
+    await box(s, [0, 0, 0], [1000, 1000, 18]);
+    const square = await s.call('draw_rectangle', { corner: [300, 300, 18], side_a: [400, 0, 0], side_b: [0, 400, 0] });
+    const report = await s.call('push_pull', { face: square.created.faces[0]!.id, distance: -30 });
+    expect(report.changed).toBe(true);
+    expect(report.created.groups).toHaveLength(1);
+    const group = s.model.root.groups.get(report.created.groups[0]!)!;
+    expect(containerBounds(group.entities)).toMatchObject({ min: { z: -12 }, max: { z: 0 } });
   });
 
   it('Array of copies: three copies of a group, 600 mm apart', async () => {

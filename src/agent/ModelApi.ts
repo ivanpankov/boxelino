@@ -12,7 +12,7 @@ import { applyCorner, planCorner } from '../core/ops/filletCorner';
 import { followMe } from '../core/ops/followMe';
 import { offset } from '../core/ops/offset';
 import { paintFaces } from '../core/ops/paint';
-import { maxPushDistance, pushPull } from '../core/ops/pushPull';
+import { pushPull } from '../core/ops/pushPull';
 import { connectedGeometry, containerBounds, faceArea, verticesOf } from '../core/ops/query';
 import type { ViewPreset } from '../render/CameraController';
 import { TEXTURES, textureInfo } from '../textures/catalogue';
@@ -237,16 +237,12 @@ export class ModelApi {
 
   // ------------------------------------------------------------------ modifying
 
-  /** Pushes or pulls a face along its normal (negative: into the solid). */
+  /**
+   * Pushes or pulls a face along its normal (negative: into the solid). Past the solid's far face it
+   * cuts the opening and makes the rest a block in a new group, as the tool does.
+   */
   pushPull(faceId: number, distance: number, keepOriginal = false): EditReport {
-    const face = this.face(faceId);
-    if (distance < 0) {
-      const limit = maxPushDistance(face, -1);
-      if (-distance > limit + 1e-6)
-        throw new ToolError(
-          `Face ${faceId} can be pushed in at most ${round(limit)} mm before it cuts through the solid`,
-        );
-    }
+    this.face(faceId);
     return this.edit('Push/Pull', (e) => pushPull(e, e.faces.get(faceId)!, distance, { keepOriginal }));
   }
 

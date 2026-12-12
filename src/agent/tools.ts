@@ -241,7 +241,7 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
   // Modifying
   {
     name: 'push_pull',
-    description: `Pushes or pulls a face along its normal by a distance (mm): positive along the normal, negative into the solid. A flat face becomes a solid; a face of a solid moves, extending the walls around it. ${EDIT_REPORT}`,
+    description: `Pushes or pulls a face along its normal by a distance (mm): positive along the normal, negative into the solid. A flat face becomes a solid; a face of a solid moves, extending the walls around it. Pushed into a solid exactly to its far face it cuts an opening; past it, the rest becomes a block in a new group beyond the opening. ${EDIT_REPORT}`,
     input_schema: object(
       {
         face: id('The face to push or pull'),
