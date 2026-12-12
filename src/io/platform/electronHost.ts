@@ -49,6 +49,15 @@ export function createElectronHost(
     onCloseRequested: (mayClose) => bridge.onCloseRequested(mayClose),
     takeOpenedFiles: () => bridge.takeOpenedFiles(),
     onFileOpened: (handler) => bridge.onFileOpened(handler),
+    updates: {
+      supported: () => bridge.updatesSupported(),
+      check: () => bridge.updatesCheck(),
+      download: () => bridge.updatesDownload(),
+      cancel: () => bridge.updatesCancel(),
+      installOnQuit: () => bridge.updatesInstallOnQuit(),
+      quitAndInstall: () => bridge.updatesQuitAndInstall(),
+      onProgress: (handler) => bridge.onUpdateProgress(handler),
+    },
   };
 }
 

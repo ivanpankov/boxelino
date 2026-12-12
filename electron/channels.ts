@@ -21,6 +21,13 @@ export const INVOKE = {
   /** The page's answer to `closeRequested`: true closes the window. */
   closeAnswer: 'desktop:closeAnswer',
   takeOpenedFiles: 'desktop:takeOpenedFiles',
+  /** Whether this install can update itself. The calls below are refused when it cannot. */
+  updatesSupported: 'desktop:updatesSupported',
+  updatesCheck: 'desktop:updatesCheck',
+  updatesDownload: 'desktop:updatesDownload',
+  updatesCancel: 'desktop:updatesCancel',
+  updatesInstallOnQuit: 'desktop:updatesInstallOnQuit',
+  updatesQuitAndInstall: 'desktop:updatesQuitAndInstall',
 } as const;
 
 /** Messages from the main process to the page. */
@@ -28,6 +35,7 @@ export const EVENTS = {
   menuClick: 'desktop:menuClick',
   closeRequested: 'desktop:closeRequested',
   fileOpened: 'desktop:fileOpened',
+  updatesProgress: 'desktop:updatesProgress',
 } as const;
 
 export type InvokeChannel = (typeof INVOKE)[keyof typeof INVOKE];

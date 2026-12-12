@@ -3,19 +3,51 @@
 import { BrowserWindow, Menu, app, dialog, ipcMain, nativeTheme, protocol, session, shell } from 'electron';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
+import type { UpdateProgress } from '../src/io/platform/updates';
 import { Allowlist } from './allowlist';
 import { EVENTS } from './channels';
 import { CloseGuard } from './close';
-import { createHandlers, type DialogFilter } from './handlers';
+import { createHandlers, type DialogFilter, type UpdateOps } from './handlers';
 import { menuTemplate } from './menu';
 import { OpenedFiles, filesFromArgv } from './opened';
 import { APP_SCHEME, APP_URL, contentType, fileForRequest } from './protocol';
 import { CHROMIUM_SWITCHES, CSP, WEB_PREFERENCES, mayNavigate, mayUsePermission, newWindow } from './security';
 import { applyThemeSource, windowBackground } from './theme';
+import { Updates, updatesSupported } from './updates';
+
+/**
+ * The update job, only where this install can replace itself: the packaged Windows app that has an
+ * update address. Elsewhere the library is never loaded and every update call is refused.
+ */
+async function createUpdates(
+  onProgress: (progress: UpdateProgress) => void,
+  releaseClose: () => void,
+): Promise<UpdateOps | null> {
+  const hasUpdateConfig = await fs.access(path.join(process.resourcesPath, UPDATE_CONFIG)).then(
+    () => true,
+    () => false,
+  );
+  if (!updatesSupported({ packaged: app.isPackaged, platform: process.platform, hasUpdateConfig })) return null;
+  const { createUpdater } = await import('./updater');
+  const job = new Updates(createUpdater(), onProgress);
+  return {
+    check: () => job.check(),
+    download: () => job.download(),
+    cancel: () => job.cancel(),
+    installOnQuit: () => job.installOnQuit(),
+    // The page asked its close question before this call, so the close that follows is not asked again.
+    quitAndInstall: () => {
+      releaseClose();
+      return job.quitAndInstall();
+    },
+  };
+}
 
 /** The page's own folder inside Electron's `userData`; the grants file stays beside it, out of its reach. */
 const APP_DATA_FOLDER = 'app-data';
 const GRANTS_FILE = 'allowed-paths.json';
+/** Written beside the app by the installer build: the project's release address, the only one checked. */
+const UPDATE_CONFIG = 'app-update.yml';
 
 for (const name of CHROMIUM_SWITCHES) app.commandLine.appendSwitch(name);
 protocol.registerSchemesAsPrivileged([
@@ -120,6 +152,7 @@ function start(): void {
     void opened.add(early.splice(0));
 
     const macos = process.platform === 'darwin';
+    const updates = await createUpdates((progress) => send(EVENTS.updatesProgress, progress), () => guard.allowClose());
     const handlers = createHandlers({
       allowlist,
       dialogs: {
@@ -156,6 +189,7 @@ function start(): void {
       holdClose: () => guard.hold(),
       closeAnswer: (close) => guard.answer(close),
       takeOpenedFiles: () => opened!.take(),
+      updates,
     });
     for (const channel of handlers.channels) {
       ipcMain.handle(channel, (event, ...args: unknown[]) =>

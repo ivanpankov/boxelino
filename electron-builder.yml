@@ -13,6 +13,13 @@ files:
   - electron/dist/preload.cjs
   - '!node_modules/**'
 asar: true
+# Where the Windows app looks for updates: the build writes this into the app as app-update.yml, and
+# nothing else (not the page, not a bridge call) can name an address. The installer's file name has no
+# spaces, so the name in latest.yml is the name GitHub stores.
+publish:
+  provider: github
+  owner: ivanpankov
+  repo: boxelino
 fileAssociations:
   - ext: boxe
     name: Boxelino model
@@ -34,6 +41,7 @@ nsis:
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
+  artifactName: ${productName}-Setup-${version}.${ext}
 mac: # configured, not checked
   target: dmg
   category: public.app-category.graphics-design

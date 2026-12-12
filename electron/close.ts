@@ -38,6 +38,14 @@ export class CloseGuard {
     if (close) this.close();
   }
 
+  /**
+   * The page has already asked its close question (it asks before an update restarts the app), so the
+   * close that follows is not asked again.
+   */
+  allowClose(): void {
+    this.allowed = true;
+  }
+
   /** The page has crashed (`render-process-gone`): nothing can answer any more. */
   pageGone(): void {
     this.held = false;

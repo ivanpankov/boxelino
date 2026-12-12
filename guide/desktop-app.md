@@ -53,7 +53,7 @@ npm run desktop:build  # makes installers for your system, in release/
 What you get depends on the system you build on:
 
 - **Linux:** `release/boxelino_<version>_amd64.deb` and `release/Boxelino-<version>.AppImage`.
-- **Windows:** `release\Boxelino Setup <version>.exe`. Build on Windows itself.
+- **Windows:** `release\Boxelino-Setup-<version>.exe`. Build on Windows itself.
 - **macOS:** a `.dmg`. Configured, but never tried. On macOS, Gatekeeper refuses an app that is not
   signed: open it from Finder with right-click → **Open**, or allow it in **System Settings →
   Privacy & Security**.

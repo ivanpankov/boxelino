@@ -17,6 +17,7 @@ import {
   toText,
 } from './Platform';
 import { localStoragePrefs } from './WebPlatform';
+import type { UpdateService } from './updates';
 
 const RECENT_FILE = 'recent.json';
 const AUTOSAVE_DIR = 'autosave';
@@ -32,6 +33,8 @@ export const MENU_REBUILD_MS = 50;
  */
 export class DesktopPlatform implements Platform {
   readonly prefs: Prefs;
+  /** The host's update operations, when it has them. */
+  readonly updates?: UpdateService;
   private dataDir: Promise<string> | null = null;
 
   constructor(
@@ -40,6 +43,7 @@ export class DesktopPlatform implements Platform {
     private readonly menuDelayMs = MENU_REBUILD_MS,
   ) {
     this.prefs = prefs;
+    this.updates = host.updates;
   }
 
   // ------------------------------------------------------------------- files

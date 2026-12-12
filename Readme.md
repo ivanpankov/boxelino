@@ -45,8 +45,10 @@ npm run desktop:build  # installers for the system it runs on, in release/
 ```
 
 - **Linux:** `release/boxelino_<version>_amd64.deb` and `release/Boxelino-<version>.AppImage`. Install the `.deb` with `sudo apt install ./release/boxelino_<version>_amd64.deb`; it registers `.boxe` files with Boxelino. The AppImage runs without installing (`chmod +x`, then start it) and registers nothing. It needs FUSE 2 (`libfuse2`); without it, start it with `APPIMAGE_EXTRACT_AND_RUN=1`.
-- **Windows:** build on Windows itself, from a clone, with Node only: `npm install`, then `npm run desktop:build`. It makes `release\Boxelino Setup <version>.exe`, an installer that registers `.boxe` files; it suggests installing for you only (into `%LOCALAPPDATA%\Programs\Boxelino`) and lets you choose otherwise. Newer npm versions warn that the install scripts of `esbuild` and `electron-winstaller` were not approved; the build does not need them.
+- **Windows:** build on Windows itself, from a clone, with Node only: `npm install`, then `npm run desktop:build`. It makes `release\Boxelino-Setup-<version>.exe`, an installer that registers `.boxe` files; it suggests installing for you only (into `%LOCALAPPDATA%\Programs\Boxelino`) and lets you choose otherwise. Newer npm versions warn that the install scripts of `esbuild` and `electron-winstaller` were not approved; the build does not need them.
 - **macOS:** a `.dmg` is configured but has not been tried.
+
+The steps of a release, and the files it must carry, are in [docs/releasing.md](docs/releasing.md).
 
 **In WSL:** WSLg draws with software unless it is told to use the GPU. `npm run desktop` sets `GALLIUM_DRIVER=d3d12` and Chromium's `--ignore-gpu-blocklist --use-gl=angle --use-angle=gl` for you. An installed app or the AppImage started without them still works, but draws with software, more slowly. Also, `xdg-open` in WSL hands files to Windows rather than to Linux apps.
 

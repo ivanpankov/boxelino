@@ -40,6 +40,13 @@ const BRIDGE_KEYS = [
   'onCloseRequested',
   'takeOpenedFiles',
   'onFileOpened',
+  'updatesSupported',
+  'updatesCheck',
+  'updatesDownload',
+  'updatesCancel',
+  'updatesInstallOnQuit',
+  'updatesQuitAndInstall',
+  'onUpdateProgress',
 ];
 
 /** A bridge that records every channel it invokes or listens on. */
@@ -81,6 +88,13 @@ describe('the bridge (No other access)', () => {
     bridge.onCloseRequested(async () => true);
     await bridge.takeOpenedFiles();
     bridge.onFileOpened(() => {});
+    await bridge.updatesSupported();
+    await bridge.updatesCheck();
+    await bridge.updatesDownload();
+    await bridge.updatesCancel();
+    await bridge.updatesInstallOnQuit();
+    await bridge.updatesQuitAndInstall();
+    bridge.onUpdateProgress(() => {});
     // The answer to a close request goes back on its own channel.
     listened.get(EVENTS.closeRequested)!();
     await new Promise((r) => setTimeout(r, 0));

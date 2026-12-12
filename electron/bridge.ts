@@ -1,4 +1,5 @@
 import type { DesktopBridge } from '../src/io/platform/desktopBridge';
+import type { CheckResult, DownloadResult, UpdateProgress } from '../src/io/platform/updates';
 import { EVENTS, INVOKE } from './channels';
 
 /** `ipcRenderer.invoke`, as the preload passes it. */
@@ -53,6 +54,15 @@ export function createBridge(invoke: Invoke, listen: Listen, platform: string): 
 
     takeOpenedFiles: call<string[]>(INVOKE.takeOpenedFiles),
     onFileOpened: (handler) => listen(EVENTS.fileOpened, () => handler()),
+
+    // None of these takes a value from the page: the shell knows the one address it checks.
+    updatesSupported: () => call<boolean>(INVOKE.updatesSupported)(),
+    updatesCheck: () => call<CheckResult>(INVOKE.updatesCheck)(),
+    updatesDownload: () => call<DownloadResult>(INVOKE.updatesDownload)(),
+    updatesCancel: () => call<void>(INVOKE.updatesCancel)(),
+    updatesInstallOnQuit: () => call<void>(INVOKE.updatesInstallOnQuit)(),
+    updatesQuitAndInstall: () => call<void>(INVOKE.updatesQuitAndInstall)(),
+    onUpdateProgress: (handler) => listen(EVENTS.updatesProgress, (progress) => handler(progress as UpdateProgress)),
   };
   return Object.freeze(bridge);
 }

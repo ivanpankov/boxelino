@@ -7,6 +7,7 @@
 
 import type { ThemeSource } from '../../app/Theme';
 import type { MenuDef } from '../../ui/MenuBar';
+import type { UpdateService } from './updates';
 
 /** Which files a picker offers, for example `{ description: 'Boxelino files', extensions: ['.boxe'] }`. */
 export interface FileFilter {
@@ -123,6 +124,11 @@ export interface Platform {
    * are told the person's theme choice, at start-up and on each change. A browser needs nothing.
    */
   setTheme?(source: ThemeSource): void;
+  /**
+   * Hosts that can replace the app with a newer version (the packaged Windows app) say how; they
+   * answer `supported()` with false where the install cannot. Absent in a browser.
+   */
+  readonly updates?: UpdateService;
 }
 
 export const MAX_RECENT = 10;

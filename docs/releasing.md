@@ -1,0 +1,60 @@
+# Boxelino — Releasing
+
+The steps for a release, in order. Releases are made by hand: nothing builds the installers in CI, and the web app is published by the Pages workflow when the release commit reaches `main`. How the Windows app finds a newer release is in "Files and platform" in [architecture.md](architecture.md); this page is what must be on the release for that to work.
+
+`X.Y.Z` stands for the new version, `vX.Y.Z` for its tag.
+
+## 1. Prepare
+
+1. Bump the version: `npm version X.Y.Z --no-git-tag-version`. It changes `package.json` and the two copies in `package-lock.json`; the build shows it in Help → About.
+2. Finish the `CHANGELOG.md` entry: the heading is `## X.Y.Z - YYYY-MM-DD`, with a one-line summary under it. Bump the major version for a breaking change (the `.boxe` format included), the minor version for a feature, the patch version for a fix.
+3. Update the guide and the README for what changed.
+4. Run `npm run typecheck`, `npm run lint`, `npm test` and `npm run build`. All must pass.
+5. Commit ("Release X.Y.Z") and tag it: `git tag -a vX.Y.Z -m "Boxelino X.Y.Z"`.
+6. Push the commit and the tag: `git push` and `git push origin vX.Y.Z`.
+
+## 2. Build the installers
+
+Build from a clean checkout of the tag, so the installers hold exactly what was released.
+
+- **Windows**, on Windows: `npm ci`, then `npm run desktop:build`. It makes, in `release\`:
+  - `Boxelino-Setup-X.Y.Z.exe`, the installer;
+  - `Boxelino-Setup-X.Y.Z.exe.blockmap`, which lets an update download only what changed;
+  - `latest.yml`, which says which version is newest and the installer's checksum.
+- **Linux**, on Linux or in WSL: `npm ci`, then `npm run desktop:build`. It makes `boxelino_X.Y.Z_amd64.deb` and `Boxelino-X.Y.Z.AppImage`, and also `latest-linux.yml`.
+
+The installer's file name has no spaces on purpose: GitHub stores a name with spaces with dots instead, and `latest.yml` would then name a file that does not exist.
+
+## 3. Check the checksums
+
+Put the installer, the `.deb` and the AppImage in one folder and make the list of their checksums, in that folder:
+
+```
+sha256sum Boxelino-Setup-X.Y.Z.exe boxelino_X.Y.Z_amd64.deb Boxelino-X.Y.Z.AppImage > SHA256SUMS.txt
+```
+
+The guide tells people to check their download against this file, so it is made from the files as they are uploaded; after uploading, download them again and run `sha256sum -c SHA256SUMS.txt`.
+
+## 4. Publish the release
+
+Create the release for the tag, with the changelog entry as its notes, and attach these files, all under the names above:
+
+| File | What it is for |
+|------|----------------|
+| `Boxelino-Setup-X.Y.Z.exe` | The Windows installer |
+| `Boxelino-Setup-X.Y.Z.exe.blockmap` | The Windows app's updates download only the changed parts |
+| `latest.yml` | The Windows app's update check reads it |
+| `boxelino_X.Y.Z_amd64.deb` | The Debian and Ubuntu package |
+| `Boxelino-X.Y.Z.AppImage` | The Linux app that needs no installing |
+| `SHA256SUMS.txt` | Checksums of the installer, the `.deb` and the AppImage |
+
+Do not attach `latest-linux.yml`, `builder-debug.yml` or the `win-unpacked` folder: the Linux packages do not update themselves.
+
+**A release without `latest.yml` breaks updating.** The installed Windows app reports "the check could not be made" instead of finding the new version. `latest.yml` and the installer must come from the same build: the file name and the checksum in it are those of that one installer. The release must be published, not a draft and not marked a pre-release, which the updater ignores.
+
+With the GitHub CLI: `gh release create vX.Y.Z --title "Boxelino X.Y.Z" --notes-file notes.md` followed by the files.
+
+## 5. After the release
+
+- Open the release page and check that the six files are there, the release is marked Latest, and the links in the guide work.
+- From the second release that has an updater onwards, install the previous version and try Help → Check for Updates… against the new release. Installs of 1.1.0 and older have no updater and install the first updating version by hand.

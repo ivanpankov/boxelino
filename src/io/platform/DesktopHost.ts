@@ -1,6 +1,7 @@
 import type { ThemeSource } from '../../app/Theme';
 import type { NativeSubmenu } from '../../ui/nativeMenu';
 import type { FileFilter } from './Platform';
+import type { UpdateService } from './updates';
 
 /**
  * Exactly what `DesktopPlatform` needs from the desktop shell. `electronHost.ts` implements it over
@@ -47,4 +48,6 @@ export interface DesktopHost {
   takeOpenedFiles(): Promise<string[]>;
   /** Calls `handler` whenever the shell has received more files (the bridge's `onFileOpened`). */
   onFileOpened(handler: () => void): void;
+  /** Updating the app (the bridge's update operations); a host that cannot has none. */
+  readonly updates?: UpdateService;
 }

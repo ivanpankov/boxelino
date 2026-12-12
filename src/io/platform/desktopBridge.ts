@@ -1,6 +1,7 @@
 import type { ThemeSource } from '../../app/Theme';
 import type { NativeSubmenu } from '../../ui/nativeMenu';
 import type { FileFilter } from './Platform';
+import type { CheckResult, DownloadResult, UpdateProgress } from './updates';
 
 /**
  * The name under which Electron's preload puts the bridge on the page's global object. `select.ts`
@@ -53,4 +54,17 @@ export interface DesktopBridge {
   takeOpenedFiles(): Promise<string[]>;
   /** Calls `handler` whenever the shell has received more files. */
   onFileOpened(handler: () => void): void;
+
+  /** Whether this install can replace itself (the packaged Windows app). The calls below are refused when not. */
+  updatesSupported(): Promise<boolean>;
+  /** Looks for a newer version at the one address the shell knows. */
+  updatesCheck(): Promise<CheckResult>;
+  /** Downloads the version the last check found; resolves when the download has ended. */
+  updatesDownload(): Promise<DownloadResult>;
+  updatesCancel(): Promise<void>;
+  updatesInstallOnQuit(): Promise<void>;
+  /** Quits, installs the downloaded version and starts it. The caller has asked its close question. */
+  updatesQuitAndInstall(): Promise<void>;
+  /** Calls `handler` with the progress of a download. */
+  onUpdateProgress(handler: (progress: UpdateProgress) => void): void;
 }

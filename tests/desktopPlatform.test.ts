@@ -399,6 +399,13 @@ describe('electronHost over the bridge', () => {
       onCloseRequested: (h) => void (handlers.close = h),
       takeOpenedFiles: record('takeOpenedFiles', []),
       onFileOpened: (h) => void (handlers.opened = h),
+      updatesSupported: record('updatesSupported', false),
+      updatesCheck: record('updatesCheck', { result: 'newest' }),
+      updatesDownload: record('updatesDownload', { result: 'done' }),
+      updatesCancel: record('updatesCancel'),
+      updatesInstallOnQuit: record('updatesInstallOnQuit'),
+      updatesQuitAndInstall: record('updatesQuitAndInstall'),
+      onUpdateProgress: () => {},
     };
     return { bridge, calls, handlers };
   }

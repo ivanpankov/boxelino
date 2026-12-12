@@ -7,6 +7,7 @@ import { INVOKE, type InvokeChannel } from './channels';
 import { parseSubmenus } from './menu';
 import { isAppUrl } from './protocol';
 import { parseThemeSource } from './theme';
+import type { Updates } from './updates';
 
 /** A filter as Electron's dialogs take it: extensions without the dot. */
 export interface DialogFilter {
@@ -21,6 +22,9 @@ export interface Dialogs {
   ask(message: string): Promise<boolean>;
 }
 
+/** What the page may ask of the update job (`Updates`); none of it takes an argument from the page. */
+export type UpdateOps = Pick<Updates, 'check' | 'download' | 'cancel' | 'installOnQuit' | 'quitAndInstall'>;
+
 /** What the handlers need from the shell around them. */
 export interface HandlerDeps {
   allowlist: Allowlist;
@@ -30,6 +34,8 @@ export interface HandlerDeps {
   holdClose(): void;
   closeAnswer(close: boolean): void;
   takeOpenedFiles(): string[];
+  /** The update job, or none when this install cannot update itself (every update call is then refused). */
+  updates?: UpdateOps | null;
 }
 
 /** Who sent a call: the URL of the sending frame and whether it is the main window's top frame. */
@@ -46,6 +52,10 @@ export interface Sender {
 export function createHandlers(deps: HandlerDeps) {
   const { allowlist } = deps;
   const file = (v: unknown) => allowlist.check(text(v));
+  const updates = (): UpdateOps => {
+    if (!deps.updates) throw new Error('Refused: this install cannot update itself');
+    return deps.updates;
+  };
 
   const table: Record<InvokeChannel, (...args: unknown[]) => Promise<unknown>> = {
     [INVOKE.appDataDir]: async () => allowlist.folder,
@@ -90,6 +100,17 @@ export function createHandlers(deps: HandlerDeps) {
     [INVOKE.holdClose]: async () => deps.holdClose(),
     [INVOKE.closeAnswer]: async (close) => deps.closeAnswer(close === true),
     [INVOKE.takeOpenedFiles]: async () => deps.takeOpenedFiles(),
+
+    [INVOKE.updatesSupported]: async () => !!deps.updates,
+    [INVOKE.updatesCheck]: async () => updates().check(),
+    [INVOKE.updatesDownload]: async () => updates().download(),
+    [INVOKE.updatesCancel]: async () => updates().cancel(),
+    [INVOKE.updatesInstallOnQuit]: async () => {
+      if (!updates().installOnQuit()) throw new Error('No update downloaded');
+    },
+    [INVOKE.updatesQuitAndInstall]: async () => {
+      if (!updates().quitAndInstall()) throw new Error('No update downloaded');
+    },
   };
 
   return {
