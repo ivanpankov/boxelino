@@ -41,6 +41,11 @@ export class InputManager {
   private over = false;
   private last: { x: number; y: number; pointerType: PointerKind } | null = null;
   private lastDown = { time: 0, x: 0, y: 0, count: 0 };
+  /**
+   * Set when the pointer moved or was pressed over the viewport while Alt was down: that Alt was
+   * used to place freely, so letting go of it must not open a menu bar.
+   */
+  private altUsed = false;
   /** Set while the shortcut editor waits for a key: the next key goes there instead. */
   private recording: ((combo: KeyCombo | null) => void) | null = null;
 
@@ -169,6 +174,7 @@ export class InputManager {
 
   private onPointerDown = (e: PointerEvent): void => {
     this.syncModifiers(e);
+    if (e.altKey) this.altUsed = true;
     this.takeKeyboard();
     if (this.pointers.size > 0) {
       // A second pointer never counts as a click: it cancels whatever the first one was doing.
@@ -219,6 +225,7 @@ export class InputManager {
 
   private onPointerMove = (e: PointerEvent): void => {
     this.syncModifiers(e);
+    if (e.altKey) this.altUsed = true;
     const { x, y } = this.local(e);
     const pointerType = pointerKind(e.pointerType);
     this.last = { x, y, pointerType };
@@ -363,6 +370,11 @@ export class InputManager {
   private onKeyUp = (e: KeyboardEvent): void => {
     const tapped = this.tap.up(e.key, e.timeStamp);
     const changed = this.syncModifiers(e);
+    if (e.key === 'Alt') {
+      // An Alt used with the pointer is not a tap on the menu bar; a lone Alt keeps its usual job.
+      if (this.altUsed) e.preventDefault();
+      this.altUsed = false;
+    }
     if (tapped) {
       // A tap switches what holding Ctrl means to the tool at work; each tool takes the one it has.
       this.handler.action({ type: 'toggleCopy' });
@@ -374,6 +386,7 @@ export class InputManager {
 
   private onBlur = (): void => {
     this.tap.interrupt();
+    this.altUsed = false;
     this.modifiers.setHeld({ shift: false, ctrl: false, alt: false });
     this.cancelGesture();
     this.pointers.clear();
@@ -420,14 +433,14 @@ export function routeKeyPress(
 /**
  * The command of a named key (arrows, Esc, Delete) pressed while a modifier is held for the
  * running operation, when the combination has no command of its own: Shift (inference lock) is
- * ignored for any of them; Ctrl (copy) only for the arrow-key locks, so that Ctrl+Delete does
- * not delete.
+ * ignored for any of them; Ctrl (copy) and Alt (place freely) only for the arrow-key locks, so
+ * that Ctrl+Delete does not delete, and Alt+Left does not go back in the browser.
  */
 function lookupWhileHeld(combo: KeyCombo, keymap: Keymap): CommandId | null {
   if (combo.key.length === 1) return null;
   const unshifted = combo.shift ? keymap.lookup({ ...combo, shift: false }) : null;
-  if (unshifted || !combo.ctrl) return unshifted;
-  const bare = keymap.lookup({ ...combo, ctrl: false, shift: false });
+  if (unshifted || (!combo.ctrl && !combo.alt)) return unshifted;
+  const bare = keymap.lookup({ ...combo, ctrl: false, alt: false, shift: false });
   return bare?.startsWith('lock') ? bare : null;
 }
 

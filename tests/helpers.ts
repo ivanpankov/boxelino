@@ -31,6 +31,7 @@ export const NO_MODIFIERS: ModifierState = {
   fromCenter: false,
   uniform: false,
   lockInference: false,
+  noSnap: false,
   selectAdd: false,
   selectToggle: false,
   selectSubtract: false,
@@ -51,7 +52,7 @@ export const SHIFT: Partial<ModifierState> = {
   replace: true,
   flip: true,
 };
-export const ALT: Partial<ModifierState> = { sample: true };
+export const ALT: Partial<ModifierState> = { sample: true, noSnap: true };
 
 /** Records what a tool draws on the overlay, without needing a DOM. */
 export class FakeOverlay {

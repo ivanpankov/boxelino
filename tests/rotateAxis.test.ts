@@ -116,6 +116,27 @@ describe('Rotate: the surface under the cursor', () => {
   });
 });
 
+describe('Rotate: the angle steps', () => {
+  /** A group turned about its corner, with the pointer set near the protractor at about 31° from the reference. */
+  function setAngle(noSnap: boolean): string {
+    const { w } = worldWithGroup('top', 'xy');
+    const tool = new RotateTool();
+    w.use(tool);
+    w.click(P(500, 500, 0));
+    w.click(P(1500, 500, 0)); // the reference, along red
+    w.hoverAt(P(600, 560, 0), { noSnap });
+    return tool.vcbValue();
+  }
+
+  it('snaps to 15° steps near the protractor', () => {
+    expect(setAngle(false)).toBe('30.0°');
+  });
+
+  it('is free near the protractor while Alt is held (Free angle near the protractor)', () => {
+    expect(setAngle(true)).toBe('31.0°');
+  });
+});
+
 describe('Rotate: an axis chosen with an arrow key', () => {
   const centre = P(500, 500, 0);
   const cases = [

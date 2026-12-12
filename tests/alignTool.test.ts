@@ -272,6 +272,19 @@ describe('Align: the pivot', () => {
     same(corner.clone().applyMatrix4(w.model.root.groups.get(group.id)!.transform), corner);
   });
 
+  it('takes the point of the face, not the corner, with Alt held (Free pivot)', () => {
+    const { w } = tiltWorld();
+    const corner = P(1000, 1000, 1000);
+    const px = w.px(corner);
+    const inside = { x: px.x - 3, y: px.y + 3 };
+    w.hoverAt(inside, { noSnap: true });
+    expect(w.overlay.marker).toMatchObject({ kind: 'free', tooltip: 'Free' });
+    w.click(inside, { modifiers: { noSnap: true } });
+    expect(w.overlay.anchor).toMatchObject({ shape: 'dot' });
+    expect(w.overlay.anchor!.point.distanceTo(corner)).toBeGreaterThan(1);
+    expect(w.overlay.anchor!.point.z).toBeCloseTo(1000, 6); // on the top face
+  });
+
   it('does not snap to a point behind the face (A point behind the face)', () => {
     const w = new World('top', 2000);
     boxGroup(w.model.root);

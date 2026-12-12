@@ -11,6 +11,7 @@ import {
   sourceFromPointer,
   type TransformSource,
 } from './transformUtils';
+import { NO_SNAP_HINT } from './hints';
 import { ICON_ROTATE, ROTATE_CURSOR } from './rotateCursor';
 
 const ALL: PickFilter = { vertices: true, edges: true, faces: true, nodes: true, sections: true };
@@ -199,10 +200,10 @@ export class RotateTool implements Tool {
     if (!this.center && this.nothingHere)
       return 'Nothing to rotate here. Select what to rotate first, or click on an edge, face, group or component.';
     if (!this.center)
-      return `${on}Click the rotation centre, then a reference direction and angle. Arrows lock the axis; Ctrl copies.`;
+      return `${on}Click the rotation centre, then a reference direction and angle. Arrows lock the axis; Ctrl copies. ${NO_SNAP_HINT}`;
     if (!this.reference)
-      return `${on}Click a reference direction in the rotation plane, or type an angle. Arrows lock the axis.`;
-    return `${on}Click the angle or type degrees. Ctrl copies; type 3x or /3 after a copy for a radial array. Esc cancels.`;
+      return `${on}Click a reference direction in the rotation plane, or type an angle. Arrows lock the axis. ${NO_SNAP_HINT}`;
+    return `${on}Click the angle or type degrees. Ctrl copies; type 3x or /3 after a copy for a radial array. ${NO_SNAP_HINT} Esc cancels.`;
   }
 
   vcbLabel(): string {
@@ -228,7 +229,7 @@ export class RotateTool implements Tool {
   }
 
   private snappedAngle(angle: number, event: ToolPointerEvent): number {
-    if (!this.center || !this.ctx || !this.reference) return angle;
+    if (event.modifiers.noSnap || !this.center || !this.ctx || !this.reference) return angle;
     const ray = this.ctx.picker.ray(event.x, event.y);
     const plane = new Plane(this.axis, -this.axis.dot(this.center));
     const point = ray.intersectPlane(plane, new Vector3());

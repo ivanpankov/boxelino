@@ -6,6 +6,14 @@ The version lives in `package.json` and is shown in Help → About. Newest first
 
 ## 1.1.0 (unreleased)
 
+- Hold `Alt` to place points without snapping, for fine adjustments. In every tool that snaps, the
+  point goes exactly where the pointer is, on the face under it or else on the ground or the tool's
+  plane, instead of jumping to a nearby corner, edge, axis or guide; a small grey dot labelled "Free"
+  shows it, and snapping returns when you let go. Locks you set with the arrow keys or `Shift` still
+  hold the point to their line, and the arrow keys still work with `Alt` held. Push/Pull follows the
+  pointer past the far face, and Rotate and Protractor give any angle instead of steps of 15°. The
+  status line of each snapping tool mentions it. Using `Alt` with the pointer no longer opens the
+  menu bar when you let go of it; a tap on its own still does.
 - Help → About links to the website, [boxelino.com](https://boxelino.com), to the support address,
   support@boxelino.com, and to the issue tracker.
 - The desktop installers and packages name Boxelino as the publisher, with the same website and

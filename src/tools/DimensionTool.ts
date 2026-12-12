@@ -5,6 +5,7 @@ import type { ToolPointerEvent } from '../input/types';
 import type { InferenceContext } from '../render/InferenceEngine';
 import type { PickFilter } from '../render/Picker';
 import type { Tool, ToolContext } from './Tool';
+import { NO_SNAP_HINT } from './hints';
 import { iconCursor } from './iconCursor';
 
 const ALL: PickFilter = { vertices: true, edges: true, faces: true };
@@ -101,8 +102,10 @@ export class DimensionTool implements Tool {
   }
 
   statusText(): string {
-    if (!this.a) return 'Click the first point, or click an edge. Points on vertices and midpoints stay attached.';
-    if (!this.b) return 'Click the second point.';
+    if (!this.a) {
+      return `Click the first point, or click an edge. Points on vertices and midpoints stay attached. ${NO_SNAP_HINT}`;
+    }
+    if (!this.b) return `Click the second point. ${NO_SNAP_HINT}`;
     return 'Move to set the dimension line and click, or type its distance. Esc cancels.';
   }
 

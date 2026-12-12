@@ -6,6 +6,7 @@ import type { InferenceContext } from '../render/InferenceEngine';
 import type { PickFilter } from '../render/Picker';
 import { parseBracketed, parseLengthList } from '../units/parse';
 import type { Tool, ToolContext } from './Tool';
+import { NO_SNAP_HINT } from './hints';
 import { iconCursor } from './iconCursor';
 
 const ALL: PickFilter = { vertices: true, edges: true, faces: true };
@@ -144,8 +145,8 @@ export class LineTool implements Tool {
 
   statusText(): string {
     return this.start
-      ? 'Click the next point, or type a length and press Enter. Arrow keys lock an axis, Shift locks the current snap. Esc ends the line.'
-      : 'Click the start point, or type x,y,z. Snaps to endpoints, midpoints and edges; rest on a point to track from it.';
+      ? `Click the next point, or type a length and press Enter. Arrow keys lock an axis, Shift locks the current snap. ${NO_SNAP_HINT} Esc ends the line.`
+      : `Click the start point, or type x,y,z. Snaps to endpoints, midpoints and edges; rest on a point to track from it. ${NO_SNAP_HINT}`;
   }
 
   vcbLabel(): string {

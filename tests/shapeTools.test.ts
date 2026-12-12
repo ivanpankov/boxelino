@@ -474,6 +474,27 @@ describe('Drawing plane', () => {
     expect(w.overlay.preview!.role).toBe('axisX');
   });
 
+  it('chooses the plane as for "On Face" and the ground when the first corner is placed freely with Alt', () => {
+    const free = { modifiers: { noSnap: true } };
+    // On a wall, a few pixels from its corner, where snapping would take the corner: the wall's plane.
+    const w = seen();
+    w.draw(P(0, 0, 0), P(2000, 0, 0), P(2000, 0, 1500), P(0, 0, 1500), P(0, 0, 0));
+    w.use(new RectangleTool());
+    const corner = w.px(P(2000, 0, 1500));
+    w.click({ x: corner.x - 4, y: corner.y + 4 }, free);
+    w.click(P(700, 0, 500), free);
+    const wall = w.faces.filter((f) => f.outer.length === 4 && f.outer.every((v) => v.position.y === 0));
+    expect(wall.length).toBeGreaterThan(1); // the rectangle split the wall: it lies in its plane
+
+    // Over nothing: level on the ground, from the isometric view, as with snapping.
+    const g = seen();
+    g.use(new RectangleTool());
+    g.click(P(500, 700), free);
+    g.click(P(1100, 900), free);
+    expect(flatAlong(vertices(g))).toEqual(['z']);
+    expect(vertices(g)[0]!.z).toBeCloseTo(0, 6);
+  });
+
   it.each(['before', 'after'])('takes an arrow lock pressed %s the first click over the level plane', (when) => {
     const w = seen();
     const tool = new RectangleTool();

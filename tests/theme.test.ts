@@ -16,7 +16,16 @@ const SURFACES = [0xffffff, 0x000000, 0x808080];
 const LINE_ROLES: SpaceRole[] = ['ink', 'guide', 'selectionSpace', 'sectionPlane', 'parallel', 'snapOn', ...AXIS_ROLES];
 
 /** The roles a snap marker or grip is filled or stroked with. */
-const MARKER_ROLES: SpaceRole[] = ['ink', 'guide', 'selectionSpace', 'target', 'snapPoint', 'snapOn', ...AXIS_ROLES];
+const MARKER_ROLES: SpaceRole[] = [
+  'ink',
+  'guide',
+  'selectionSpace',
+  'target',
+  'snapPoint',
+  'snapOn',
+  'free',
+  ...AXIS_ROLES,
+];
 
 describe.each(THEMES)('the %s palette', (_name, palette) => {
   it('draws every edge colour at 3:1 or more on the default face (Contrast targets)', () => {
@@ -61,6 +70,14 @@ describe.each(THEMES)('the %s palette', (_name, palette) => {
         const best = Math.max(...parts.map((part) => contrast(part, surface)));
         expect(best, `${role} on ${surface.toString(16)}`).toBeGreaterThanOrEqual(3);
       }
+  });
+
+  it('draws the free marker at 3:1 or more on the background, in a grey no snap uses (Free placement marker)', () => {
+    expect(contrast(palette.free, palette.background)).toBeGreaterThanOrEqual(3);
+    const grey = (c: number) => ((c >> 16) & 255) === ((c >> 8) & 255) && ((c >> 8) & 255) === (c & 255);
+    expect(grey(palette.free)).toBe(true);
+    const others = [palette.snapPoint, palette.snapOn, palette.parallel, palette.guide, palette.ink, ...AXIS_ROLES.map((r) => palette[r])];
+    expect(others).not.toContain(palette.free);
   });
 
   it('gives every marker both a dark and a light part', () => {

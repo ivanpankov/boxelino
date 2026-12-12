@@ -5,6 +5,7 @@ import type { InferenceContext, InferenceResult } from '../render/InferenceEngin
 import type { NodeRef, PickFilter, Surface } from '../render/Picker';
 import { iconCursor } from './iconCursor';
 import type { Tool, ToolContext } from './Tool';
+import { NO_SNAP_HINT } from './hints';
 import { LiveTransform, applyTransform, type TransformSource } from './transformUtils';
 
 const ALL: PickFilter = { vertices: true, edges: true, faces: true, nodes: true };
@@ -121,7 +122,9 @@ export class AlignTool implements Tool {
 
   statusText(): string {
     if (!this.source) {
-      return this.refusal ? REFUSALS[this.refusal] : `${ASK} It will turn about the point you click.`;
+      return this.refusal
+        ? REFUSALS[this.refusal]
+        : `${ASK} It will turn about the point you click. ${NO_SNAP_HINT}`;
     }
     if (this.target && !this.target.alignment)
       return 'These faces are already parallel. Hold Shift to turn the group round.';

@@ -20,6 +20,7 @@ export function enrichPointer(
     ? inference.infer(pick, e.x, e.y, ctx, {
         radius: e.thresholds.pickRadius,
         lockHeld: e.modifiers.lockInference,
+        free: e.modifiers.noSnap,
         time: e.time,
       })
     : null;

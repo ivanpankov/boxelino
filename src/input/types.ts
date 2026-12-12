@@ -15,6 +15,8 @@ export interface ModifierState {
   fromCenter: boolean;
   uniform: boolean;
   lockInference: boolean;
+  /** Place points freely, with no snapping: while Alt is held. */
+  noSnap: boolean;
   selectAdd: boolean;
   selectToggle: boolean;
   selectSubtract: boolean;

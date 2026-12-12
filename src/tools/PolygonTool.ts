@@ -1,6 +1,7 @@
 import type { Curve } from '../core/Curve';
 import type { ToolAction } from '../input/types';
 import { CircleLikeTool } from './CircleLikeTool';
+import { NO_SNAP_HINT } from './hints';
 
 /**
  * Draws a regular polygon, centre then radius: default 6 sides. A Ctrl tap (`toggleFromCenter`)
@@ -32,7 +33,7 @@ export class PolygonTool extends CircleLikeTool {
 
   statusText(): string {
     return this.start
-      ? `Click to set the radius, or type a number and press Enter. Ctrl: ${this.inscribed ? 'circumscribed' : 'inscribed'} radius. Type Ns for the number of sides.`
-      : 'Click the center of the polygon.';
+      ? `Click to set the radius, or type a number and press Enter. Ctrl: ${this.inscribed ? 'circumscribed' : 'inscribed'} radius. Type Ns for the number of sides. ${NO_SNAP_HINT}`
+      : `Click the center of the polygon. ${NO_SNAP_HINT}`;
   }
 }

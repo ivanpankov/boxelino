@@ -33,6 +33,7 @@ export class ModifierTracker {
       fromCenter: ctrl,
       uniform: shift,
       lockInference: shift,
+      noSnap: alt,
       selectAdd: ctrl && !shift,
       selectToggle: shift && !ctrl,
       selectSubtract: ctrl && shift,

@@ -143,6 +143,16 @@ describe('the overlay draws markers (Snap marker shapes and colours)', () => {
     expect((points(o, 'marker').material as PointsMaterial).color.getHex()).toBe(0xffffff);
   });
 
+  it('draws the free marker as a dot in the free colour of each theme (Free placement marker)', () => {
+    const o = overlay();
+    o.setMarker({ ...snap('dot', 'free'), kind: 'free', tooltip: 'Free' });
+    const want = (p: typeof LIGHT) => [...new Set([p.halo, p.outline, p.free].map(css))];
+    expect(painted(points(o, 'marker'))).toEqual(want(LIGHT));
+    expect(points(o, 'marker').visible).toBe(true);
+    o.setTheme(DARK);
+    expect(painted(points(o, 'marker'))).toEqual(want(DARK));
+  });
+
   it('turns the bar along its axis on screen, and makes it a dot when the axis points at the viewer', () => {
     const o = overlay();
     const camera = new CameraController();

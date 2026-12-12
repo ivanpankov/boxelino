@@ -10,6 +10,7 @@ import type { InferenceContext } from '../render/InferenceEngine';
 import { lineRayClosest } from '../render/inferenceMath';
 import type { PickFilter } from '../render/Picker';
 import type { Tool, ToolContext } from './Tool';
+import { NO_SNAP_HINT } from './hints';
 import { iconCursor } from './iconCursor';
 
 /** Before the push: only faces, so the face under the cursor is always the one taken. */
@@ -199,7 +200,7 @@ export class PushPullTool implements Tool {
   statusText(): string {
     const on = this.keepOverride ? 'Keeping the starting face (tap Ctrl to stop). ' : '';
     if (this.face)
-      return `${on}Move to set the distance and click, or type one. Ctrl keeps the starting face. Esc cancels.`;
+      return `${on}Move to set the distance and click, or type one. Ctrl keeps the starting face. ${NO_SNAP_HINT} Esc cancels.`;
     return `${on}Click a face to push or pull it. Double-click repeats the last distance.`;
   }
 

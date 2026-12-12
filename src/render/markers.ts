@@ -5,10 +5,10 @@
 
 /** The shape of a snap marker; `none` draws no marker. */
 export type MarkerShape =
-  'square' | 'triangle' | 'circle' | 'ringDot' | 'x' | 'hourglass' | 'diamondOutline' | 'plus' | 'bar' | 'none';
+  'square' | 'triangle' | 'circle' | 'ringDot' | 'x' | 'hourglass' | 'diamondOutline' | 'plus' | 'bar' | 'dot' | 'none';
 
-/** What can be drawn: the markers, a grip, and the dot a bar becomes when its axis points at the viewer. */
-export type DrawnShape = Exclude<MarkerShape, 'none'> | 'grip' | 'dot';
+/** What can be drawn: the markers, and a grip. The dot is also what a bar becomes when its axis points at the viewer. */
+export type DrawnShape = Exclude<MarkerShape, 'none'> | 'grip';
 
 type Point = readonly [x: number, y: number];
 

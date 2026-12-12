@@ -43,6 +43,7 @@ and a label beside it names it.
 | Hollow pink diamond | On Face |
 | Short red, green or blue bar (a dot when the axis points straight at you) | On an axis, or along it from a remembered point |
 | Grey plus | Guide Point |
+| Small grey dot | Free: snapping is off while you hold `Alt` |
 
 The line you are drawing turns red, green or blue when it runs along an axis, and pink when it is
 parallel or perpendicular to an edge. Edges and faces inside groups give snaps too.
@@ -66,6 +67,19 @@ another point:
 | `Shift`, held | whatever line or plane is showing |
 
 Press the same arrow again to unlock. Locks are cleared when the step is finished.
+
+**Placing freely:** hold `Alt` while you move the pointer to turn snapping off, for example to put a
+point close to a corner but not on it. The point lies exactly where the pointer is: on the face
+under it, or else on the ground or the tool's plane. The marker becomes a small grey dot labelled
+"Free", and snapping comes back when you let go of `Alt`. A lock you have already set, with an arrow
+key or with `Shift`, still holds the point to its line or plane, but the point no longer jumps to
+corners and edges near the pointer. A value you type is unaffected. **Push/Pull** then follows the
+pointer along the face's direction without stopping at the far face, and **Rotate** and
+**Protractor** give any angle, not only steps of 15°.
+
+Tapping and releasing `Alt` alone opens the menu bar, as in most programs. Holding it while you use
+the pointer does not. On some Linux desktops `Alt` and a drag moves the whole window: click, move
+and click again instead of pressing, dragging and releasing.
 
 ## The drawing plane
 

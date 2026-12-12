@@ -295,6 +295,32 @@ describe('Push/Pull snaps to the far face of the solid', () => {
     expect(w.faces.find((f) => f.normal.z < -0.99)!.inner).toHaveLength(1);
   });
 
+  it('with Alt held, a pointer a few pixels from the far face follows the pointer and does not stop at it', () => {
+    const { w, tool } = slab();
+    const wpp = w.camera.worldPerPixel();
+    const near = P(500, 500, -3 * wpp);
+    w.hoverAt(near, { noSnap: true });
+    expect(tool.vcbValue()).not.toBe(w.units.format(-200));
+    expect(Math.abs(parseFloat(tool.vcbValue()) - -(200 + 3 * wpp))).toBeLessThan(1.5);
+    w.click(near, { modifiers: { noSnap: true } });
+    expect(w.model.root.groups.size).toBe(1); // past the face: a block, not an opening
+  });
+
+  it('with Alt held, a vertex at another height does not change the distance either', () => {
+    const { w, tool } = slab(false);
+    const stop = w.px(P(500, 500, 0));
+    const ray = w.picker.ray(stop.x, stop.y);
+    const end = ray.origin.clone().addScaledVector(ray.direction, (300 - ray.origin.z) / ray.direction.z);
+    w.draw(end, end.clone().add(P(50, 0, 0)));
+    w.hoverAt(end, { noSnap: true });
+    expect(tool.vcbValue()).not.toBe(w.units.format(300 - 200));
+    const at = w.px(end);
+    const pick = w.picker.pick(at.x, at.y, MOUSE_RADIUS, tool.pickFilter);
+    const free = w.inference.infer(pick, at.x, at.y, tool.inferenceContext()!, { radius: MOUSE_RADIUS, lockHeld: false, free: true, time: w.now });
+    expect(free).toMatchObject({ kind: 'free', tooltip: 'Free', shape: 'dot' });
+    expect(free!.line).toBeDefined(); // still along the face normal
+  });
+
   it('shows the far face with a marker and its tooltip', () => {
     const { w, tool } = slab();
     const near = P(500, 500, -2 * w.camera.worldPerPixel());

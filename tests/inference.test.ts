@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { addPolyline } from '../src/core/ops/addPolyline';
 import { pushPull } from '../src/core/ops/pushPull';
 import { EDGE_DWELL_MS, TRACK_DWELL_MS, type InferenceResult } from '../src/render/InferenceEngine';
+import { lineRayClosest } from '../src/render/inferenceMath';
 import { DARK, LIGHT } from '../src/render/theme';
 import { DimensionTool } from '../src/tools/DimensionTool';
 import { P, World } from './helpers';
@@ -13,7 +14,7 @@ type At = Vector3 | { x: number; y: number };
 function infer(
   w: World,
   at: At,
-  o: { start?: Vector3 | null; lock?: boolean; radius?: number; offset?: [number, number] } = {},
+  o: { start?: Vector3 | null; lock?: boolean; free?: boolean; radius?: number; offset?: [number, number] } = {},
 ): InferenceResult {
   const base = at instanceof Vector3 ? w.px(at) : at;
   const px = { x: base.x + (o.offset?.[0] ?? 0), y: base.y + (o.offset?.[1] ?? 0) };
@@ -23,7 +24,7 @@ function infer(
     px.x,
     px.y,
     { start: o.start ?? null },
-    { radius: o.radius ?? 6, lockHeld: o.lock ?? false, time: w.now },
+    { radius: o.radius ?? 6, lockHeld: o.lock ?? false, free: o.free, time: w.now },
   )!;
 }
 
@@ -851,5 +852,114 @@ describe('InferenceEngine: limited to the face under the pointer', () => {
     on(w, P(2300, 600));
     expect(on(w, P(2700, 200), { lock: true })!.point.distanceTo(P(2700, 200))).toBeLessThan(1e-6);
     expect(w.inference.locked).toBe(false);
+  });
+});
+
+describe('InferenceEngine: free placement while Alt is held', () => {
+  const start = P(0, 0);
+  const square = () => {
+    const w = new World('top');
+    w.draw(P(0, 0), P(1000, 0), P(1000, 1000), P(0, 1000), P(0, 0));
+    return w;
+  };
+  /** Where, in pixels, a result is seen. */
+  const seen = (w: World, r: InferenceResult) => w.px(r.point);
+
+  it('gives the point of the face under the pointer near a corner, not the corner (Near a corner)', () => {
+    const w = square();
+    const corner = w.px(P(1000, 1000));
+    const at = { x: corner.x - 3, y: corner.y + 2 };
+    expect(infer(w, at, { start }).kind).toBe('endpoint'); // snapping on
+    const r = infer(w, at, { start, free: true });
+    expect([r.kind, r.tooltip, r.shape, r.role]).toEqual(['free', 'Free', 'dot', 'free']);
+    expect(r.point.distanceTo(P(1000, 1000))).toBeGreaterThan(1);
+    expect(seen(w, r).x).toBeCloseTo(at.x, 3);
+    expect(seen(w, r).y).toBeCloseTo(at.y, 3);
+    expect(r.onModel).toBe(true); // the point of a face, as "On Face"
+    expect(r.guides).toEqual([]);
+  });
+
+  it('is no midpoint, edge point, guide point or origin either', () => {
+    const w = square();
+    w.history.run('Guide', (e) => e.addGuidePoint(P(1500, 500)));
+    for (const target of [P(500, 0), P(1000, 500), P(1500, 500), P(0, 0)]) {
+      const r = infer(w, target, { start: P(300, 300), free: true, offset: [2, 3] });
+      expect(r.kind, `at ${target.toArray()}`).toBe('free');
+    }
+  });
+
+  it('gives the point on the ground with no snap, though aligned with an axis (Along an axis)', () => {
+    const w = new World('top');
+    const near = infer(w, P(1500, 0), { start, offset: [0, 4] });
+    expect(near.kind).toBe('axis');
+    const r = infer(w, P(1500, 0), { start, offset: [0, 4], free: true });
+    expect(r.kind).toBe('free');
+    expect(r.tooltip).toBe('Free');
+    expect(r.point.y).not.toBeCloseTo(0, 3);
+    expect(r.point.z).toBeCloseTo(0, 6);
+    expect(r.onModel).toBeUndefined(); // the fallback plane, not the model
+  });
+
+  it('follows the pointer again, as a snap, when Alt is let go without moving (Alt released)', () => {
+    const w = square();
+    const corner = w.px(P(1000, 1000));
+    const at = { x: corner.x + 3, y: corner.y - 2 };
+    expect(infer(w, at, { start, free: true }).kind).toBe('free');
+    const r = infer(w, at, { start });
+    expect(r.kind).toBe('endpoint');
+    expect(r.point.distanceTo(P(1000, 1000))).toBeLessThan(1e-6);
+  });
+
+  it('holds an arrow lock to its line from the pointer ray alone (Blue lock with Alt)', () => {
+    const w = new World('iso');
+    w.history.run('Guide', (e) => e.addGuidePoint(P(800, 0, 1200)));
+    w.inference.lockAxis('z', start);
+    const at = w.px(P(800, 0, 1200));
+    const snapped = infer(w, at, { start, offset: [4, 2] });
+    expect([snapped.kind, snapped.locked]).toEqual(['guidePoint', true]);
+    expect(snapped.point.z).toBeCloseTo(1200, 6);
+
+    const r = infer(w, at, { start, offset: [4, 2], free: true });
+    expect([r.kind, r.tooltip, r.locked]).toEqual(['axis', 'On Blue Axis', true]);
+    expect(r.point.x).toBeCloseTo(0, 6);
+    expect(r.point.y).toBeCloseTo(0, 6);
+    const ray = w.picker.ray(at.x + 4, at.y + 2);
+    expect(r.point.distanceTo(lineRayClosest(start, new Vector3(0, 0, 1), ray)!)).toBeLessThan(1e-6);
+    expect(Math.abs(r.point.z - 1200)).toBeGreaterThan(1);
+  });
+
+  it('keeps a Shift lock made before, and drops it when Shift is let go', () => {
+    const w = new World('top');
+    infer(w, P(1500, 0), { start, offset: [0, 4] });
+    infer(w, P(1500, 0), { start, offset: [0, 4], lock: true }); // locked on the red axis
+    const held = infer(w, P(1700, 800), { start, lock: true, free: true });
+    expect([held.kind, held.locked]).toEqual(['axis', true]);
+    expect(held.point.y).toBeCloseTo(0, 6);
+    expect(Math.abs(held.point.x - 1700)).toBeLessThan(5); // follows the pointer along the axis
+    const released = infer(w, P(1700, 800), { start, free: true });
+    expect([released.kind, released.locked]).toEqual(['free', undefined]);
+    expect(w.inference.locked).toBe(false);
+  });
+
+  it('locks nothing when Shift is pressed after Alt (Shift after Alt)', () => {
+    const w = new World('top');
+    infer(w, P(1500, 0), { start, offset: [0, 4] }); // an axis snap is showing
+    infer(w, P(1500, 0), { start, offset: [0, 4], free: true }); // Alt
+    const r = infer(w, P(1700, 800), { start, free: true, lock: true }); // then Shift
+    expect([r.kind, r.locked]).toEqual(['free', undefined]);
+    expect(w.inference.locked).toBe(false);
+    const after = infer(w, P(1700, 800), { start, lock: true }); // Alt let go, Shift still down
+    expect(after.locked).toBeUndefined();
+  });
+
+  it('remembers no point and no reference edge from resting', () => {
+    const w = square();
+    rest(w, P(0, 0), TRACK_DWELL_MS + 20, { start: P(500, 500), free: true });
+    expect(w.inference.trackedPoints).toHaveLength(0);
+    rest(w, P(500, 0), EDGE_DWELL_MS + 20, { start: P(500, 500), free: true, offset: [0, 2] });
+    expect(w.inference.edgeReference).toBeNull();
+    // A rest that began under Alt does not carry over once it is let go.
+    infer(w, P(0, 0), { start: P(500, 500) });
+    expect(w.inference.trackedPoints).toHaveLength(0);
   });
 });

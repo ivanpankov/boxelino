@@ -59,7 +59,7 @@ Turns the selection, or whatever you click.
 2. Click the center of the turn.
 3. Click a point that gives the starting direction.
 4. Click the new direction, or type the angle in degrees. Near the protractor the angle snaps to
-   steps of 15°.
+   steps of 15°; hold `Alt` for any angle.
 
 ![A box being turned about the middle of its top: a round protractor lies flat there, the box is shown
 at its new angle, and the measurements box reads "Angle 30.0°".](../images/rotate.png)

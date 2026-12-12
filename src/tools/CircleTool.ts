@@ -1,5 +1,6 @@
 import type { Curve } from '../core/Curve';
 import { CircleLikeTool } from './CircleLikeTool';
+import { NO_SNAP_HINT } from './hints';
 
 /** Draws a circle, centre then radius: a regular N-gon, default 24 sides. */
 export class CircleTool extends CircleLikeTool {
@@ -13,7 +14,7 @@ export class CircleTool extends CircleLikeTool {
 
   statusText(): string {
     return this.start
-      ? 'Click to set the radius, or type a number and press Enter. Type Ns to change the number of segments.'
-      : 'Click the center of the circle.';
+      ? `Click to set the radius, or type a number and press Enter. Type Ns to change the number of segments. ${NO_SNAP_HINT}`
+      : `Click the center of the circle. ${NO_SNAP_HINT}`;
   }
 }

@@ -55,7 +55,8 @@ Key: `K`
 
 Makes a guide line at an angle. Click the center, then a starting direction, then the angle. Type
 degrees (`30`) or a slope (`1:2`). The protractor lies on the face under the pointer, or on the
-plane you lock with an arrow key.
+plane you lock with an arrow key. Near the protractor the angle snaps to steps of 15°; hold `Alt` for
+any angle.
 
 ## Section Plane
 

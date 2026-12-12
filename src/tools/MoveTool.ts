@@ -5,6 +5,7 @@ import type { InferenceContext } from '../render/InferenceEngine';
 import type { PickFilter } from '../render/Picker';
 import { MOVE_CURSOR } from './moveCursor';
 import type { Tool, ToolContext } from './Tool';
+import { NO_SNAP_HINT } from './hints';
 import { LiveTransform, applyTransform, sourceFromPointer, type TransformSource } from './transformUtils';
 
 const ALL: PickFilter = { vertices: true, edges: true, faces: true, nodes: true, sections: true };
@@ -148,8 +149,8 @@ export class MoveTool implements Tool {
   statusText(): string {
     const on = this.copyOverride ? 'Copy on (tap Ctrl to turn it off). ' : '';
     if (!this.base)
-      return `${on}Click a point on the selection, then click the destination. Ctrl copies; arrows lock the direction. Type x,y,z or a distance.`;
-    return `${on}Click the destination, or type an offset or distance. Ctrl copies; type 5x or /5 after a copy for an array. Esc cancels.`;
+      return `${on}Click a point on the selection, then click the destination. Ctrl copies; arrows lock the direction. Type x,y,z or a distance. ${NO_SNAP_HINT}`;
+    return `${on}Click the destination, or type an offset or distance. Ctrl copies; type 5x or /5 after a copy for an array. ${NO_SNAP_HINT} Esc cancels.`;
   }
 
   vcbLabel(): string {

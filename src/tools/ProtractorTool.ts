@@ -4,6 +4,7 @@ import type { InferenceContext } from '../render/InferenceEngine';
 import type { PickFilter } from '../render/Picker';
 import { parseAngle, parseSlope } from '../units/parse';
 import type { Tool, ToolContext } from './Tool';
+import { NO_SNAP_HINT } from './hints';
 import { iconCursor } from './iconCursor';
 
 const ALL: PickFilter = { vertices: true, edges: true, faces: true };
@@ -124,9 +125,11 @@ export class ProtractorTool implements Tool {
   }
 
   statusText(): string {
-    if (!this.center) return 'Click the centre of the angle. The protractor lies on the face under the cursor.';
-    if (!this.reference) return 'Click a reference direction. Arrows lock the protractor plane.';
-    return 'Click the angle to make a guide line, or type degrees or a slope like 1:2. Esc cancels.';
+    if (!this.center) {
+      return `Click the centre of the angle. The protractor lies on the face under the cursor. ${NO_SNAP_HINT}`;
+    }
+    if (!this.reference) return `Click a reference direction. Arrows lock the protractor plane. ${NO_SNAP_HINT}`;
+    return `Click the angle to make a guide line, or type degrees or a slope like 1:2. ${NO_SNAP_HINT} Esc cancels.`;
   }
 
   vcbLabel(): string {
@@ -159,8 +162,9 @@ export class ProtractorTool implements Tool {
     return Math.atan2(dir.dot(perpendicular), dir.dot(this.reference));
   }
 
-  /** Snaps to 15° steps when the pointer is near the protractor, free when far. */
+  /** Snaps to 15° steps when the pointer is near the protractor, free when far, and free while Alt is held. */
   private snapped(angle: number, e: ToolPointerEvent): number {
+    if (e.modifiers.noSnap) return angle;
     const point = this.pointerOnPlane(e);
     if (!point || !this.center || !this.ctx) return angle;
     if (point.distanceTo(this.center) > this.ctx.camera.worldPerPixel() * RADIUS_PX) return angle;

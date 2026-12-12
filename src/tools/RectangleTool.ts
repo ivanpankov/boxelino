@@ -3,6 +3,7 @@ import { type Basis, from2D, to2D } from '../core/geometry';
 import { addPolyline } from '../core/ops/addPolyline';
 import { parseLengthList } from '../units/parse';
 import { ShapeTool } from './ShapeTool';
+import { NO_SNAP_HINT } from './hints';
 import type { ToolContext } from './Tool';
 
 /**
@@ -34,8 +35,8 @@ export class RectangleTool extends ShapeTool {
 
   statusText(): string {
     return this.start
-      ? 'Click the opposite corner, or type w,h and press Enter. Arrow keys lock the plane.'
-      : 'Click the first corner of the rectangle.';
+      ? `Click the opposite corner, or type w,h and press Enter. Arrow keys lock the plane. ${NO_SNAP_HINT}`
+      : `Click the first corner of the rectangle. ${NO_SNAP_HINT}`;
   }
 
   vcbLabel(): string {

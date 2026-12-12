@@ -19,7 +19,7 @@ import { AXIS_ROLES, type AxisRole, type SpaceRole } from './theme';
 export type { MarkerShape };
 
 /** The colour role of a snap: what it is, which each theme draws in its own colour. */
-export type InferenceRole = Extract<SpaceRole, 'snapPoint' | 'snapOn' | 'guide' | 'parallel' | AxisRole>;
+export type InferenceRole = Extract<SpaceRole, 'snapPoint' | 'snapOn' | 'guide' | 'parallel' | 'free' | AxisRole>;
 
 export type InferenceKind =
   | 'endpoint'
@@ -36,7 +36,9 @@ export type InferenceKind =
   | 'guide'
   | 'guidePoint'
   | 'ground'
-  | 'onLine';
+  | 'onLine'
+  /** Alt is held: the point of the face under the pointer, or of the fallback plane, with no snap. */
+  | 'free';
 
 export interface GuideLine {
   from: Vector3;
@@ -110,6 +112,12 @@ export interface InferenceOptions {
   radius: number;
   /** True while Shift (or its on-screen equivalent) is held: lock the current inference. */
   lockHeld: boolean;
+  /**
+   * True while Alt (or its on-screen equivalent) is held: no point or direction snaps. The point is
+   * where the pointer ray meets the face under it or the fallback plane, or the closest point on a
+   * lock or a tool's line. Absent means false.
+   */
+  free?: boolean;
   /** Event time in ms, for the hover timers. */
   time: number;
 }
@@ -256,6 +264,7 @@ export class InferenceEngine {
   // ------------------------------------------------------------------ infer
 
   infer(pick: PickResult, x: number, y: number, ctx: InferenceContext, opts: InferenceOptions): InferenceResult | null {
+    if (opts.free) return this.inferFreely(pick, x, y, ctx, opts);
     if (ctx.onSurface) {
       this.last = null; // nothing here for a later Shift to lock on to
       return this.computeOnSurface(pick, x, y, opts);
@@ -275,6 +284,46 @@ export class InferenceEngine {
     if (this.rememberPoint(result?.locked ? null : result, opts.time)) result = this.compute(pick, x, y, ctx, opts); // new guides
     this.last = result;
     return result;
+  }
+
+  /**
+   * The result with no snaps (Alt held). A lock made before still holds the point to its line or
+   * plane, from the pointer ray alone; otherwise the point is that of the face under the pointer or
+   * of the fallback plane, found as for "On Face". Nothing is locked or remembered meanwhile: there
+   * is no snap for Shift to lock on to, and resting on a point or an edge starts no timer.
+   */
+  private inferFreely(
+    pick: PickResult,
+    x: number,
+    y: number,
+    ctx: InferenceContext,
+    opts: InferenceOptions,
+  ): InferenceResult | null {
+    this.last = null;
+    this.updateShiftLock(opts.lockHeld); // drops a lock when Shift is let go, makes none with nothing to lock
+    this.pointDwell = { key: '', since: opts.time };
+    this.edgeDwell = { key: '', since: opts.time };
+
+    if (ctx.onSurface) {
+      const surface = this.picker.surfaceAt(x, y);
+      return surface ? freely(surface.point, { onModel: true }) : null;
+    }
+    const ray = this.picker.ray(x, y);
+    if (ctx.line) {
+      const dir = ctx.line.dir.clone().normalize();
+      const point = lineRayClosest(ctx.line.origin, dir, ray);
+      return point ? { ...freely(point), line: { origin: ctx.line.origin, dir } } : null;
+    }
+    const locked = this.computeLocked(pick, x, y, opts);
+    if (locked) return locked;
+    const surface = this.facePoint(this.faceBehind(pick), ray, ctx);
+    return surface && freely(surface.point, surface);
+  }
+
+  /** The pick as a face pick where a face lies under the pointer, though a vertex or an edge was picked. */
+  private faceBehind(pick: PickResult): PickResult {
+    if (pick.kind === 'face' || pick.kind === 'node' || !pick.faceHit) return pick;
+    return { ...pick, kind: 'face', face: pick.faceHit.face, point: pick.faceHit.point.clone() };
   }
 
   private updateShiftLock(held: boolean): void {
@@ -426,6 +475,14 @@ export class InferenceEngine {
     const along = this.nearestLine(lines, ray, x, y, lineRadius, pick);
     if (along) return along;
 
+    return this.facePoint(pick, ray, ctx);
+  }
+
+  /**
+   * "On Face" and the fallback: the point of the face or group face under the pointer, or, with
+   * nothing there, of the tool's drawing plane or the ground. No snap of any kind.
+   */
+  private facePoint(pick: PickResult, ray: Ray, ctx: InferenceContext): InferenceResult | null {
     if (pick.kind === 'face' && pick.point && pick.face) {
       const plane = ctx.plane ?? { normal: pick.face.normal.clone(), d: pick.face.d };
       const point = ctx.plane ? ray.intersectPlane(new Plane(plane.normal, -plane.d), new Vector3()) : pick.point;
@@ -546,7 +603,10 @@ export class InferenceEngine {
     const line = this.arrowLock ?? (this.shiftLock && 'line' in this.shiftLock ? this.shiftLock.line : null);
     if (line) {
       // A line seen end-on has no point under the pointer: the lock does nothing then.
-      if (!lineRayClosest(line.origin, line.dir, this.picker.ray(x, y))) return null;
+      const closest = lineRayClosest(line.origin, line.dir, this.picker.ray(x, y));
+      if (!closest) return null;
+      // Free: the point nearest the pointer ray, not one projected from a snap.
+      if (opts.free) return { ...this.lineResult(line, closest), locked: true };
       const on = this.computeOnLine(line, pick, x, y, opts)!;
       const along = this.lineResult(line, on.point);
       if (on.kind === 'onLine') return { ...along, locked: true };
@@ -874,6 +934,23 @@ function onFace(point: Vector3, plane?: { normal: Vector3; d: number }): Inferen
     plane,
     guides: [],
   });
+}
+
+/**
+ * The result with snapping off: a neutral dot, "Free". It keeps the plane and whether the point is
+ * on the model from the face or fallback it came from, as a tool that chooses its drawing plane asks.
+ */
+function freely(point: Vector3, from: Pick<InferenceResult, 'plane' | 'onModel'> = {}): InferenceResult {
+  return {
+    point,
+    kind: 'free',
+    shape: 'dot',
+    role: 'free',
+    tooltip: 'Free',
+    plane: from.plane,
+    guides: [],
+    onModel: from.onModel,
+  };
 }
 
 /** Marks a result found on the model's own geometry. */

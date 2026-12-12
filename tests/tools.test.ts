@@ -1,7 +1,10 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { addPolyline } from '../src/core/ops/addPolyline';
 import { EraserTool } from '../src/tools/EraserTool';
+import { NO_SNAP_HINT } from '../src/tools/hints';
 import { LineTool } from '../src/tools/LineTool';
 import { MoveTool } from '../src/tools/MoveTool';
 import { RotateTool } from '../src/tools/RotateTool';
@@ -781,5 +784,29 @@ describe('what the tools draw in', () => {
     w.click(P(1500, 500)); // the reference direction
     w.hoverAt(P(1500, 900));
     expect([w.overlay.band !== null, w.overlay.bandRole]).toEqual([true, 'guide']);
+  });
+});
+
+describe('Alt places freely: the status hints', () => {
+  it('say so in every tool that snaps, and that tool says it where it first snaps', () => {
+    const dir = join(import.meta.dirname, '../src/tools');
+    // The Tool interface and the abstract shape tools only declare or share the context; the tools that
+    // use it, by defining it or by being a shape tool, give the hint.
+    const abstract = ['Tool.ts', 'ShapeTool.ts', 'CircleLikeTool.ts'];
+    const snapping = readdirSync(dir)
+      .filter((f) => f.endsWith('Tool.ts') && !abstract.includes(f))
+      .filter((f) => /inferenceContext|extends (ShapeTool|CircleLikeTool)/.test(readFileSync(join(dir, f), 'utf8')));
+    expect(snapping.length).toBeGreaterThanOrEqual(13); // ten with their own context, and three shapes
+    expect(snapping.filter((f) => !readFileSync(join(dir, f), 'utf8').includes('NO_SNAP_HINT'))).toEqual([]);
+    expect(NO_SNAP_HINT).toMatch(/\bAlt\b/);
+  });
+
+  it('shows in the Line tool before and after the first point', () => {
+    const w = new World('top');
+    const tool = new LineTool();
+    w.use(tool);
+    expect(tool.statusText()).toContain(NO_SNAP_HINT);
+    w.click(P(0, 0));
+    expect(tool.statusText()).toContain(NO_SNAP_HINT);
   });
 });

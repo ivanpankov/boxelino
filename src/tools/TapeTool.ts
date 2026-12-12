@@ -6,6 +6,7 @@ import type { ToolAction, ToolPointerEvent } from '../input/types';
 import type { InferenceContext } from '../render/InferenceEngine';
 import type { PickFilter } from '../render/Picker';
 import type { Tool, ToolContext } from './Tool';
+import { NO_SNAP_HINT } from './hints';
 import { iconCursor } from './iconCursor';
 
 const ALL: PickFilter = { vertices: true, edges: true, faces: true };
@@ -124,8 +125,8 @@ export class TapeTool implements Tool {
   statusText(): string {
     const guides = this.createGuides ? 'Guides on' : 'Guides off';
     return this.start
-      ? `Click the second point, or type a distance. ${guides} (Ctrl toggles). Esc cancels.`
-      : `Click the first point. Start on an edge to make a parallel guide. Type a length after measuring to resize the model. ${guides} (Ctrl toggles).`;
+      ? `Click the second point, or type a distance. ${guides} (Ctrl toggles). ${NO_SNAP_HINT} Esc cancels.`
+      : `Click the first point. Start on an edge to make a parallel guide. Type a length after measuring to resize the model. ${guides} (Ctrl toggles). ${NO_SNAP_HINT}`;
   }
 
   vcbLabel(): string {

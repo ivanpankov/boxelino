@@ -41,6 +41,18 @@ describe('ModifierTracker', () => {
     expect(t.state).toMatchObject({ selectSubtract: true, selectAdd: false, selectToggle: false });
   });
 
+  it('turns snapping off while Alt is held, with Paint Bucket’s sample still on', () => {
+    const t = new ModifierTracker();
+    t.setHeld(keys(false, false, true));
+    expect(t.state).toMatchObject({ noSnap: true, sample: true, lockInference: false });
+    t.setHeld(keys(true, false, true)); // Shift with it locks nothing more: the flags are independent
+    expect(t.state).toMatchObject({ noSnap: true, lockInference: true });
+    t.setHeld(keys(true, false, false));
+    expect(t.state.noSnap).toBe(false);
+    t.setOverride('noSnap', true); // an on-screen button
+    expect(t.state.noSnap).toBe(true);
+  });
+
   it('reports whether the held keys changed', () => {
     const t = new ModifierTracker();
     expect(t.setHeld(keys(true, false))).toBe(true);
@@ -264,6 +276,16 @@ describe('keymap', () => {
     expect(press({ key: 'arrowdown', ctrl: true, shift: true }).did).toEqual(['lockParallel']);
     expect(press({ key: 'delete', ctrl: true })).toEqual({ used: false, did: [] });
     expect(press({ key: 'escape', ctrl: true })).toEqual({ used: false, did: [] });
+  });
+
+  it('arrow locks also work with Alt held to place freely; other keys do not lose Alt', () => {
+    const { press } = typist(new Keymap(commandsFor(all)));
+    expect(press({ key: 'arrowright', alt: true }).did).toEqual(['lockX']);
+    expect(press({ key: 'arrowleft', alt: true }).did).toEqual(['lockY']); // not Back in a browser
+    expect(press({ key: 'arrowup', alt: true }).did).toEqual(['lockZ']);
+    expect(press({ key: 'arrowdown', alt: true, shift: true }).did).toEqual(['lockParallel']);
+    expect(press({ key: 'delete', alt: true })).toEqual({ used: false, did: [] });
+    expect(press({ key: 'escape', alt: true })).toEqual({ used: false, did: [] });
   });
 
   it('a remapped key works and the old key does nothing', () => {

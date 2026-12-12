@@ -5,6 +5,7 @@ import type { ToolPointerEvent } from '../input/types';
 import type { InferenceContext } from '../render/InferenceEngine';
 import type { PickFilter } from '../render/Picker';
 import type { Tool, ToolContext } from './Tool';
+import { NO_SNAP_HINT } from './hints';
 import { iconCursor } from './iconCursor';
 
 const ALL: PickFilter = { vertices: true, edges: true, faces: true };
@@ -73,8 +74,8 @@ export class TextTool implements Tool {
 
   statusText(): string {
     return this.target
-      ? 'Click where the text goes. Esc cancels.'
-      : 'Click a vertex, edge or face to label it, or click empty space for plain text. Double-click text to edit.';
+      ? `Click where the text goes. ${NO_SNAP_HINT} Esc cancels.`
+      : `Click a vertex, edge or face to label it, or click empty space for plain text. ${NO_SNAP_HINT} Double-click text to edit.`;
   }
 
   vcbLabel(): string {

@@ -32,6 +32,8 @@ export interface SpaceColors {
   snapOn: number;
   /** Parallel and perpendicular lines: the same pink as `snapOn`. */
   parallel: number;
+  /** The dot that shows snapping is off while Alt is held: a neutral grey no snap uses. */
+  free: number;
   axisX: number;
   axisY: number;
   axisZ: number;
@@ -105,6 +107,7 @@ export const LIGHT: Readonly<ViewportPalette> = Object.freeze({
   snapPoint: 0xfacc15,
   snapOn: 0xdb2777,
   parallel: 0xdb2777,
+  free: 0x525252,
   axisX: 0xc8402a,
   axisY: 0x17845b,
   axisZ: 0x2b5fd9,
@@ -148,6 +151,7 @@ export const DARK: Readonly<ViewportPalette> = Object.freeze({
   snapPoint: 0xfde047,
   snapOn: 0xf472b6,
   parallel: 0xf472b6,
+  free: 0xd4d4d4,
   axisX: 0xf0644c,
   axisY: 0x3cc48a,
   axisZ: 0x6b8fff,

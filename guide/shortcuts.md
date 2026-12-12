@@ -75,6 +75,8 @@ current ones.
 - Digits and the other characters of values go to the measurements box.
 - `Enter` accepts a typed value.
 - `Ctrl`, `Shift` and `Alt` change what some tools do, held or, for some, tapped: see the tool pages.
+- `Alt`, held, turns snapping off in every tool that snaps, so a point goes exactly where the pointer
+  is: see [Snapping](basics.md#snapping). The arrow keys still lock an axis with it held.
 - `Backspace` corrects a typed value; with nothing typed, it deletes like `Del`.
 - Dragging with the middle button turns the view; with `Shift`, it moves sideways.
 - The wheel zooms towards the pointer.

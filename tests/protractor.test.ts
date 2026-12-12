@@ -61,6 +61,17 @@ describe('Protractor', () => {
     expect((Math.atan2(g.dir.y, g.dir.x) * 180) / Math.PI).toBeCloseTo(30, 3);
   });
 
+  it('takes the clicked angle as it is while Alt is held, near the protractor too', () => {
+    w.click(P(500, 500));
+    w.click(P(1500, 500));
+    const at = P(500 + 100, 500 + 60); // about 31° and close to the centre
+    w.hoverAt(at, { noSnap: true });
+    expect(tool.vcbValue()).toBe('31.0°');
+    w.click(at, { modifiers: { noSnap: true } });
+    const g = guide();
+    expect((Math.atan2(g.dir.y, g.dir.x) * 180) / Math.PI).toBeCloseTo(30.964, 2);
+  });
+
   it('rejects a typed angle before the reference is set', () => {
     w.click(P(0, 0));
     expect(tool.onVcbInput('30')).toBe(false);

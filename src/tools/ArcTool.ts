@@ -10,6 +10,7 @@ import { arcThrough, sampleArc } from './arcMath';
 import { pickDrawingPlane } from './drawingPlane';
 import type { Tool, ToolContext } from './Tool';
 import { SHAPE_PICK_FILTER } from './ShapeTool';
+import { NO_SNAP_HINT } from './hints';
 import { iconCursor } from './iconCursor';
 
 const DEFAULT_SEGMENTS = 12;
@@ -132,9 +133,9 @@ export class ArcTool implements Tool {
   }
 
   statusText(): string {
-    if (this.end) return 'Click the point the arc bulges through, or type a distance, 0.5r, or Ns.';
-    if (this.start) return 'Click the end point of the arc.';
-    return 'Click the start point of the arc.';
+    if (this.end) return `Click the point the arc bulges through, or type a distance, 0.5r, or Ns. ${NO_SNAP_HINT}`;
+    if (this.start) return `Click the end point of the arc. ${NO_SNAP_HINT}`;
+    return `Click the start point of the arc. ${NO_SNAP_HINT}`;
   }
 
   vcbLabel(): string {
