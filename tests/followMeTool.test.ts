@@ -22,6 +22,16 @@ describe('Follow Me tool', () => {
     expect(w.faces).toHaveLength(1);
   });
 
+  it('highlights the face under the pointer', () => {
+    const w = new World('top');
+    w.draw(P(0, 0), P(1000, 0), P(1000, 1000), P(0, 1000), P(0, 0));
+    w.use(new FollowMeTool());
+    w.hoverAt(P(500, 500));
+    expect([...w.hover.faces]).toEqual([w.faces[0]!.id]);
+    w.hoverAt(P(1500, 500));
+    expect(w.hover.size).toBe(0);
+  });
+
   it('does nothing without a selected path', () => {
     const w = new World('iso');
     w.history.run('Profile', (e) => {

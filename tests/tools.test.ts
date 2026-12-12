@@ -270,11 +270,12 @@ describe('SelectTool', () => {
 
   it('highlights what is under the pointer', () => {
     const w = selectWorld();
-    w.hoverAt(P(500, 500));
-    expect(w.hover.faces.size).toBe(1);
     w.hoverAt(P(500, 0));
     expect(w.hover.edges.size).toBe(1);
     expect(w.hover.faces.size).toBe(0);
+    // A face is not pre-highlighted, and resting on one clears the edge hover.
+    w.hoverAt(P(500, 500));
+    expect(w.hover.size).toBe(0);
     w.hoverAt(P(1500, 500));
     expect(w.hover.size).toBe(0);
   });

@@ -655,7 +655,7 @@ describe('Push/Pull starts from the face only', () => {
     expect(w.faces).toHaveLength(6);
   });
 
-  it('tints the face it will push orange, also when selected; Select keeps its own tints', () => {
+  it('tints the face it will push orange, also when selected; Select tints only the selection', () => {
     const { w, tool } = setup();
     const face = w.faces[0]!;
     const plain = colorsOf(w, 'front', face.id);
@@ -674,9 +674,7 @@ describe('Push/Pull starts from the face only', () => {
     expect(selected[2]).toBeGreaterThan(selected[0]!); // the selection's blue
     w.selection.clear();
     w.hoverAt(P(500, 500));
-    const hovered = colorsOf(w, 'front', face.id);
-    expect(hovered[2]).toBeGreaterThan(hovered[0]!); // the pale hover blue
-    expect(hovered).not.toEqual(orange);
+    expect(colorsOf(w, 'front', face.id)).toEqual(plain); // Select does not pre-highlight a face
     void tool;
   });
 });

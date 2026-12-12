@@ -114,8 +114,8 @@ export class SelectTool implements Tool {
   private setHover(pick: PickResult | null): void {
     const hover = this.ctx?.hover;
     if (!hover) return;
+    // A face under the pointer is not pre-highlighted: only a click tints it.
     if (pick?.kind === 'edge' && pick.edge) hover.set([pick.edge.id], []);
-    else if (pick?.kind === 'face' && pick.face) hover.set([], [pick.face.id]);
     else if (pick?.kind === 'node' && pick.node)
       hover.set(
         [],
