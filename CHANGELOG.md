@@ -4,6 +4,20 @@ Boxelino follows [Semantic Versioning](https://semver.org/): a major version for
 saved `.boxe` files or how people work, a minor version for new features, a patch version for fixes.
 The version lives in `package.json` and is shown in Help → About. Newest first.
 
+## 1.2.0 (unreleased)
+
+The Windows desktop app can update itself.
+
+- Help → Check for Updates… (Windows app installed from its installer only) says whether a newer
+  version exists. If one does, it offers to download it, shows the progress in a box that does not
+  block you, and asks whether to restart now or later. Restarting asks the same save-or-discard
+  question as closing the window, and the update is installed when you next quit if you choose later.
+  An update is installed only if its checksum matches the release's.
+- Preferences has an Updates section with “Check for updates when Boxelino starts”, off until you
+  tick it. Boxelino contacts GitHub only when you choose Check for Updates… or turn that on.
+- The Windows installer is now named `Boxelino-Setup-<version>.exe`, as on the releases page. Installs
+  of 1.1.0 and older cannot update themselves: install 1.2.0 by hand once.
+
 ## 1.1.0 - 2026-12-12
 
 Placing without snapping, pushing through a solid, and fixes.

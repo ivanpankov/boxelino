@@ -15,6 +15,7 @@
 | Field of view | in degrees, or a focal length such as `50mm` |
 | AI assistant | the API key, model and effort for the [assistant](./ai-assistant.md) |
 | Claude Code | whether [Claude Code](./claude-code.md) may control the tab, and on which port |
+| Updates | in the Windows desktop app only: whether Boxelino [checks for updates](./desktop-app.md#updates) when it starts. Off until you tick it |
 
 Preferences are remembered, and apply to new documents too.
 

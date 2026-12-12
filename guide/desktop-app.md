@@ -32,12 +32,52 @@ with a `SHA256SUMS.txt` file to check them against.
 - **macOS:** there is no download yet.
 
 The installers are not signed. If Windows says "Windows protected your PC", choose **More info**,
-then **Run anyway**. Linux does not warn. There is no automatic updating yet.
+then **Run anyway**. Linux does not warn. The Windows app can [update itself](#updates); the Linux
+packages cannot.
 
 ::: warning Upgrading from 1.0.0 on Windows
 Uninstall Boxelino 1.0.0 (**Settings → Apps**) before you install a newer version: Windows sees the
 newer one as a different app. Uninstalling keeps your settings and autosaved work.
 :::
+
+## Updates
+
+The Windows app installed from its installer can find and install a newer version. Choose **Help →
+Check for Updates…**:
+
+- It says whether the version you have is the newest. If a newer one exists, it names it, says which
+  one you have, and links to what is new. Nothing is downloaded until you choose **Download**;
+  **Not now** (or `Esc`) closes it and changes nothing.
+- The download shows its progress in a box in the corner, and you can keep working while it runs.
+  **Hide** puts the box away, and **Check for Updates…** brings it back. **Cancel download** stops it
+  and leaves your version as it is.
+- When the download is complete you are asked to **Restart now** or **Later**. Restart now first asks
+  the question you get when closing the window, if there is unsaved work: save, don't save or cancel.
+  Cancel there keeps Boxelino open. Later, and a cancel at that question, install the update when you
+  next quit Boxelino. Your settings and autosaved work are kept.
+- An update that is damaged, or does not match its checksum, is deleted and not installed, and your
+  version keeps working. If a download is interrupted, you can try again.
+
+Boxelino never looks for updates by itself unless you ask it to. In **Edit → Preferences…**, the
+**Updates** section has **Check for updates when Boxelino starts**, which is off until you tick it.
+When it is on, Boxelino checks once as it starts and shows a message only if a newer version exists:
+no news, and no network, say nothing.
+
+**What is contacted.** Only GitHub, over HTTPS, and only the files of this project's releases: the
+description of the newest release, and then, if you agree, its installer. Nothing from your models,
+files or settings is sent, and there is no identifier of you; GitHub sees an ordinary request from
+your internet address, as it does for any download.
+
+**How it is checked.** The installer is installed only if its checksum matches the one in the
+release's description. The installers are not signed, so there is no publisher signature to check as
+well, and an update does not show Windows' "protected your PC" screen, because a file the app
+downloads is not marked as coming from the internet. If you installed for all users, Windows asks
+for permission when the update is installed.
+
+The first version that can update itself is 1.2.0. If you have 1.1.0 or older, install 1.2.0 from the
+[releases page](https://github.com/ivanpankov/boxelino/releases/latest) once, as under
+[Download](#download). On Linux and macOS, and in the browser version, there is no **Check for
+Updates…**: install a newer package from the releases page. The browser version is always the latest.
 
 ## Build it
 

@@ -48,6 +48,8 @@ npm run desktop:build  # installers for the system it runs on, in release/
 - **Windows:** build on Windows itself, from a clone, with Node only: `npm install`, then `npm run desktop:build`. It makes `release\Boxelino-Setup-<version>.exe`, an installer that registers `.boxe` files; it suggests installing for you only (into `%LOCALAPPDATA%\Programs\Boxelino`) and lets you choose otherwise. Newer npm versions warn that the install scripts of `esbuild` and `electron-winstaller` were not approved; the build does not need them.
 - **macOS:** a `.dmg` is configured but has not been tried.
 
+The Windows app installed from its installer can update itself (Help → Check for Updates…, and an option, off at first, to check at start-up); the Linux packages cannot. It looks only at this project's GitHub releases, and asks before it downloads.
+
 The steps of a release, and the files it must carry, are in [docs/releasing.md](docs/releasing.md).
 
 **In WSL:** WSLg draws with software unless it is told to use the GPU. `npm run desktop` sets `GALLIUM_DRIVER=d3d12` and Chromium's `--ignore-gpu-blocklist --use-gl=angle --use-angle=gl` for you. An installed app or the AppImage started without them still works, but draws with software, more slowly. Also, `xdg-open` in WSL hands files to Windows rather than to Linux apps.
