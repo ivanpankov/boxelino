@@ -268,6 +268,57 @@ describe('pushPull: cut through (rule 4b)', () => {
     ).toHaveLength(1);
   });
 
+  it('opens a notch on the corner of a box when its floor is pushed on through the bottom', () => {
+    const model = new Model();
+    const e = box(model);
+    draw(e, P(700, 0, 1000), P(700, 400, 1000), P(1000, 400, 1000));
+    const notch = faceWhere(e, (f) => isTop(1000)(f) && f.outer.every((v) => v.position.y <= 400));
+    pushPull(e, notch, -500);
+    const floor = faceWhere(e, isTop(500));
+    pushPull(e, floor, -maxPushDistance(floor, -1));
+
+    closedAndOutward(model);
+    expect(report(model).volume).toBeCloseTo(1e9 - 300 * 400 * 1000, 0);
+    // The walls the notch ran along are left with no spur, and no edge is there twice.
+    expect([...e.faces.values()].filter((f) => new Set(f.loops().flat()).size !== f.loops().flat().length)).toHaveLength(0);
+    const pairs = [...e.edges.values()].map((edge) => [edge.start.id, edge.end.id].sort((a, b) => a - b).join('-'));
+    expect(new Set(pairs).size).toBe(pairs.length);
+    expect([...e.vertices.values()].some((v) => v.position.distanceTo(P(1000, 0, 0)) < 1e-6)).toBe(false);
+    expect([...e.vertices.values()].every((v) => v.edges.size >= 3)).toBe(true);
+  });
+
+  describe.each([
+    ['corner', 700, 1000, 0, 400, 300 * 400],
+    ['edge', 300, 700, 0, 400, 400 * 400],
+  ])('a rectangle drawn on the %s of a box and pushed through in one go', (_name, x0, x1, y0, y1, area) => {
+    it.each([
+      ['top', 1000, -1],
+      ['bottom', 0, 1],
+    ])('from the %s leaves an open notch', (_side, z, sign) => {
+      const model = new Model();
+      const e = box(model);
+      draw(e, P(x0, y0, z), P(x1, y0, z), P(x1, y1, z), P(x0, y1, z), P(x0, y0, z));
+      const cut = faceWhere(
+        e,
+        (f) =>
+          f.inner.length === 0 &&
+          f.outer.length === 4 &&
+          Math.abs(f.normal.z) > 0.99 &&
+          f.outer.every((v) => v.position.z === z && v.position.x >= x0 && v.position.x <= x1 && v.position.y <= y1),
+      );
+      expect(maxPushDistance(cut, -1)).toBeCloseTo(1000, 6);
+      pushPull(e, cut, -1000 * Math.abs(sign));
+
+      closedAndOutward(model);
+      expect(report(model).volume).toBeCloseTo(1e9 - area * 1000, 0);
+      // No face is left over where the notch is open, none runs along an edge and back, no edge is there twice.
+      expect([...e.faces.values()].filter((f) => f.outer.every((v) => v.position.x >= x0 && v.position.y <= y1 && v.position.z === (z ? 0 : 1000)))).toHaveLength(0);
+      expect([...e.faces.values()].filter((f) => new Set(f.loops().flat()).size !== f.loops().flat().length)).toHaveLength(0);
+      const pairs = [...e.edges.values()].map((edge) => [edge.start.id, edge.end.id].sort((p, q) => p - q).join('-'));
+      expect(new Set(pairs).size).toBe(pairs.length);
+    });
+  });
+
   it('does not limit pushes away from the solid', () => {
     const model = new Model();
     const { window } = wallWithWindow(model);

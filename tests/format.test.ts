@@ -97,6 +97,45 @@ function richModel(): Model {
 }
 
 describe('file format: round trip', () => {
+  it('reads back a box whose corner notch was pushed through the bottom', () => {
+    const model = new Model();
+    const e = model.root;
+    rect(e, 0);
+    pushPull(e, [...e.faces.values()][0]!, 1000);
+    addEdge(e, P(700, 0, 1000), P(700, 400, 1000));
+    addEdge(e, P(700, 400, 1000), P(1000, 400, 1000));
+    const faceAt = (z: number, small: boolean) =>
+      [...e.faces.values()].find(
+        (f) => f.normal.z > 0.99 && f.outer.every((v) => v.position.z === z && (!small || v.position.y <= 400)),
+      )!;
+    pushPull(e, faceAt(1000, true), -500);
+    pushPull(e, faceAt(500, false), -500);
+    const result = read(write(model, VIEW));
+    expect(JSON.stringify(snapshotModel(result.model))).toBe(JSON.stringify(snapshotModel(model)));
+  });
+
+  it.each([
+    ['corner', 700, 1000],
+    ['edge', 300, 700],
+  ])('reads back a box with a rectangle on its %s pushed through in one go', (_name, x0, x1) => {
+    const model = new Model();
+    const e = model.root;
+    rect(e, 0);
+    pushPull(e, [...e.faces.values()][0]!, 1000);
+    for (const [a, b] of [
+      [P(x0, 0, 1000), P(x0, 400, 1000)],
+      [P(x0, 400, 1000), P(x1, 400, 1000)],
+      [P(x1, 400, 1000), P(x1, 0, 1000)],
+    ] as const)
+      addEdge(e, a, b);
+    const cut = [...e.faces.values()].find(
+      (f) => f.normal.z > 0.99 && f.outer.every((v) => v.position.z === 1000 && v.position.y <= 400),
+    )!;
+    pushPull(e, cut, -1000);
+    const result = read(write(model, VIEW));
+    expect(JSON.stringify(snapshotModel(result.model))).toBe(JSON.stringify(snapshotModel(model)));
+  });
+
   it('writes and reads back an identical model and view', () => {
     const model = richModel();
     const text = write(model, VIEW);

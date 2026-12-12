@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import type { Entities } from '../core/Entities';
 import type { Face } from '../core/Face';
-import { maxPushDistance, pushPull } from '../core/ops/pushPull';
+import { clampPush, pushPull } from '../core/ops/pushPull';
 import { copyRegion, pushRegion } from '../core/ops/region';
 import type { ToolAction, ToolPointerEvent } from '../input/types';
 import { PREVIEW_FACE_LIMIT } from '../render/EditPreview';
@@ -162,8 +162,11 @@ export class PushPullTool implements Tool {
     const last = this.last;
     if (!last || ctx.history.undoLabel !== LABEL) return false;
     const distance = signed ? parsed : (Math.sign(last.distance) || 1) * parsed;
-    const ok = ctx.history.replaceLast(LABEL, (entities) => this.apply(entities, last.faceId, distance, last.keep));
-    if (ok) this.last = { ...last, distance };
+    let applied = distance;
+    const ok = ctx.history.replaceLast(LABEL, (entities) => {
+      applied = this.apply(entities, last.faceId, distance, last.keep);
+    });
+    if (ok) this.last = { ...last, distance: applied };
     return ok;
   }
 
@@ -205,7 +208,7 @@ export class PushPullTool implements Tool {
     if (!point) return;
     let distance = this.along(point);
     if (Math.abs(distance) < 1e-6) distance = 0; // rounding must not give a typed value its sign
-    if (distance < 0) distance = Math.max(distance, -maxPushDistance(face, -1));
+    distance = clampPush(face, distance);
     this.distance = distance;
     this.keepNow = this.keepFor(e);
     this.preview(face, distance);
@@ -263,20 +266,27 @@ export class PushPullTool implements Tool {
     const ctx = this.ctx;
     const face = this.face;
     if (!ctx || !face || Math.abs(distance) < 1e-6) return false;
-    const limit = distance < 0 ? maxPushDistance(face, -1) : Infinity;
-    const clamped = Math.max(distance, -limit);
     const faceId = face.id;
-    const ok = ctx.history.run(LABEL, (entities) => this.apply(entities, faceId, clamped, keep));
-    if (ok) this.last = { faceId, distance: clamped, keep };
+    let applied = distance;
+    const ok = ctx.history.run(LABEL, (entities) => {
+      applied = this.apply(entities, faceId, distance, keep);
+    });
+    if (ok) this.last = { faceId, distance: applied, keep };
     this.cancel();
     ctx.selection.clear();
     return ok;
   }
 
-  /** Looks the face up again by id: after an undo it is the same id in `entities`. */
-  private apply(entities: Entities, faceId: number, distance: number, keep: boolean): void {
+  /**
+   * Looks the face up again by id (after an undo it is the same id in `entities`) and pushes it as
+   * far as it can go; returns the distance applied. Every way of pushing ends here, so none overshoots.
+   */
+  private apply(entities: Entities, faceId: number, distance: number, keep: boolean): number {
     const face = entities.faces.get(faceId);
-    if (face) pushPull(entities, face, distance, { keepOriginal: keep });
+    if (!face) return distance;
+    const clamped = clampPush(face, distance);
+    pushPull(entities, face, clamped, { keepOriginal: keep });
+    return clamped;
   }
 
   private keepFor(e: ToolPointerEvent): boolean {

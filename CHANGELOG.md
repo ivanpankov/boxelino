@@ -12,6 +12,13 @@ The version lives in `package.json` and is shown in Help → About. Newest first
   support address.
 - Windows desktop app: it has a new app ID, so uninstall 1.0.0 before installing this version. Your
   settings and autosaved work stay.
+- Push/Pull: a distance typed right after a push, replacing it, now stops where the push cuts
+  through the solid, like a distance dragged or typed during the push. Before, it could run past
+  the far side and leave a blind, inverted hole.
+- Push/Pull: pushing a rectangle on the corner or edge of a solid through to the other side, or
+  the floor of such a notch, left a blind hole: duplicate edges, spurs in the walls and a loose
+  sheet where the notch should be open, and the saved file could not be opened again. The notch
+  now opens cleanly, and a wall it cuts in two becomes two faces.
 
 ## 1.0.0 - 2026-12-09
 

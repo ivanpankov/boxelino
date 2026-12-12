@@ -225,6 +225,32 @@ describe('Push/Pull tool', () => {
     expect(walls.every((f) => f.inner.length === 1)).toBe(true);
     expect(Math.max(...[...w.model.root.vertices.values()].map((v) => v.position.y))).toBeCloseTo(200, 6);
   });
+
+  describe.each([
+    ['front', 0],
+    ['back', 200],
+  ] as const)('a longer distance typed after a push on the %s of a wall', (view, y) => {
+    it('stops at the far side too and cuts an opening', () => {
+      const w = new World(view);
+      w.units.setUnit('m');
+      const tool = new PushPullTool();
+      w.use(tool);
+      w.draw(P(0, 0), P(4000, 0), P(4000, 200), P(0, 200), P(0, 0));
+      w.history.run('Wall', (e) => void pushPull(e, [...e.faces.values()][0]!, 3000));
+      w.draw(P(1000, y, 500), P(2000, y, 500), P(2000, y, 2000), P(1000, y, 2000), P(1000, y, 500));
+      w.click(P(1500, y, 1250));
+      expect(tool.onVcbInput('-0.1')).toBe(true); // a blind hole, half way through
+      expect(tool.onVcbInput('-1')).toBe(true); // replaced by more than the wall is thick
+      const verts = [...w.model.root.vertices.values()];
+      expect(Math.min(...verts.map((v) => v.position.y))).toBeCloseTo(0, 6);
+      expect(Math.max(...verts.map((v) => v.position.y))).toBeCloseTo(200, 6);
+      const walls = w.faces.filter(
+        (f) => Math.abs(Math.abs(f.normal.y) - 1) < 1e-6 && f.outer.some((v) => v.position.x === 0),
+      );
+      expect(walls).toHaveLength(2);
+      expect(walls.every((f) => f.inner.length === 1)).toBe(true);
+    });
+  });
 });
 
 describe('Push/Pull snaps its distance to the rest of the model', () => {

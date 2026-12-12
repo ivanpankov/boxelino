@@ -4,11 +4,12 @@ import type { Vertex } from '../Vertex';
 
 /**
  * Splits `edge` at `v` (a vertex that lies on it) into two edges, and inserts `v`
- * into every face loop that used the edge. Returns the two new edges.
+ * into every face loop that used the edge. Returns the two new edges; where an edge already joins
+ * `v` to an end (a part of the edge that was folded onto it), that edge is the one returned.
  */
 export function insertVertexInEdge(entities: Entities, edge: Edge, v: Vertex): [Edge, Edge] {
-  const first = entities.addEdge(edge.start, v);
-  const second = entities.addEdge(v, edge.end);
+  const first = entities.edgeBetween(edge.start, v) ?? entities.addEdge(edge.start, v);
+  const second = entities.edgeBetween(v, edge.end) ?? entities.addEdge(v, edge.end);
   for (const e of [first, second]) {
     entities.setEdgeFlags(e, edge.soft, edge.hidden);
     entities.setEdgeCurveId(e, edge.curveId);

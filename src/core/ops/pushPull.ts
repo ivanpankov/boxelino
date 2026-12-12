@@ -14,6 +14,7 @@ import { reverseFace } from './reverseFace';
 import { insertVertexInEdge } from './splitEdge';
 import { transformVertices } from './transform';
 import { triangulate } from './triangulate';
+import { trimSpurs } from './trimSpurs';
 
 export interface PushPullOptions {
   /** Ctrl, "new starting face": keep the pushed face and build a new one at the distance. */
@@ -86,7 +87,7 @@ export function pushPull(
 
   // A push into a solid that reaches a parallel face of the same solid facing away cuts through it.
   if (allSlide) return moveFace(entities, face, offset, oppositeFaceAt(face, n, face.d + distance));
-  const opposite = !sheet && sliding.size === 0 ? oppositeFaceAt(face, n, face.d + distance) : null;
+  const opposite = sheet ? null : oppositeFaceAt(face, n, face.d + distance);
 
   if (sheet) {
     if (distance > 0) reverseFace(entities, face); // the base faces away from the solid
@@ -174,6 +175,8 @@ export function pushPull(
     // Cut through: the cap's outline is now a hole in the opposite face (or replaced it).
     const carved = findFace(entities, capLoops[0]!, capLoops.slice(1));
     if (carved) entities.removeFace(carved);
+    // Walls that ran along the pushed face's boundary have collapsed strips left in their loops.
+    trimSpurs(entities, facesAround(capLoops.flat()));
   } else {
     const cap = placeFace(entities, capLoops[0]!, capLoops.slice(1), capNormal);
     // The cap's outer loop closed before its holes were drawn, so the edges filled the holes
@@ -208,6 +211,11 @@ export function maxPushDistance(face: Face, direction: 1 | -1): number {
     if (containsPoint(other, probe.clone().addScaledVector(n, -t))) best = t;
   }
   return best;
+}
+
+/** `distance`, shortened so that a push into the solid stops where it cuts through. */
+export function clampPush(face: Face, distance: number): number {
+  return distance < 0 ? Math.max(distance, -maxPushDistance(face, -1)) : distance;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -270,6 +278,14 @@ function cutOutline(entities: Entities, moved: Face): void {
   if (edge) findFaces(entities, edge);
   const carved = findFace(entities, vertices[0]!, vertices.slice(1));
   if (carved) entities.removeFace(carved);
+  // Where the walls met the faces that slid, they are left with spurs: strips that collapsed.
+  trimSpurs(entities, facesAround(vertices.flat()));
+}
+
+function facesAround(vertices: Vertex[]): Set<Face> {
+  const result = new Set<Face>();
+  for (const v of vertices) for (const e of v.edges) for (const f of e.faces) result.add(f);
+  return result;
 }
 
 /** Finds the face with these loops (made by the sticky edges), turns it to `normal`, or adds it. */
