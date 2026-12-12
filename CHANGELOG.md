@@ -4,7 +4,9 @@ Boxelino follows [Semantic Versioning](https://semver.org/): a major version for
 saved `.boxe` files or how people work, a minor version for new features, a patch version for fixes.
 The version lives in `package.json` and is shown in Help → About. Newest first.
 
-## 1.1.0 (unreleased)
+## 1.1.0 - 2026-12-12
+
+Placing without snapping, pushing through a solid, and fixes.
 
 - With the Select tool, a face no longer lights up as the pointer passes over it; it is tinted once
   you click it. Edges still light up under the pointer.

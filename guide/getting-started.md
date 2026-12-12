@@ -91,3 +91,11 @@ To open it again, use **File → Open…**.
 - [Draw tools](./tools/draw.md) and [modify tools](./tools/modify.md).
 - [Groups and components](./organising.md), to keep parts apart.
 - [Files](./files.md): saving, autosave, import and export.
+
+## Getting help
+
+**Help → User Guide** opens this guide. **Help → About Boxelino** shows the version you are using and
+links to the website, [boxelino.com](https://boxelino.com), to the support address,
+[support@boxelino.com](mailto:support@boxelino.com), and to
+[GitHub Issues](https://github.com/ivanpankov/boxelino/issues), where you can report a bug or suggest
+an idea.
