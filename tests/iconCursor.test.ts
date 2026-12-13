@@ -25,7 +25,7 @@ describe('Icon pointers', () => {
     dimension: 'crosshair',
     offset: 'crosshair',
     fillet: 'crosshair',
-    followMe: 'crosshair', // Sweep (stored id),
+    followMe: 'crosshair', // Sweep (stored id)
     text: 'crosshair',
     section: 'crosshair',
     paint: 'cell',

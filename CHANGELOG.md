@@ -4,6 +4,20 @@ Boxelino follows [Semantic Versioning](https://semver.org/): a major version for
 saved `.boxe` files or how people work, a minor version for new features, a patch version for fixes.
 The version lives in `package.json` and is shown in Help → About. Newest first.
 
+## 1.5.0 (unreleased)
+
+Follow Me is now called Sweep.
+
+- The tool that sweeps a face along a path is now called **Sweep**, in the tool palette, the Tools
+  menu, Customize Toolbar, both keyboard shortcut lists, the status hints and the undo history. It
+  works as before and keeps its key, `W`. Keys you have changed and buttons you have hidden carry
+  over.
+- For Claude Code and the in-app assistant, the tool `sweep` replaces `follow_me`. `follow_me` still
+  works in this version, says in its description that it is deprecated, and is removed in the next
+  release. Claude Code asks once for permission to use `sweep`, even if you had allowed `follow_me`.
+- The guide's Tools section and shortcut list use the new name.
+- Earlier entries below keep the name the tool had then.
+
 ## 1.4.1 (unreleased)
 
 A fix to the website.
