@@ -4,7 +4,7 @@ Boxelino follows [Semantic Versioning](https://semver.org/): a major version for
 saved `.boxe` files or how people work, a minor version for new features, a patch version for fixes.
 The version lives in `package.json` and is shown in Help → About. Newest first.
 
-## 1.3.0 (unreleased)
+## 1.3.0 - 2026-12-13
 
 The guide becomes a fuller website, easier to find and to share.
 
