@@ -1,3 +1,7 @@
+---
+description: "Draw rectangles, circles, polygons and arcs in Boxelino on the ground or on a face, with exact sizes typed in the measurements box."
+---
+
 # Draw tools
 
 These tools draw on a [drawing plane](../basics.md#the-drawing-plane): the face you start on, flat

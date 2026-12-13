@@ -1,3 +1,7 @@
+---
+description: "Every default keyboard shortcut in Boxelino for tools, editing, files, views and snapping, and the keys that cannot be changed."
+---
+
 # Keyboard shortcuts
 
 These are the default keys. You can [change them](./preferences.md#keyboard-shortcuts) in **Edit →

@@ -1,3 +1,7 @@
+---
+description: "Download the Boxelino desktop app for Windows or Linux, how it updates itself, and how to build it from the source code."
+---
+
 # Desktop app
 
 Boxelino also runs as a desktop app. [Download an installer](#download), or
@@ -31,9 +35,20 @@ with a `SHA256SUMS.txt` file to check them against.
   it needs `libfuse2`, or start it with `APPIMAGE_EXTRACT_AND_RUN=1`.
 - **macOS:** there is no download yet.
 
-The installers are not signed. If Windows says "Windows protected your PC", choose **More info**,
-then **Run anyway**. Linux does not warn. The Windows app can [update itself](#updates); the Linux
-packages cannot.
+The Windows installer is not signed, so Windows shows its publisher as "Unknown" and warns twice,
+because few people have downloaded it yet. Linux does not warn. The Windows app can
+[update itself](#updates); the Linux packages cannot.
+
+::: tip Windows warns that the installer isn't commonly downloaded
+1. **In the browser.** Edge says "Make sure you trust Boxelino-Setup-…exe before you open it". Open
+   the download's **…** menu, choose **Keep**, then **Show more** and **Keep anyway**. Other browsers
+   have a similar **Keep** choice.
+2. **When you run it.** If Windows says "Windows protected your PC", choose **More info**, then
+   **Run anyway**.
+
+To be sure the file is the one that was published, compare its checksum with `SHA256SUMS.txt` on the
+release page: in PowerShell, `Get-FileHash .\Boxelino-Setup-<version>.exe`.
+:::
 
 ::: warning Upgrading from 1.0.0 on Windows
 Uninstall Boxelino 1.0.0 (**Settings → Apps**) before you install a newer version: Windows sees the

@@ -1,3 +1,7 @@
+---
+description: "Present a model in Boxelino with display styles, shadows, section planes and scenes that remember a view."
+---
+
 # Presenting a model
 
 ## Styles

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vitest/config';
+import { fillAppHead } from './guide/.vitepress/headTags.ts';
 
 const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
 
@@ -11,6 +12,8 @@ export default defineConfig({
   // app loads nothing from other origins, so it changes nothing else.
   server: { headers: { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' } },
   preview: { headers: { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' } },
+  // The title, description, canonical link and preview tags of the app's page (guide/.vitepress/headTags.ts).
+  plugins: [{ name: 'app-head', transformIndexHtml: fillAppHead }],
   // The version shown in Help → About (src/version.ts).
   define: { __APP_VERSION__: JSON.stringify(version) },
   build: {

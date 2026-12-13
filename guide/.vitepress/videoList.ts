@@ -14,6 +14,8 @@ export interface ListedVideo {
   id: string;
   /** In seconds. */
   length: number;
+  /** The YouTube playlist it is in, which the Videos page groups by. Left out, it is listed under "More videos". */
+  playlist?: string;
   /** The guide page below `guide/`, without `.md`, and the `##` heading on it. */
   page: string;
   section: string;

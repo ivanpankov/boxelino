@@ -1,3 +1,7 @@
+---
+description: "Add dimensions and text labels to a Boxelino model, tied to the model so they follow it when it changes."
+---
+
 # Annotation tools
 
 ## Dimension

@@ -689,7 +689,7 @@ describe('help', () => {
     const version = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version as string;
     expect(VERSION).toBe(version);
     expect(aboutLines(VERSION)[0]).toBe(`Boxelino ${version}`);
-    expect(aboutLines(VERSION)[1]).toContain('The simple solution for everything');
+    expect(aboutLines(VERSION)[1]).toContain('Free 3D software for hobby enthusiasts');
   });
 
   it('About links to the website, the support address and the issue tracker', () => {

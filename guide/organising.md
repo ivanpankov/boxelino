@@ -1,3 +1,7 @@
+---
+description: "Organise a Boxelino model with groups, components, tags and the Outliner, and edit inside a group without disturbing the rest."
+---
+
 # Organising a model
 
 ## Groups

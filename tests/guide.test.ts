@@ -86,11 +86,65 @@ describe('guide pages', () => {
   it('are all in the navigation, and the navigation names no other', () => {
     const config = read('.vitepress/config.mts');
     const list = config.slice(config.indexOf('const PAGES'), config.indexOf('export default'));
-    const linked = [...list.matchAll(/link: '\/([^']*)'/g)].map((match) => `${match[1] || 'index'}.md`);
+    const linked = [...list.matchAll(/link: '\/([^']*)'/g)].map(
+      (match) => `${match[1]?.replace(/(^|\/)$/, '$1index') ?? ''}.md`,
+    );
     expect(linked.sort()).toEqual(pages().sort());
     // The side menu, and the top bar's Contents for the front page, which has no side menu.
     expect(config).toContain('sidebar: PAGES');
     expect(config).toContain("{ text: 'Contents', items: PAGES }");
+  });
+});
+
+/** A page's text from its first heading on. */
+const withoutFrontMatter = (markdown: string) => markdown.replace(/^---\n[^]*?\n---\n\n/, '');
+
+/** The `description` of a page's front matter, which is quoted, or nothing. */
+const descriptionOf = (markdown: string) =>
+  /^---\n(?:[^]*?\n)?description: "(.*)"\n(?:[^]*?\n)?---/.exec(markdown)?.[1];
+
+/** What is wrong with the descriptions of these pages, given as path to text: none, a wrong length or a shared one. */
+function descriptionProblems(texts: Map<string, string>): string[] {
+  const problems: string[] = [];
+  const owners = new Map<string, string>();
+  for (const [page, markdown] of texts) {
+    const description = descriptionOf(markdown);
+    if (description === undefined) problems.push(`no description: ${page}`);
+    else if (description.length < 50 || description.length > 160)
+      problems.push(`${description.length} characters, not 50 to 160: ${page}`);
+    else if (owners.has(description)) problems.push(`same description: ${owners.get(description)} and ${page}`);
+    else owners.set(description, page);
+  }
+  return problems;
+}
+
+describe('page descriptions', () => {
+  it('are on every page, 50 to 160 characters, and no two alike', () => {
+    expect(descriptionProblems(new Map(pages().map((page) => [page, read(page)])))).toEqual([]);
+  });
+
+  it('would show a missing, a short, a long and a shared description', () => {
+    const page = (description?: string) =>
+      `---\n${description === undefined ? '' : `description: "${description}"\n`}title: T\n---\n\n# Page\n`;
+    const fine = 'x'.repeat(60);
+    expect(
+      descriptionProblems(
+        new Map([
+          ['a.md', page()],
+          ['b.md', page('short')],
+          ['c.md', page('y'.repeat(161))],
+          ['d.md', page(fine)],
+          ['e.md', page(fine)],
+          ['f.md', '# No front matter\n'],
+        ]),
+      ),
+    ).toEqual([
+      'no description: a.md',
+      '5 characters, not 50 to 160: b.md',
+      '161 characters, not 50 to 160: c.md',
+      'same description: d.md and e.md',
+      'no description: f.md',
+    ]);
   });
 });
 
@@ -150,6 +204,49 @@ describe('support limits notice', () => {
   });
 });
 
+describe('tutorials', () => {
+  const tutorials = pages().filter((page) => page.startsWith('tutorials/') && page !== 'tutorials/index.md');
+
+  it('are the bookshelf and the box for 3D printing, each with pictures', () => {
+    expect(tutorials.sort()).toEqual(['tutorials/bookshelf.md', 'tutorials/print-box.md']);
+    for (const page of tutorials) expect(pictures(page, read(page)).length, page).toBeGreaterThan(2);
+  });
+
+  it('are listed on the tutorials page', () => {
+    const index = read('tutorials/index.md');
+    for (const page of tutorials) expect(index, page).toContain(`(./${page.replace('tutorials/', '')})`);
+  });
+
+  it('would show a picture that is missing, or has no text to stand in for it', () => {
+    expect(
+      pictureProblems('tutorials/bookshelf.md', '![](../images/bookshelf-wood.png)\n![Shelf.](../images/teapot.png)'),
+    ).toEqual(['no alternative text: images/bookshelf-wood.png', 'no such picture: images/teapot.png']);
+  });
+});
+
+describe('front page', () => {
+  const front = read('index.md');
+
+  it('has the slogan, and a picture of the app with text for it', () => {
+    expect(front).toContain('text: Free 3D software for hobby enthusiasts.');
+    const src = /^ {4}src: (\/\S+)$/m.exec(front)?.[1];
+    expect(src).toBeDefined();
+    expect(existsSync(join(GUIDE, 'public', src ?? ''))).toBe(true);
+    expect(/^ {4}alt: .{20,}$/m.test(front)).toBe(true);
+  });
+
+  it('offers the app, the Windows download and the ways in', () => {
+    for (const link of [
+      'link: /app/',
+      'releases/latest',
+      'link: /getting-started',
+      'link: /tutorials/',
+      '](./videos.md)',
+    ])
+      expect(front, link).toContain(link);
+  });
+});
+
 describe('tool pages', () => {
   it('have a section headed with the name of every tool', () => {
     expect(withoutSection(allTools())).toEqual([]);
@@ -196,7 +293,7 @@ describe('notices about Claude', () => {
   const firstInstruction = (markdown: string) => markdown.search(/^(## |\d+\. |```)/m);
 
   it('open the AI assistant page, before any setup', () => {
-    const page = read('ai-assistant.md');
+    const page = withoutFrontMatter(read('ai-assistant.md'));
     expect(page.startsWith('# AI assistant\n\n::: danger Untested\n')).toBe(true);
     const notice = plain(page.slice(0, page.indexOf('\n:::\n')));
     expect(notice).toContain('never been tried with a real Anthropic API key');

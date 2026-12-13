@@ -1,3 +1,7 @@
+---
+description: "Let Claude Code build in an open Boxelino tab through the desktop app or a copy run from source, with no API key needed."
+---
+
 # Claude Code
 
 [Claude Code](https://claude.com/claude-code), signed in with your claude.ai account, can build in an

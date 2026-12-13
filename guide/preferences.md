@@ -1,3 +1,7 @@
+---
+description: "Change Boxelino's theme, UI scale, display unit, defaults and autosave, customize the toolbar and set your own keyboard shortcuts."
+---
+
 # Preferences
 
 ## Preferences

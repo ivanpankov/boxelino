@@ -1,3 +1,7 @@
+---
+description: "Offset, Follow Me, Tape Measure, Protractor and Section Plane in Boxelino, and how guides help you place things exactly."
+---
+
 # Construction tools
 
 **Guides** are dashed helper lines and points. They snap like edges (hold `Shift` to stay on one),

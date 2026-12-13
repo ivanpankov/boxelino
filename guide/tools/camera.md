@@ -1,3 +1,7 @@
+---
+description: "Orbit, Pan and Zoom in Boxelino to move your point of view without changing the model, with mouse, wheel and keys."
+---
+
 # Camera tools
 
 These move your point of view; they do not change the model. You can always use the middle button

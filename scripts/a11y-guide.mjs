@@ -1,13 +1,14 @@
 // The user guide's checks of `npm run check:a11y`: keyboard, picture alternatives, contrast and
 // reduced motion on the built guide (`npm run build` in guide/).
 import { existsSync, readdirSync } from 'node:fs';
-import { preview } from 'vite';
+import { fileURLToPath } from 'node:url';
+import { preview, runnerImport } from 'vite';
 import { focusPageStart, press, settle, steady, waitFor } from './a11y-cdp.mjs';
 import { emulate } from './a11y-motion.mjs';
 
 const SITE = 'guide/.vitepress/dist';
-/** Where the guide is published, as in its configuration. */
-const BASE = '/boxelino/';
+/** Where the guide is published, from the same file as its configuration. */
+const { BASE } = (await runnerImport(fileURLToPath(new URL('../guide/.vitepress/site.ts', import.meta.url)))).module;
 /** Below the width at which the side menu slides off the page. */
 const NARROW = { width: 700, height: 900 };
 
@@ -191,7 +192,7 @@ async function checks({ browser, check, checkNames, theme, url }) {
     await still(where);
     await checkNames(browser, `Guide, ${where}`);
     pictures.push(
-      ...(await evaluate(`Promise.all([...document.querySelectorAll('.vp-doc img')].map((image) =>
+      ...(await evaluate(`Promise.all([...document.querySelectorAll('.vp-doc img, .VPHero img')].map((image) =>
         image.decode().then(() => '', () => 'does not load: ').then((fault) =>
           fault || !image.alt.trim() ? ${JSON.stringify(`${where}: `)} + (fault || 'no alternative: ') + image.src : '')))
         .then((found) => found.filter(Boolean))`)),
@@ -203,6 +204,37 @@ async function checks({ browser, check, checkNames, theme, url }) {
   }
   check('Guide: every picture loads and has a text alternative', !pictures.length, pictures.join('\n'));
   check('Guide: every page offers "Open Boxelino"', !withoutLink.length, withoutLink.join(', '));
+
+  // ------------------------------------------------ the front page, the tutorials and the Videos page
+  await visit('');
+  const hero = await evaluate(`(() => {
+    const image = document.querySelector('.VPHero img');
+    const download = [...document.querySelectorAll('.VPHero a')].find((a) => a.textContent.trim() === 'Download for Windows');
+    return { alt: image?.alt ?? '', download: download?.href ?? '', actions: [...document.querySelectorAll('.VPHero a')].map((a) => a.textContent.trim()) };
+  })()`);
+  check('Guide, front page: the picture of the app has a text alternative', hero.alt.length > 20, hero.alt);
+  check(
+    'Guide, front page: the app, the Windows download and Getting started are offered',
+    hero.actions.join('|') === 'Open Boxelino|Download for Windows|Getting started' &&
+      hero.download.includes('/releases/latest'),
+    hero.actions.join(', '),
+  );
+  await focusPageStart(browser);
+  await tabTo(named('Download for Windows', 'VPContent'), 'Download for Windows');
+  await visit('videos.html');
+  check(
+    'Guide, Videos page: it lists the videos or says they are coming, and loads no player',
+    await evaluate(
+      `!document.querySelector('iframe, video') && (document.querySelectorAll('.vp-doc li a[href^="https://www.youtube.com/watch"]').length > 0 || /on their way/.test(document.querySelector('.vp-doc').innerText))`,
+    ),
+  );
+  await visit('tutorials/index.html');
+  check(
+    'Guide, Tutorials: the page links to both tutorials',
+    await evaluate(
+      `['bookshelf', 'print-box'].every((name) => !!document.querySelector('.vp-doc a[href$="/tutorials/' + name + '"], .vp-doc a[href$="./' + name + '"]'))`,
+    ),
+  );
 
   // ------------------------------------------------ by keyboard
   await visit('');
@@ -217,7 +249,7 @@ async function checks({ browser, check, checkNames, theme, url }) {
   await key('Enter');
   await tabTo(named('Getting started', 'VPFlyout'), 'Getting started in Contents');
   await key('Enter');
-  const opened = await waitFor(browser, `location.pathname.endsWith('/getting-started.html')`);
+  const opened = await waitFor(browser, `/\\/getting-started(\\.html)?$/.test(location.pathname)`);
   check('Guide: Tab and Enter open a page from Contents on the front page', opened);
 
   await focusPageStart(browser);
@@ -239,19 +271,23 @@ async function checks({ browser, check, checkNames, theme, url }) {
   await contrast('search results');
   await still('search results');
   await key('Enter');
-  const found = await waitFor(browser, `location.pathname.endsWith('/tools/modify.html')`);
+  const found = await waitFor(browser, `/\\/tools\\/modify(\\.html)?$/.test(location.pathname)`);
   check('Guide: the arrow keys and Enter work the search results', found && second !== first, `${first}, ${second}`);
 
   await focusPageStart(browser);
   await tabTo(named('Files', 'VPSidebar'), 'Files in the side menu');
   await key('Enter');
-  const files = await waitFor(browser, `location.pathname.endsWith('/files.html')`);
+  const files = await waitFor(browser, `/\\/files(\\.html)?$/.test(location.pathname)`);
   check('Guide: Tab and Enter open a page from the side menu', files);
   // ------------------------------------------------ by keyboard: the links to videos
   for (const page of withVideo) {
     await visit(page);
     await focusPageStart(browser);
-    await tabTo((at) => at.name.startsWith('Watch:') && at.region === 'VPContent', `a video link on ${page}`);
+    // A section's link starts "Watch:"; the Videos page's links end with the video's length.
+    const isLink = (at) =>
+      at.region === 'VPContent' &&
+      (page === 'videos.html' ? /\(\d+:\d\d\)$/.test(at.name) : at.name.startsWith('Watch:'));
+    await tabTo(isLink, `a video link on ${page}`);
   }
 
   focusShown('wide window');

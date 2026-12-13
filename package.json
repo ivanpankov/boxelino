@@ -2,7 +2,7 @@
   "name": "boxelino",
   "private": true,
   "version": "1.2.1",
-  "description": "The simple solution for everything.",
+  "description": "Free 3D software for hobby enthusiasts.",
   "license": "Apache-2.0",
   "author": {
     "name": "Boxelino",
@@ -31,6 +31,7 @@
     "icons": "node scripts/make-icons.mjs",
     "guide:screenshots": "node scripts/guide-screenshots.mjs",
     "check:a11y": "node scripts/a11y-check.mjs",
+    "check:site": "node scripts/check-site.mjs",
     "desktop:shell": "node electron/build.mjs",
     "desktop": "npm run build && npm run desktop:shell && node electron/run.mjs",
     "desktop:build": "npm run build && npm run desktop:shell && electron-builder"

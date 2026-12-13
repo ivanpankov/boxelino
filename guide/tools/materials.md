@@ -1,3 +1,7 @@
+---
+description: "Paint faces and groups with colours and generated textures in Boxelino using the Paint Bucket and the Materials panel."
+---
+
 # Materials tools
 
 ## Paint Bucket

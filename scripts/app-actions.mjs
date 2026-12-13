@@ -102,6 +102,17 @@ export async function appActions(
     await observer.release?.(pointer, held);
   };
 
+  /** Three quick clicks at a point: with the Select tool, everything connected to what is there is selected. */
+  const tripleClick = async (point) => {
+    await hover(point);
+    const { x, y } = pointer;
+    for (const clickCount of [1, 2, 3]) {
+      await mouse(browser, x, y, { event: 'mousePressed', extra: { button: 'left', buttons: 1, clickCount } });
+      await mouse(browser, x, y, { event: 'mouseReleased', extra: { button: 'left', clickCount } });
+    }
+    await settle();
+  };
+
   const hover = async (point) => {
     const at = onScreen(point);
     if (at.x < view.x || at.y < view.y || at.x > view.x + view.width || at.y > view.y + view.height)
@@ -184,5 +195,5 @@ export async function appActions(
     await counts(12, 6);
   };
 
-  return { view, hover, click, park, key, type, enter, tool, box, zoomExtents, counts, expect, groundAt };
+  return { view, hover, click, tripleClick, park, key, type, enter, tool, box, zoomExtents, counts, expect, groundAt };
 }

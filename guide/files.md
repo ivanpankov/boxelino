@@ -1,3 +1,7 @@
+---
+description: "Open, save, autosave, export and import models in Boxelino: the .boxe format, export to STL, OBJ and glTF, import of other formats, and where your data is kept."
+---
+
 # Files
 
 ## New, open and save

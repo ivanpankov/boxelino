@@ -2,7 +2,7 @@
 
 # Boxelino
 
-**The simple solution for everything.**
+**Free 3D software for hobby enthusiasts.**
 
 A browser-based push/pull 3D modeller built with three.js.
 

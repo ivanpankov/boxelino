@@ -730,7 +730,7 @@ export function emptyHint(model: Model, keyOf: (id: CommandId) => string | undef
 export function aboutLines(version: string): string[] {
   return [
     `Boxelino ${version}`,
-    'The simple solution for everything: a push/pull 3D modeller that runs in the browser.',
+    'Free 3D software for hobby enthusiasts: a push/pull modeller that runs in the browser.',
     'Built with three.js. Your models stay on your computer.',
   ];
 }

@@ -1,3 +1,7 @@
+---
+description: "Use Boxelino by keyboard, with themes, UI scale, contrast and reduced motion, and what still needs a pointer."
+---
+
 # Accessibility
 
 ## Using the interface by keyboard

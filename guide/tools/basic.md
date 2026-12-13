@@ -1,3 +1,7 @@
+---
+description: "Boxelino's basic tools: Select, Line and Eraser, with their keys, clicks, drags and what each does."
+---
+
 # Basic tools
 
 ## Select

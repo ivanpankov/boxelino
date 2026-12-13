@@ -4,6 +4,34 @@ Boxelino follows [Semantic Versioning](https://semver.org/): a major version for
 saved `.boxe` files or how people work, a minor version for new features, a patch version for fixes.
 The version lives in `package.json` and is shown in Help → About. Newest first.
 
+## 1.3.0 (unreleased)
+
+The guide becomes a fuller website, easier to find and to share.
+
+- A new slogan: “Free 3D software for hobby enthusiasts.” It appears in Help → About, the README
+  and the guide's front page.
+- The front page says what Boxelino is and who it is for, shows the app, and offers Open
+  Boxelino, the Windows download and Getting started.
+- A Tutorials section with two projects built from an empty model, with the sizes to type: a
+  bookshelf (groups, copies and a wood texture) and a small box for 3D printing (round corners, thin
+  walls and an STL export).
+- A Videos page lists the published tutorial videos by playlist, as plain links with their lengths
+  and the guide section each belongs to. It says so while there are none, and loads nothing from
+  YouTube.
+- Search engines and link previews: every page has its own description, a canonical address and
+  preview tags with a picture of the app; the site has a sitemap and a `robots.txt`; the front page
+  describes Boxelino as free software for search engines. The app page has a title and description
+  of its own, and its viewport no longer forbids zooming the page.
+- A Privacy page in the guide: Boxelino collects no personal information, what stays in your browser
+  or on your computer, and what the optional AI assistant and the update check send to Anthropic and
+  GitHub.
+- The guide's download section explains both Windows warnings about the unsigned installer: Edge's
+  "Keep anyway" and Windows' "Run anyway", and how to check the file against its checksum.
+- Pages of the guide have addresses without `.html`; the old ones still work.
+- At its old address, `ivanpankov.github.io`, the app shows a notice once about its move to
+  boxelino.com: the browser keeps preferences, autosaved work, recent files and an API key for one
+  address only, so the app at the new address starts without them. Save your work as a file first.
+
 ## 1.2.1 - 2026-12-13
 
 The scene strip gets icons and can be deselected.

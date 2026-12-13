@@ -1,3 +1,7 @@
+---
+description: "How the Boxelino window works: edges and faces, snapping, the drawing plane, typing exact values, selecting and looking around."
+---
+
 # The basics
 
 ## The window

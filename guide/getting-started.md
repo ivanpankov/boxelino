@@ -1,3 +1,7 @@
+---
+description: "Draw a floor, pull it up into a box 2.5 m high, type exact sizes, look around and save your first model in Boxelino, step by step."
+---
+
 # Getting started
 
 In a few minutes you will draw a floor of 4 m by 3 m, pull it up into a box 2.5 m high, look

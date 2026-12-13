@@ -35,6 +35,8 @@ jobs:
         working-directory: guide
       - run: npm run build
         working-directory: guide
+      - name: Check the built site's titles, canonical links, preview tags, sitemap and robots.txt
+        run: npm run check:site
       - name: Put the app into the guide's site, in app/
         run: cp -r dist guide/.vitepress/dist/app
       - uses: actions/upload-pages-artifact@v5

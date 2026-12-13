@@ -38,3 +38,25 @@ html:not(.dark) {
     transition: none !important;
   }
 }
+
+/* The front page's picture of the app is a screenshot of a whole window: wide enough to read what it shows. */
+@media (min-width: 960px) {
+  .VPHero .image-container {
+    width: 100%;
+    height: auto;
+    transform: none;
+  }
+  .VPHero .image-src {
+    position: static;
+    max-width: 100%;
+    max-height: none;
+    width: 100%;
+    height: auto;
+    transform: none;
+    border-radius: 10px;
+    box-shadow: 0 8px 30px rgb(0 0 0 / 25%);
+  }
+  .VPHero .image-bg {
+    display: none;
+  }
+}

@@ -1,3 +1,7 @@
+---
+description: "Describe what to build and let Claude draw it in Boxelino with your own Anthropic API key. Untested with a real key, so read the notice first."
+---
+
 # AI assistant
 
 ::: danger Untested
