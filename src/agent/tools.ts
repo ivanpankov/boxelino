@@ -98,6 +98,16 @@ const EDIT_REPORT =
 // ---------------------------------------------------------------- the tools
 
 /** Every agent tool, in a fixed order. */
+const SWEEP_DESCRIPTION = `Sweeps a profile face along a chain of connected edges (a path), like a moulding or a pipe. The profile must touch the start of the path and stand roughly perpendicular to it. ${EDIT_REPORT}`;
+const SWEEP_SCHEMA = object(
+  {
+    profile: id('The profile face'),
+    path: { ...ids('The path edges, connected end to end'), minItems: 1 },
+  },
+  ['profile', 'path'],
+);
+const runSweep = (api: ModelApi, i: Record<string, unknown>) => api.sweep(i.profile as number, i.path as number[]);
+
 export const AGENT_TOOLS: readonly AgentTool[] = [
   // Reading
   {
@@ -265,16 +275,17 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
     run: (api, i) => api.offset(i.face as number, i.distance as number),
   },
   {
+    name: 'sweep',
+    description: SWEEP_DESCRIPTION,
+    input_schema: SWEEP_SCHEMA,
+    run: runSweep,
+  },
+  {
+    // Kept for one release, so permissions and saved prompts that name it still work.
     name: 'follow_me',
-    description: `Sweeps a profile face along a chain of connected edges (a path), like a moulding or a pipe. The profile must touch the start of the path and stand roughly perpendicular to it. ${EDIT_REPORT}`,
-    input_schema: object(
-      {
-        profile: id('The profile face'),
-        path: { ...ids('The path edges, connected end to end'), minItems: 1 },
-      },
-      ['profile', 'path'],
-    ),
-    run: (api, i) => api.followMe(i.profile as number, i.path as number[]),
+    description: `Deprecated: use \`sweep\`. ${SWEEP_DESCRIPTION}`,
+    input_schema: SWEEP_SCHEMA,
+    run: runSweep,
   },
   {
     name: 'move',

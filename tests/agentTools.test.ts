@@ -317,7 +317,7 @@ describe('modifying tools', () => {
     expect(bounds.max.y).toBeCloseTo(1000);
   });
 
-  it('scale, erase with connected_to_face, offset and follow me', async () => {
+  it('scale, erase with connected_to_face, offset and sweep', async () => {
     const s = setup();
     const { face } = await box(s, [0, 0, 0], [1000, 1000, 1000]);
     const group = (await s.call('make_group', { connected_to_face: face })).created.groups[0]!;
@@ -339,18 +339,28 @@ describe('modifying tools', () => {
     expect(inner.created.faces.map((f) => f.area)).toEqual([640_000]); // the outer face stays, as a ring
     expect(s.model.root.faces.get(square)).toBeDefined();
 
-    // Follow Me: a 100 mm square profile standing at the start of a 2 m path along X.
-    const path = await s.call('draw_lines', {
-      points: [
-        [0, 6000, 0],
-        [2000, 6000, 0],
-      ],
-    });
-    const profile = await s.call('draw_rectangle', { corner: [0, 6000, 0], side_a: [0, 100, 0], side_b: [0, 0, 100] });
-    const swept = await s.call('follow_me', { profile: profile.created.faces[0]!.id, path: path.created.edges });
-    expect(swept.changed).toBe(true);
-    expect(swept.created.faces.length).toBeGreaterThanOrEqual(5);
-    expect(await s.fail('follow_me', { profile: 12345, path: path.created.edges })).toMatch(/no face 12345/);
+    // Sweep: a 100 mm square profile standing at the start of a 2 m path along X, once through
+    // `sweep` and once through its deprecated name `follow_me`, with equal results.
+    const areas: Record<string, number[]> = {};
+    for (const [name, y] of [
+      ['sweep', 6000],
+      ['follow_me', 8000],
+    ] as const) {
+      const path = await s.call('draw_lines', {
+        points: [
+          [0, y, 0],
+          [2000, y, 0],
+        ],
+      });
+      const profile = await s.call('draw_rectangle', { corner: [0, y, 0], side_a: [0, 100, 0], side_b: [0, 0, 100] });
+      const swept = await s.call(name, { profile: profile.created.faces[0]!.id, path: path.created.edges });
+      expect(swept.changed, name).toBe(true);
+      expect(swept.created.faces.length, name).toBeGreaterThanOrEqual(5);
+      expect(s.history.undoLabel, name).toBe('Sweep');
+      areas[name] = swept.created.faces.map((f) => f.area);
+      expect(await s.fail(name, { profile: 12345, path: path.created.edges })).toMatch(/no face 12345/);
+    }
+    expect(areas.follow_me).toEqual(areas.sweep);
   });
 
   it('a target with nothing in it is an error', async () => {
@@ -589,6 +599,7 @@ describe('the tool list', () => {
       'draw_arc',
       'push_pull',
       'offset',
+      'sweep',
       'follow_me',
       'move',
       'rotate',
@@ -607,6 +618,20 @@ describe('the tool list', () => {
       'capture_view',
     ]);
     for (const tool of AGENT_TOOLS) expect(tool.description.length, tool.name).toBeGreaterThan(20);
+  });
+
+  it('Both names are summarised as Sweep in the assistant pane', () => {
+    for (const name of ['sweep', 'follow_me'])
+      expect(describeCall(name, { profile: 3, path: [4, 5] }, (mm) => `${mm}mm`)).toBe('Sweep: face 3 along 2 edges');
+  });
+
+  it('Old name is marked: follow_me is a deprecated copy of sweep, listed right after it', () => {
+    const sweep = AGENT_TOOLS.find((t) => t.name === 'sweep')!;
+    const old = AGENT_TOOLS.find((t) => t.name === 'follow_me')!;
+    expect(AGENT_TOOLS.indexOf(old)).toBe(AGENT_TOOLS.indexOf(sweep) + 1);
+    expect(old.input_schema).toEqual(sweep.input_schema);
+    expect(old.description.startsWith('Deprecated: use `sweep`.')).toBe(true);
+    expect(sweep.description).not.toMatch(/deprecated/i);
   });
 
   it('every schema is an object with no extra properties and only supported keywords', () => {

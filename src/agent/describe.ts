@@ -43,8 +43,9 @@ export function describeCall(name: string, input: unknown, format: (mm: number) 
       return `Push/pull face ${id('face')} by ${format(num('distance') ?? 0)}`;
     case 'offset':
       return `Offset face ${id('face')} by ${format(num('distance') ?? 0)}`;
+    case 'sweep':
     case 'follow_me':
-      return `Follow Me: face ${id('profile')} along ${plural(Array.isArray(i.path) ? i.path.length : 0, 'edge')}`;
+      return `Sweep: face ${id('profile')} along ${plural(Array.isArray(i.path) ? i.path.length : 0, 'edge')}`;
     case 'move':
       return `${i.copy || (num('copies') ?? 1) > 1 ? 'Copy' : 'Move'} ${target(i)} by ${length(vec('vector'))}${times(i)}`;
     case 'rotate':

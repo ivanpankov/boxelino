@@ -311,14 +311,14 @@ export class ModelApi {
   }
 
   /** Sweeps a profile face along a chain of edges. */
-  followMe(profileFaceId: number, pathEdgeIds: number[]): EditReport {
+  sweep(profileFaceId: number, pathEdgeIds: number[]): EditReport {
     this.face(profileFaceId);
     pathEdgeIds.forEach((id) => this.edge(id));
-    return this.edit('Follow Me', (e) => {
+    return this.edit('Sweep', (e) => {
       const path = pathEdgeIds.map((id) => e.edges.get(id)!);
       if (!sweep(e, e.faces.get(profileFaceId)!, path))
         throw new ToolError(
-          'Follow Me needs the path to be one chain of connected edges, starting at a corner of the profile, roughly perpendicular to it',
+          'Sweep needs the path to be one chain of connected edges, starting at a corner of the profile, roughly perpendicular to it',
         );
     });
   }
