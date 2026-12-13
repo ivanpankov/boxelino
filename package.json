@@ -32,6 +32,7 @@
     "guide:screenshots": "node scripts/guide-screenshots.mjs",
     "check:a11y": "node scripts/a11y-check.mjs",
     "check:site": "node scripts/check-site.mjs",
+    "check:sweep": "node scripts/check-sweep.mjs",
     "desktop:shell": "node electron/build.mjs",
     "desktop": "npm run build && npm run desktop:shell && node electron/run.mjs",
     "desktop:build": "npm run build && npm run desktop:shell && electron-builder"
