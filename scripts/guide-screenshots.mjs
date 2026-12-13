@@ -318,7 +318,7 @@ const SCENES = [
     },
   },
   {
-    name: 'follow-me',
+    name: 'sweep',
     async draw({ click, hover, park, key, tool, enter, zoomExtents, counts, picture }) {
       const height = 400;
       await key('l');
@@ -339,13 +339,13 @@ const SCENES = [
       await click([1000, 0, height]);
       await click([2000, 750, height], { shift: true });
       await park();
-      await picture('follow-me-before', { viewOnly: true });
-      await tool('Follow Me');
+      await picture('sweep-before', { viewOnly: true });
+      await tool('Sweep');
       await click([0, -60, height + 60]);
       await key(' ');
       await key('Escape');
       await park();
-      await picture('follow-me-after', { viewOnly: true });
+      await picture('sweep-after', { viewOnly: true });
     },
   },
   {

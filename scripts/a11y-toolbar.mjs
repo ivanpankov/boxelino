@@ -4,7 +4,7 @@ import { focusPageStart, mouse, press, settle, waitFor } from './a11y-cdp.mjs';
 /** The tool buttons in palette order, with "|" for a separator. */
 const ALL =
   'Select, Line, Eraser, |, Rectangle, Circle, Polygon, Arc, |, Push/Pull, Move, Rotate, Align, Scale, Fillet, |, ' +
-  'Offset, Follow Me, Tape Measure, Protractor, Section Plane, |, Dimension, Text, |, Paint Bucket, |, Orbit, Pan, Zoom';
+  'Offset, Sweep, Tape Measure, Protractor, Section Plane, |, Dimension, Text, |, Paint Bucket, |, Orbit, Pan, Zoom';
 const NAMES = ALL.split(', ').filter((name) => name !== '|');
 /** The palette without these buttons, its separators as they are with every group still there. */
 const without = (...gone) =>
@@ -152,7 +152,7 @@ export async function toolbarChecks({ browser, check, checkNames, axTree, menu, 
   );
 
   // ------------------------------------------------ empty groups
-  await toggle('Offset', 'Follow Me', 'Tape Measure', 'Protractor', 'Section Plane', 'Dimension', 'Text');
+  await toggle('Offset', 'Sweep', 'Tape Measure', 'Protractor', 'Section Plane', 'Dimension', 'Text');
   let shown = await palette();
   check(
     'With the construction and annotation tools hidden, one separator stands between Fillet and Paint Bucket (Hide a whole group)',
@@ -350,7 +350,7 @@ export async function toolbarChecks({ browser, check, checkNames, axTree, menu, 
 
   // ------------------------------------------------ remembered
   await open();
-  await toggle('Offset', 'Follow Me');
+  await toggle('Offset', 'Sweep');
   await close();
   // A hidden button is out of the Tab order and out of what assistive technology gets.
   await focusPageStart(browser);
@@ -368,7 +368,7 @@ export async function toolbarChecks({ browser, check, checkNames, axTree, menu, 
   const reported = tree.filter((n) => n.role?.value === 'button' && n.name?.value === 'Offset').length;
   check(
     'A hidden palette button is out of the Tab order and the accessibility tree',
-    stops.join() === NAMES.filter((n) => n !== 'Offset' && n !== 'Follow Me').join() && reported === 0,
+    stops.join() === NAMES.filter((n) => n !== 'Offset' && n !== 'Sweep').join() && reported === 0,
     `${stops.join(', ')}; buttons named Offset: ${reported}`,
   );
   await focusPageStart(browser);
@@ -379,8 +379,8 @@ export async function toolbarChecks({ browser, check, checkNames, axTree, menu, 
   const boxesAfter = await unticked();
   await close();
   check(
-    'After a reload the palette is still without Offset and Follow Me (Reload)',
-    reloaded === without('Offset', 'Follow Me') && boxesAfter === 'Offset, Follow Me',
+    'After a reload the palette is still without Offset and Sweep (Reload)',
+    reloaded === without('Offset', 'Sweep') && boxesAfter === 'Offset, Sweep',
     `${reloaded}\nunticked: ${boxesAfter}`,
   );
 
