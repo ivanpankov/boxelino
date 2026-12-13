@@ -27,7 +27,7 @@ current ones.
 | Scale | `S` |
 | Fillet | `I` |
 | Offset | `F` |
-| Follow Me | `W` |
+| Sweep | `W` |
 | Tape Measure | `T` |
 | Protractor | `K` |
 | Dimension | `D` |

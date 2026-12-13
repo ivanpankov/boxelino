@@ -10,7 +10,7 @@ import { orderChain } from './offset';
 /** How closely the profile must be perpendicular to the first path segment (|cos| of the angle between the profile normal and the segment). */
 const PERPENDICULAR = 0.9;
 
-export interface FollowMeResult {
+export interface SweepResult {
   faces: Face[];
 }
 
@@ -25,7 +25,7 @@ export interface FollowMeResult {
  * The profile plane must contain a path vertex (an end of an open path) and be roughly
  * perpendicular to the path there. Returns null, changing nothing, when it is not.
  */
-export function followMe(entities: Entities, profile: Face, pathEdges: readonly Edge[]): FollowMeResult | null {
+export function sweep(entities: Entities, profile: Face, pathEdges: readonly Edge[]): SweepResult | null {
   const chain = orderChain(pathEdges);
   if (!chain || chain.vertices.length < 2) return null;
 
@@ -111,7 +111,7 @@ export function followMe(entities: Entities, profile: Face, pathEdges: readonly 
     if (soft && !edge.soft) entities.setEdgeFlags(edge, true, edge.hidden);
   };
 
-  const result: FollowMeResult = { faces: [] };
+  const result: SweepResult = { faces: [] };
   const handedness = Math.sign(normal.dot(dirs[0]!));
   const profileLoopEdges = loops.map(profileEdges);
 

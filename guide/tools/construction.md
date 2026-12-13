@@ -1,5 +1,5 @@
 ---
-description: "Offset, Follow Me, Tape Measure, Protractor and Section Plane in Boxelino, and how guides help you place things exactly."
+description: "Offset, Sweep, Tape Measure, Protractor and Section Plane in Boxelino, and how guides help you place things exactly."
 ---
 
 # Construction tools
@@ -18,7 +18,7 @@ an offset that would collapse the shape stops short of that.
 
 Type another distance right afterwards to replace it, or double-click another face to repeat it.
 
-## Follow Me
+## Sweep
 
 Key: `W`
 
@@ -26,7 +26,7 @@ Sweeps a flat shape along a path: a pipe, a moulding or a turned shape.
 
 1. Draw the path, and a face at one end of it, upright to the path.
 2. Select the path's edges.
-3. Choose **Follow Me** and click the face.
+3. Choose **Sweep** and click the face.
 
 Before: the path is selected, and a circle stands upright at its end.
 

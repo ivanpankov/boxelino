@@ -29,6 +29,17 @@ describe('toolbar layout', () => {
     expect(JSON.parse(prefs.get(KEY)!)).toEqual(['followMe']);
   });
 
+  it('keeps hiding the Sweep button a person hid under its earlier name (stored id followMe)', () => {
+    const { prefs } = new MemoryPlatform();
+    prefs.set(KEY, '["followMe"]');
+    const tools = Object.values(createTools()).flat();
+    const sweep = tools.find((t) => t.label === 'Sweep')!;
+    const layout = new ToolbarLayout(prefs, IDS);
+    expect(sweep.id).toBe('followMe');
+    expect(layout.isShown(sweep.id)).toBe(false);
+    expect(tools.filter((t) => !layout.isShown(t.id)).map((t) => t.label)).toEqual(['Sweep']);
+  });
+
   it('never hides Select, whether asked to or stored (Select cannot be hidden)', () => {
     const { prefs } = new MemoryPlatform();
     const layout = new ToolbarLayout(prefs, IDS);

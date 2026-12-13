@@ -74,7 +74,7 @@ src/
     ops/             addEdge, findFaces, regions, splitEdge, erase, cleanup, edgeFlags,
                      addPolyline, pushPull, reverseFace, mergeCoplanar, refitPlane,
                      transform, transformCurve, autoFold, copy, insertGeometry, offset,
-                     fillet, filletMath, filletCorner, followMe, group, component, moveNode, paint, query, triangulate, section, smooth
+                     fillet, filletMath, filletCorner, sweep, group, component, moveNode, paint, query, triangulate, section, smooth
   commands/          Command (DiffCommand, CompoundCommand, SnapshotCommand), History
   input/             InputManager, Keymap, ModifierTracker, CtrlTap, thresholds, vcbKeys, types
   render/            Viewport, CameraController, ModelRenderer, ContainerGeometry, Overlay,

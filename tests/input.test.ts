@@ -7,6 +7,7 @@ import { routeKey } from '../src/input/vcbKeys';
 import { type CommandId, type KeyCombo, Keymap, comboLabel, commandsFor } from '../src/input/Keymap';
 import { type KeyTarget, comboOf, keyStaysLocal, routeKeyPress } from '../src/input/InputManager';
 import type { ToolAction, VcbKey } from '../src/input/types';
+import { MemoryPlatform } from '../src/io/platform/MemoryPlatform';
 import { createTools } from '../src/tools/catalog';
 import { ToolManager } from '../src/tools/ToolManager';
 import { P, World } from './helpers';
@@ -304,6 +305,20 @@ describe('keymap', () => {
     expect(manager.command('tool:line')).toBe(true);
     expect(manager.active?.id).toBe('line');
     expect(manager.command('undo')).toBe(false);
+  });
+
+  it('keeps a key stored under the tool\u2019s earlier id working: tool:followMe activates Sweep', () => {
+    const { prefs } = new MemoryPlatform();
+    prefs.set('boxelino.keymap', JSON.stringify({ 'tool:followMe': [{ key: 'j' }] }));
+    const keymap = new Keymap(commandsFor(all), prefs);
+    const { press } = typist(keymap);
+    expect(press({ key: 'j' }).did).toEqual(['tool:followMe']);
+    expect(press({ key: 'w' })).toEqual({ used: false, did: [] });
+
+    const manager = new ToolManager({ setLeftDragMode: () => {} } as never, new World().ctx);
+    for (const t of all) manager.register(t);
+    expect(manager.command('tool:followMe')).toBe(true);
+    expect(manager.active?.label).toBe('Sweep');
   });
 
   it('refuses digits and measurement characters, and explains why', () => {

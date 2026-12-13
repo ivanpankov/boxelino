@@ -5,7 +5,7 @@ import { Entities } from '../src/core/Entities';
 import type { Face } from '../src/core/Face';
 import { addEdge } from '../src/core/ops/addEdge';
 import { addPolyline } from '../src/core/ops/addPolyline';
-import { followMe } from '../src/core/ops/followMe';
+import { sweep } from '../src/core/ops/sweep';
 
 const P = (x: number, y: number, z = 0) => new Vector3(x, y, z);
 
@@ -30,7 +30,7 @@ function volume(e: Entities): number {
   return v;
 }
 
-describe('followMe', () => {
+describe('sweep', () => {
   it('sweeps a circle along an L path into a closed solid', () => {
     const e = new Entities();
     // Path: along +x, then up +z. Circle profile in the plane x = 0 at the path start.
@@ -43,7 +43,7 @@ describe('followMe', () => {
     const profile = [...e.faces.values()][0]!;
     expect(profile.normal.x).not.toBe(0);
 
-    const result = followMe(e, profile, pathEdges);
+    const result = sweep(e, profile, pathEdges);
     expect(result).not.toBeNull();
     expect(solid(e)).toBe(true);
     expect(e.faces.has(profile.id)).toBe(false);
@@ -61,7 +61,7 @@ describe('followMe', () => {
       P(0, 50 * Math.cos((i / 8) * Math.PI * 2), 50 * Math.sin((i / 8) * Math.PI * 2)),
     );
     addPolyline(e, ring, { closed: true, curve: { kind: 'circle', center: P(0, 0), normal: P(1, 0), radius: 50 } });
-    followMe(e, [...e.faces.values()][0]!, path);
+    sweep(e, [...e.faces.values()][0]!, path);
     const lengthwise = [...e.edges.values()].filter(
       (x) => x.faces.size > 0 && Math.abs(x.start.position.x - x.end.position.x) > 1000,
     );
@@ -79,7 +79,7 @@ describe('followMe', () => {
     if (f) e.removeFace(f); // the floor is not part of the path
     addPolyline(e, [P(0, 0, 0), P(0, 100, 0), P(0, 100, 100), P(0, 0, 100)], { closed: true });
     const profile = [...e.faces.values()].find((x) => Math.abs(x.normal.x) > 0.9)!;
-    const result = followMe(e, profile, path);
+    const result = sweep(e, profile, path);
     expect(result).not.toBeNull();
     expect(e.faces.has(profile.id)).toBe(false);
     // Four sides of four faces each, and no caps: a closed ring.
@@ -103,7 +103,7 @@ describe('followMe', () => {
     // Profile in the plane y = 0 (containing the z axis), a rectangle from the path vertex at (R, 0, 0).
     addPolyline(e, [P(R, 0, 0), P(R - 200, 0, 0), P(R - 200, 0, 300), P(R, 0, 300)], { closed: true });
     const profile = [...e.faces.values()].find((x) => Math.abs(x.normal.y) > 0.9)!;
-    const result = followMe(e, profile, edges);
+    const result = sweep(e, profile, edges);
     expect(result).not.toBeNull();
     expect(solid(e)).toBe(true);
     expect(result!.faces).toHaveLength(N * 4);
@@ -132,7 +132,7 @@ describe('followMe', () => {
         const { e, path, profile } = frame();
         const order = [...path.slice(shift), ...path.slice(0, shift)];
         if (reversed) order.reverse();
-        expect(followMe(e, profile, order)).not.toBeNull();
+        expect(sweep(e, profile, order)).not.toBeNull();
         expect(solid(e)).toBe(true);
         expect(volume(e)).toBeCloseTo((3000 ** 2 - 2800 ** 2) * 100, -3);
       }
@@ -146,7 +146,7 @@ describe('followMe', () => {
       const path = [...e.edges.values()];
       if (reversed) path.reverse();
       addPolyline(e, [P(0, -50, 50), P(0, 50, 50), P(0, 50, 150), P(0, -50, 150)], { closed: true });
-      const result = followMe(e, [...e.faces.values()][0]!, path)!;
+      const result = sweep(e, [...e.faces.values()][0]!, path)!;
       // Started from the far end, the sweep would run 1000 inside the path and stop short of it.
       const xs = result.faces.flatMap((f) => f.outer.map((v) => v.position.x));
       expect(Math.max(...xs)).toBeCloseTo(2050);
@@ -156,7 +156,7 @@ describe('followMe', () => {
 
   it('removes the profile outline that the sweep moved away from', () => {
     const { e, path, profile } = frame();
-    followMe(e, profile, path);
+    sweep(e, profile, path);
     // The first section moved onto the mitre plane: only the path is left loose.
     expect(loose(e)).toHaveLength(path.length);
     expect(loose(e).every((edge) => path.includes(edge))).toBe(true);
@@ -169,7 +169,7 @@ describe('followMe', () => {
     const path = [...e.edges.values()];
     // In the plane x = z / 10 through the path's start: leaning, but well within the limit.
     addPolyline(e, [P(5, -50, 50), P(5, 50, 50), P(15, 50, 150), P(15, -50, 150)], { closed: true });
-    expect(followMe(e, [...e.faces.values()][0]!, path)).not.toBeNull();
+    expect(sweep(e, [...e.faces.values()][0]!, path)).not.toBeNull();
     expect(loose(e)).toEqual(path);
     expect(solid(e)).toBe(true);
     expect([...e.vertices.values()].every((v) => v.edges.size > 0)).toBe(true);
@@ -180,7 +180,7 @@ describe('followMe', () => {
     // A flap hanging from the profile's top edge, which the sweep leaves behind.
     addPolyline(e, [P(0, 0, 150), P(-200, 0, 150), P(-200, 100, 150), P(0, 100, 150)], { closed: false });
     const flap = [...e.faces.values()].find((f) => f !== profile)!;
-    followMe(e, profile, path);
+    sweep(e, profile, path);
     expect(e.faces.has(flap.id)).toBe(true);
     for (let i = 0; i < flap.outer.length; i++) {
       expect(e.edgeBetween(flap.outer[i]!, flap.outer[(i + 1) % flap.outer.length]!)).toBeDefined();
@@ -199,7 +199,7 @@ describe('followMe', () => {
       const path = [...e.edges.values()].filter(along);
       expect(path).toHaveLength(5);
 
-      const result = followMe(e, profile, [...path.slice(shift), ...path.slice(0, shift)])!;
+      const result = sweep(e, profile, [...path.slice(shift), ...path.slice(0, shift)])!;
       expect(result.faces).toHaveLength(16);
       expect(solid(e)).toBe(true);
       expect(volume(e)).toBeCloseTo((3000 ** 2 - 2800 ** 2) * 100, -3);
@@ -214,7 +214,7 @@ describe('followMe', () => {
     for (const f of [...e.faces.values()]) e.removeFace(f);
     const path = [...e.edges.values()];
     addPolyline(e, [P(1500, 0, 50), P(1500, 100, 50), P(1500, 100, 150), P(1500, 0, 150)], { closed: true });
-    const result = followMe(e, [...e.faces.values()][0]!, path)!;
+    const result = sweep(e, [...e.faces.values()][0]!, path)!;
     // Five segments: the side holding the profile is swept in two halves.
     expect(result.faces).toHaveLength(5 * 4);
     expect(solid(e)).toBe(true);
@@ -233,7 +233,7 @@ describe('followMe', () => {
     const path = [...e.edges.values()].filter((edge) => edge.curveId === edges[0]!.curveId);
     expect(path).toHaveLength(4);
     addPolyline(e, [P(0, -50, -50), P(0, 50, -50), P(0, 50, 50), P(0, -50, 50)], { closed: true });
-    const result = followMe(e, [...e.faces.values()][0]!, path)!;
+    const result = sweep(e, [...e.faces.values()][0]!, path)!;
     expect(result.faces).toHaveLength(3 * 4 + 2);
     // The rings at the two corners of the arc are soft, and those at the ends are not.
     const rings = [...e.edges.values()].filter(
@@ -254,7 +254,7 @@ describe('followMe', () => {
     addPolyline(e2, [P(0, 0, 0), P(0, 0, 200), P(300, 0, 200), P(300, 0, 0)], { closed: true });
     const flat = [...e2.faces.values()][0]!;
     const before = e2.faces.size;
-    expect(followMe(e2, flat, path2)).toBeNull();
+    expect(sweep(e2, flat, path2)).toBeNull();
     expect(e2.faces.size).toBe(before);
     expect(path.length).toBe(1);
   });

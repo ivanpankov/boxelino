@@ -9,7 +9,7 @@ import type { Model } from '../core/Model';
 import { addPolyline } from '../core/ops/addPolyline';
 import { applyFillet, DEFAULT_SEGMENTS, MESSAGES, planFillet } from '../core/ops/fillet';
 import { applyCorner, planCorner } from '../core/ops/filletCorner';
-import { followMe } from '../core/ops/followMe';
+import { sweep } from '../core/ops/sweep';
 import { offset } from '../core/ops/offset';
 import { paintFaces } from '../core/ops/paint';
 import { pushPull } from '../core/ops/pushPull';
@@ -316,7 +316,7 @@ export class ModelApi {
     pathEdgeIds.forEach((id) => this.edge(id));
     return this.edit('Follow Me', (e) => {
       const path = pathEdgeIds.map((id) => e.edges.get(id)!);
-      if (!followMe(e, e.faces.get(profileFaceId)!, path))
+      if (!sweep(e, e.faces.get(profileFaceId)!, path))
         throw new ToolError(
           'Follow Me needs the path to be one chain of connected edges, starting at a corner of the profile, roughly perpendicular to it',
         );
