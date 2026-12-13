@@ -2,7 +2,7 @@
 // built guide, and by the tests that keep the app's link to it in step.
 
 /** The site's address, with its closing slash. The app is published below it, in `app/`. */
-export const SITE_URL = 'https://ivanpankov.github.io/boxelino/';
+export const SITE_URL = 'https://boxelino.com/';
 
 /** The path the site is served under: `/` on a domain of its own, a folder on a project page. */
 export const BASE = new URL(SITE_URL).pathname;

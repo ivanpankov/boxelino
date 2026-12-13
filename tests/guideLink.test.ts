@@ -7,7 +7,7 @@ describe('opening the user guide', () => {
     const opened: unknown[][] = [];
     openGuide({ open: (...args: unknown[]) => (opened.push(args), null) });
     expect(opened).toEqual([[GUIDE_URL, '_blank', 'noopener']]);
-    expect(GUIDE_URL).toBe('https://ivanpankov.github.io/boxelino/');
+    expect(GUIDE_URL).toBe('https://boxelino.com/');
   });
 
   it('is the address the guide is built for', () => {

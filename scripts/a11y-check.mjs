@@ -12,7 +12,6 @@ import { readFileSync } from 'node:fs';
 import { forcedColorChecks, uiScaleChecks } from './a11y-display.mjs';
 import { guideChecks } from './a11y-guide.mjs';
 import { keyboardChecks, mouseChecks } from './a11y-keyboard.mjs';
-import { moveNoticeChecks } from './a11y-movenotice.mjs';
 import { motionChecks } from './a11y-motion.mjs';
 import { nameChecks } from './a11y-names.mjs';
 import { submenuChecks } from './a11y-submenu.mjs';
@@ -298,12 +297,6 @@ const SECTIONS = [
       await updateChecks({ browser, check, checkNames, serverUrl, theme });
       await updateChecks({ browser, check, checkNames, serverUrl, theme, scale: 200, fitOnly: true });
     },
-  },
-  {
-    id: 'move-notice',
-    title: 'Notice about the move',
-    ownSite: true,
-    run: ({ check, checkNames }) => moveNoticeChecks({ check, checkNames }),
   },
   {
     id: 'guide',

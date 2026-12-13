@@ -6,9 +6,9 @@
 
 A browser-based push/pull 3D modeller built with three.js.
 
-- **[Open Boxelino](https://ivanpankov.github.io/boxelino/app/)** in your browser, with nothing to
+- **[Open Boxelino](https://boxelino.com/app/)** in your browser, with nothing to
   install. It needs a mouse and a keyboard.
-- **[User guide](https://ivanpankov.github.io/boxelino/):** from a first box to every tool and
+- **[User guide](https://boxelino.com/):** from a first box to every tool and
   keyboard shortcut. Its pages are in [guide/](guide/index.md).
 
 ## Develop

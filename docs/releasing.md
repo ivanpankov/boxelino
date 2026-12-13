@@ -59,6 +59,15 @@ With the GitHub CLI: `gh release create vX.Y.Z --title "Boxelino X.Y.Z" --notes-
 - Open the release page and check that the six files are there, the release is marked Latest, and the links in the guide work.
 - From the second release that has an updater onwards, install the previous version and try Help → Check for Updates… against the new release. Installs of 1.1.0 and older have no updater and install the first updating version by hand.
 
+## The website's address
+
+The site is published on its own domain, **boxelino.com**, by the Pages workflow. Two things keep it there:
+
+- the repository's **Settings → Pages → Custom domain** must stay `boxelino.com` with **Enforce HTTPS** on, and `guide/public/CNAME` must not be removed, or each deploy would forget the domain;
+- while that domain is set, GitHub redirects the old `ivanpankov.github.io/boxelino/` addresses to the same page on boxelino.com with a permanent (301) redirect, so old links keep working.
+
+The domain's DNS is at Cloudflare: the apex `A` and `AAAA` records and a `www` `CNAME` point at GitHub Pages, set to **DNS only** (grey cloud), and the mail records for support@boxelino.com are separate and must not be touched. The address is written once for the guide and the checks, in `guide/.vitepress/site.ts`, and once for the app's Help → User Guide, in `src/app/guide.ts`; a test checks that they agree.
+
 ## Trying an update without a release
 
 To see a real update on Windows before releasing, build two copies of the app that cannot touch a real Boxelino, and serve the newer one from your own computer:

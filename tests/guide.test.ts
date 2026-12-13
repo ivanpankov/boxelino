@@ -224,6 +224,20 @@ describe('tutorials', () => {
   });
 });
 
+describe('the move to boxelino.com', () => {
+  it('is explained where the guide says where data is kept', () => {
+    const page = plain(read('files.md'));
+    expect(page).toContain('The site moved to boxelino.com');
+    expect(page).toContain('starts without the preferences, autosaved work, recent files and API key');
+    expect(page).toContain('what it kept can no longer be reached');
+    expect(page).toContain('Work you saved as a `.boxe` file opens as before');
+  });
+
+  it('keeps the domain: a CNAME file names it', () => {
+    expect(readFileSync(join(GUIDE, 'public/CNAME'), 'utf8').trim()).toBe('boxelino.com');
+  });
+});
+
 describe('front page', () => {
   const front = read('index.md');
 

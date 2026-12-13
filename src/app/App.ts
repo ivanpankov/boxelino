@@ -15,7 +15,6 @@ import { Picker } from '../render/Picker';
 import { Viewport } from '../render/Viewport';
 import { createTools, type PaletteGroup, paletteGroups } from '../tools/catalog';
 import { AssistantSettings } from './AssistantSettings';
-import { showMoveNotice } from './MoveNotice';
 import { UpdateSettings } from './UpdateSettings';
 import { Updates } from './Updates';
 import { PaintState } from './PaintState';
@@ -444,12 +443,8 @@ export class App {
     this.syncBridge();
     this.assistantSettings.onChange(() => this.syncBridge());
     this.doc.watchClose();
-    // The start-up update check and the notice about the move wait for the restore question, so only one
-    // dialog is up at a time.
-    void this.recoverAutosave().finally(() => {
-      void this.updates?.checkAtStart();
-      void showMoveNotice(window.location.hostname, platform.prefs, (message) => messageDialog(message));
-    });
+    // The start-up update check waits for the restore question, so only one dialog is up at a time.
+    void this.recoverAutosave().finally(() => void this.updates?.checkAtStart());
     this.tools.onSwitch = () => this.clearToolDisplay();
     this.tools.onChange = (tool) => this.onToolChanged(tool);
     this.tools.activate('select');

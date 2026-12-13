@@ -91,3 +91,11 @@ a copy of Boxelino at another address does not see them. Your saved `.boxe` file
 wherever you put them.
 
 The [desktop app](./desktop-app.md) keeps its own.
+
+::: warning The site moved to boxelino.com
+Before the move the app was at `ivanpankov.github.io`. At **boxelino.com** it starts without the
+preferences, autosaved work, recent files and API key kept for the old address, because a browser
+keeps them for one address only. The old address now leads to the new one, so what it kept can no
+longer be reached. Work you saved as a `.boxe` file opens as before; work that was never saved as a
+file is left behind.
+:::

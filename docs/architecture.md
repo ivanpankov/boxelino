@@ -1,6 +1,6 @@
 # Boxelino — Architecture
 
-How Boxelino is built: the technical reference for working on the code. What the app does for the person using it is described in the [user guide](https://ivanpankov.github.io/boxelino/), whose pages are in [guide/](../guide/index.md).
+How Boxelino is built: the technical reference for working on the code. What the app does for the person using it is described in the [user guide](https://boxelino.com/), whose pages are in [guide/](../guide/index.md).
 
 ## Vision and non-goals
 

@@ -1,5 +1,5 @@
 /** The published user guide: the same address from the published app, the dev server and the desktop app. */
-export const GUIDE_URL = 'https://ivanpankov.github.io/boxelino/';
+export const GUIDE_URL = 'https://boxelino.com/';
 
 /**
  * Opens the user guide in a new tab, so the model and its undo history stay where they are. The new

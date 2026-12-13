@@ -166,7 +166,7 @@ export async function keyboardChecks({ browser, check }) {
     'Help → User Guide by keyboard: Enter asks for the guide in a new tab without an opener, and the keys are the shortcuts again',
     guide.role === 'menuitem' &&
       guide.name === 'User Guide' &&
-      JSON.stringify(asked) === JSON.stringify([['https://ivanpankov.github.io/boxelino/', '_blank', 'noopener']]) &&
+      JSON.stringify(asked) === JSON.stringify([['https://boxelino.com/', '_blank', 'noopener']]) &&
       a.tag === 'BODY',
     `${describe(guide)}; asked: ${JSON.stringify(asked)}; focus after: ${describe(a)}`,
   );

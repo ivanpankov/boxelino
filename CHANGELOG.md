@@ -4,6 +4,22 @@ Boxelino follows [Semantic Versioning](https://semver.org/): a major version for
 saved `.boxe` files or how people work, a minor version for new features, a patch version for fixes.
 The version lives in `package.json` and is shown in Help → About. Newest first.
 
+## 1.4.0 - 2026-12-13
+
+Boxelino moves to its own address, boxelino.com.
+
+- The guide and the app are now at **https://boxelino.com/** (the app at https://boxelino.com/app/).
+  The old addresses at `ivanpankov.github.io/boxelino/` lead to the same pages with a permanent
+  redirect, so links to them keep working. Help → User Guide, the README and the docs use the new
+  address.
+- **Your browser data does not move with the app.** A browser keeps preferences, autosaved work,
+  recent files and an entered API key for one address only, so the app at boxelino.com starts without
+  them, and the old address now only redirects, so what it kept can no longer be reached. Work saved
+  as a `.boxe` file opens as before; work that was never saved as a file is left behind. The guide
+  says so where it explains where data is kept.
+- The notice the app showed at the old address before the move is gone.
+- The desktop app is not affected, apart from Help → User Guide opening the new address.
+
 ## 1.3.0 - 2026-12-13
 
 The guide becomes a fuller website, easier to find and to share.
