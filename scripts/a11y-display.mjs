@@ -308,8 +308,13 @@ export async function uiScaleChecks({ browser, check, chooseScale, reopen, theme
     browser,
     Array.from({ length: 10 }, (_, i) => `model-${i + 1}.boxe`),
   );
-  await evaluate(`document.querySelector('#menu-title-file').focus()`);
-  await waitFor(browser, `document.querySelector('.menu-item[aria-haspopup="menu"]')?.disabled === false`);
+  // The list is read when focus comes into the menu from outside: Tab in from the start of the page, as a person does.
+  await focusPageStart(browser);
+  await press(browser, 'Tab');
+  await waitFor(browser, `document.querySelector('.menu-item[aria-haspopup="menu"]')?.disabled === false`, {
+    required: true,
+    what: 'Recent to list the ten files',
+  });
   await evaluate(`document.querySelector('.menu-item[aria-haspopup="menu"]').click()`);
   await settle(browser);
   await shot(browser, `${theme}-scale-200-recent`);
