@@ -334,6 +334,55 @@ export async function keyboardChecks({ browser, check }) {
     [tab, other, shown].map(describe).join(' → '),
   );
 
+  // The buttons beside the tabs: Update and Rename are icons, reached in turn and used by key.
+  await press(browser, 'Tab');
+  const sceneAdd = await at();
+  await press(browser, 'Tab');
+  const sceneUpdate = await at();
+  await press(browser, 'Tab');
+  const sceneRename = await at();
+  const looksFocused = sceneRename.outline !== 'none';
+  await press(browser, 'Enter');
+  await waitFor(browser, `!!document.querySelector('.scene-rename input')`, { timeout: 2000 });
+  const sceneField = await at();
+  const sceneName = await evaluate(`document.querySelector('.scene-rename input').value`);
+  await evaluate(`document.querySelector('.scene-rename input').value = ${JSON.stringify(`${sceneName} (renamed)`)}`);
+  await press(browser, 'Enter');
+  await waitFor(browser, `!document.querySelector('.scene-rename input')`, { timeout: 2000 });
+  const afterSceneRename = await at();
+  const sceneRenamed = await evaluate(`document.querySelector('.scene-tab.active').textContent`);
+  await press(browser, 'z', { ctrl: true });
+  await settle(browser);
+  check(
+    'Scene buttons: Tab reaches Add, Update and Rename in turn (Update and Rename are icons named "Update scene" and "Rename scene" with a visible focus), Enter on Rename opens the name field, and Enter in it renames and returns the focus to Rename',
+    sceneAdd.name === 'Add scene' &&
+      sceneUpdate.name === 'Update scene' &&
+      sceneRename.name === 'Rename scene' &&
+      looksFocused &&
+      sceneField.name === 'Scene name' &&
+      sceneRenamed === `${sceneName} (renamed)` &&
+      afterSceneRename.name === 'Rename scene' &&
+      (await evaluate(`document.querySelector('.scene-tab.active').textContent`)) === sceneName,
+    [sceneAdd, sceneUpdate, sceneRename, sceneField, afterSceneRename].map(describe).join(' → ') + ` / ${sceneRenamed}`,
+  );
+
+  // Enter on the current tab deselects it: the view stays, and the buttons for the current scene go away.
+  await evaluate(`document.querySelector('.scene-tab.active').focus()`);
+  const viewBeforeDeselect = await cube();
+  const activeTitle = await evaluate(`document.querySelector('.scene-tab.active').title`);
+  await press(browser, 'Enter');
+  await waitFor(browser, `!document.querySelector('.scene-tab.active')`, { timeout: 2000 });
+  const afterDeselect = await at();
+  check(
+    'Scene tabs: Enter on the current tab deselects it, with the focus kept, the view unchanged and no Update or Rename button left',
+    activeTitle.startsWith('Deselect the scene') &&
+      afterDeselect.role === 'tab' &&
+      afterDeselect.selected === 'false' &&
+      (await cube()) === viewBeforeDeselect &&
+      (await evaluate(`!document.querySelector('.scene-tabs [aria-label="Update scene"]')`)),
+    `${activeTitle} → ${describe(afterDeselect)}`,
+  );
+
   // ------------------------------------------------ materials
   await fromStart();
   const swatch = await tabTo((x) => x.role === 'option', 'the Materials list');

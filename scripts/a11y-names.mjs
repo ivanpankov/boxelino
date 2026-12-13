@@ -66,6 +66,17 @@ export async function nameChecks({ browser, check, checkNames, axTree, menu }) {
   await clickButton('Front'); // a current scene shows its buttons
   await settle(browser);
   await checkNames(browser, 'With a current scene');
+  tree = await nodes();
+  const sceneButtons = named(tree, 'button');
+  const sceneIconText = await evaluate(
+    `['Update scene', 'Rename scene'].map((n) => document.querySelector('.scene-tabs [aria-label="' + n + '"]')?.textContent ?? null)`,
+  );
+  check(
+    'With a current scene the strip has buttons named "Update scene" and "Rename scene", drawn as icons with no text (Scene strip buttons)',
+    ['Update scene', 'Rename scene'].every((n) => sceneButtons.includes(n)) &&
+      sceneIconText.every((text) => text === ''),
+    JSON.stringify(sceneIconText),
+  );
   await clickButton('Textures'); // the texture library
   await waitFor(browser, `document.querySelectorAll('.texture-swatch').length > 0`, { timeout: 3000 });
   tree = await nodes();

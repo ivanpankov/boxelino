@@ -369,6 +369,10 @@ export class App {
         this.viewCube.setParallel(cam.mode === 'parallel');
         this.refreshPanels();
       },
+      deselect: () => {
+        this.scenes.deselect();
+        this.sceneTabs.refresh();
+      },
       add: () => void this.scenes.add(),
       update: (id) => void this.scenes.update(id),
       rename: (id, name) => void this.scenes.rename(id, name),

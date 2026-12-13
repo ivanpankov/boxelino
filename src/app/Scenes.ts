@@ -63,6 +63,11 @@ export class SceneController {
     return ok ? id : null;
   }
 
+  /** Leaves the current scene: Update, Rename and Delete no longer apply, and the view stays as it is. */
+  deselect(): void {
+    this.current = null;
+  }
+
   /** Replaces a scene's view with the current one, keeping its name. */
   update(id: number): boolean {
     const scene = this.scenes.find((s) => s.id === id);

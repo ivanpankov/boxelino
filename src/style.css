@@ -287,6 +287,18 @@ button {
 .scene-button:hover {
   border-color: var(--accent);
 }
+/* A button drawn as an icon: a little narrower than one with a word, and its icon centred. */
+.scene-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: calc(var(--hit-size) + 4px);
+  padding: 0;
+}
+.scene-icon svg {
+  width: 18px;
+  height: 18px;
+}
 .scene-tab.active {
   color: var(--accent-text);
   border-color: var(--accent);

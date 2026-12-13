@@ -55,9 +55,11 @@ without changing the cut.
 Scenes remember views of your model, shown as tabs at the top left of the 3D view.
 
 - **+** saves the current view as a new scene.
-- Click a tab to go back to it.
-- With a scene current, **Update** saves the view into it again, **Rename** names it, **◀ ▶** move
-  it among the tabs and **✕** removes it.
+- Click a tab to go back to it. Click the current tab again to deselect it: the view stays as it is
+  and the buttons below go away.
+- With a scene current, the circular arrow (**Update scene**) saves the view into it again, the
+  pencil (**Rename scene**) names it, **◀ ▶** move it among the tabs and **✕** removes it. Hover a
+  button to see what it does.
 
 A scene remembers the camera and projection, the style, the hidden tags, the active section planes
 and the sun. Each change to the scenes is an undo step; going to a scene is not.

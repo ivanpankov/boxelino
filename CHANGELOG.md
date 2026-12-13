@@ -4,6 +4,15 @@ Boxelino follows [Semantic Versioning](https://semver.org/): a major version for
 saved `.boxe` files or how people work, a minor version for new features, a patch version for fixes.
 The version lives in `package.json` and is shown in Help → About. Newest first.
 
+## 1.2.1 (unreleased)
+
+- In the scene strip, the Update and Rename buttons are now icons (a circular arrow and a pencil),
+  like the other buttons beside them. They keep their tooltips and are named “Update scene” and
+  “Rename scene” for screen readers.
+- A scene can now be deselected: click the current scene's tab again (or press Enter or Space on
+  it). The view stays as it is and the Update, Rename, Move and Delete buttons go away until you
+  pick a scene.
+
 ## 1.2.0 - 2026-12-12
 
 The Windows desktop app can update itself.

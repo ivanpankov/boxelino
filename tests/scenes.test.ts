@@ -213,4 +213,15 @@ describe('scene tab strip', () => {
     expect(scenes.current).toBeNull();
     expect(describeScenes(scenes.scenes, scenes.current)).toEqual([{ id: b, name: 'Scene 2', current: false }]);
   });
+
+  it('deselects the current scene without touching the scenes or the view', () => {
+    const { scenes } = setup();
+    const a = scenes.add()!;
+    scenes.add();
+    scenes.apply(a, false);
+    scenes.deselect();
+    expect(scenes.current).toBeNull();
+    expect(scenes.scenes).toHaveLength(2);
+    expect(describeScenes(scenes.scenes, scenes.current).some((t) => t.current)).toBe(false);
+  });
 });

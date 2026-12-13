@@ -1,10 +1,13 @@
 import { focusedKeyIn, keepingFocus, releaseFocus } from './focus';
+import { ICON_RENAME, ICON_UPDATE, svgIcon } from './icons';
 import { type SceneTab, sceneTabStop } from './panels/viewModels';
 import { onRovingKeys, rovingAction } from './rovingFocus';
 
 export interface SceneTabsHost {
   tabs(): SceneTab[];
   apply(id: number): void;
+  /** Leaves the current scene without changing the view. */
+  deselect(): void;
   add(): void;
   update(id: number): void;
   rename(id: number, name: string): void;
@@ -14,7 +17,8 @@ export interface SceneTabsHost {
 
 /**
  * The scene tab strip above the viewport: one tab per scene (click to show it), and
- * buttons to add a scene and to update, rename, move or delete the current one. Hidden actions
+ * buttons to add a scene and to update, rename, move or delete the current one. Clicking the
+ * current tab again deselects it, which hides those buttons and leaves the view as it is. Hidden actions
  * stay reachable without hovering: they are plain buttons, shown while a scene is current.
  * By keyboard the tabs are one Tab stop: the arrows move between them, and only Enter or Space
  * show a scene, so that arrowing along does not move the camera.
@@ -55,7 +59,11 @@ export class SceneTabs {
     list.hidden = tabs.length === 0;
     list.append(
       ...tabs.map((tab) => {
-        const b = this.button(tab.name, `Show the scene “${tab.name}”`, () => this.host.apply(tab.id));
+        const b = this.button(
+          tab.name,
+          tab.current ? `Deselect the scene “${tab.name}”` : `Show the scene “${tab.name}”`,
+          () => (tab.current ? this.host.deselect() : this.host.apply(tab.id)),
+        );
         b.classList.add('scene-tab');
         b.setAttribute('role', 'tab');
         b.setAttribute('aria-selected', String(tab.current));
@@ -74,8 +82,14 @@ export class SceneTabs {
     items.push(this.button('+', 'Add a scene from the current view', () => this.host.add(), 'Add scene'));
     if (current) {
       items.push(
-        this.button('Update', `Save the current view into “${current.name}”`, () => this.host.update(current.id)),
-        this.button('Rename', `Rename “${current.name}”`, () => this.startRename(current)),
+        this.button(
+          '',
+          `Save the current view into “${current.name}”`,
+          () => this.host.update(current.id),
+          'Update scene',
+          ICON_UPDATE,
+        ),
+        this.button('', `Rename “${current.name}”`, () => this.startRename(current), 'Rename scene', ICON_RENAME),
         this.button('◀', 'Move this scene left', () => this.host.move(current.id, -1), 'Move scene left'),
         this.button('▶', 'Move this scene right', () => this.host.move(current.id, 1), 'Move scene right'),
         this.button('✕', `Delete “${current.name}”`, () => this.host.remove(current.id), 'Delete scene'),
@@ -112,12 +126,13 @@ export class SceneTabs {
     input.select();
   }
 
-  /** `name`: for a button whose label is a sign. */
-  private button(label: string, title: string, onClick: () => void, name?: string): HTMLButtonElement {
+  /** `name`: for a button whose label is a sign. `icon`: a drawing from icons.ts instead of the label, which needs a `name`. */
+  private button(label: string, title: string, onClick: () => void, name?: string, icon?: string): HTMLButtonElement {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'scene-button';
-    b.textContent = label;
+    b.className = icon ? 'scene-button scene-icon' : 'scene-button';
+    if (icon) b.appendChild(svgIcon(icon));
+    else b.textContent = label;
     b.title = title;
     if (name) b.setAttribute('aria-label', name);
     b.addEventListener('click', () => {

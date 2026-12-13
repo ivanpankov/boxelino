@@ -28,6 +28,12 @@ export const ICON_EXTENTS =
 export const ICON_UNDO = '<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>';
 export const ICON_REDO = '<path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>';
 
+/** An open ring with an arrowhead: update a scene with the current view. Unlike the Undo and Redo arrows it turns all the way round. */
+export const ICON_UPDATE = '<path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/>';
+
+/** A pencil: rename. */
+export const ICON_RENAME = '<path d="M4 20l1.2-4.4L16 4.8a2.1 2.1 0 0 1 3 3L8.4 18.8z"/><path d="M14 7l3 3"/>';
+
 /** Hidden geometry: a box whose back edges, normally unseen, are dashed. */
 export const ICON_HIDDEN_GEOMETRY =
   '<path d="M4 8h12v12H4zM4 8l4-4h12l-4 4M20 4v12l-4 4"/>' +
