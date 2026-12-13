@@ -4,7 +4,9 @@ Boxelino follows [Semantic Versioning](https://semver.org/): a major version for
 saved `.boxe` files or how people work, a minor version for new features, a patch version for fixes.
 The version lives in `package.json` and is shown in Help → About. Newest first.
 
-## 1.2.1 (unreleased)
+## 1.2.1 - 2026-12-13
+
+The scene strip gets icons and can be deselected.
 
 - In the scene strip, the Update and Rename buttons are now icons (a circular arrow and a pencil),
   like the other buttons beside them. They keep their tooltips and are named “Update scene” and
