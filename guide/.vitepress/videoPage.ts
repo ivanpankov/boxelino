@@ -1,4 +1,11 @@
-import type { MarkdownRenderer } from 'vitepress';
+/**
+ * The part of VitePress's Markdown renderer that this file uses. It is declared here so that the file,
+ * and the tests that import it, need none of the guide's own packages.
+ */
+export interface MarkdownRules {
+  core: { ruler: { before(before: string, name: string, rule: (state: { src: string }) => void): void } };
+}
+
 import { clockTime, videoAddress, type ListedVideo } from './videoList';
 
 /** Where the generated list goes: a line of this alone on the Videos page. */
@@ -44,7 +51,7 @@ export function videoListMarkdown(videos: readonly ListedVideo[]): string {
 }
 
 /** Puts the list in place of the marker on the Videos page, before the page is read as Markdown. */
-export function videoPage(md: MarkdownRenderer, videos: readonly ListedVideo[]): void {
+export function videoPage(md: MarkdownRules, videos: readonly ListedVideo[]): void {
   md.core.ruler.before('normalize', 'video_page', (state) => {
     state.src = state.src.replace(VIDEO_LIST_MARKER, () => videoListMarkdown(videos));
   });
