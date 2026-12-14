@@ -67,7 +67,7 @@ describe('edit contexts in the Select tool', () => {
     const { w, group } = worldWithGroup();
     const select = new SelectTool();
     w.use(select);
-    const manager = new ToolManager({ setLeftDragMode: () => {} } as never, w.ctx);
+    const manager = new ToolManager({ setLeftDragMode: () => {}, setTouchStyle: () => {} } as never, w.ctx);
     manager.register(select);
     manager.activate(select.id);
     w.model.setContext([group.id]);
@@ -86,7 +86,7 @@ describe('edit contexts in the Select tool', () => {
     const { w, group } = worldWithGroup();
     const select = new SelectTool();
     w.use(select);
-    const manager = new ToolManager({ setLeftDragMode: () => {} } as never, w.ctx);
+    const manager = new ToolManager({ setLeftDragMode: () => {}, setTouchStyle: () => {} } as never, w.ctx);
     manager.register(select);
     manager.register(new MoveTool());
     manager.activate(select.id);

@@ -24,6 +24,8 @@ export class SelectTool implements Tool {
   readonly label = 'Select';
   readonly shortcut = ' ';
   readonly cursor = 'default';
+  /** A finger drags the window and crossing selection. */
+  readonly touchStyle = 'drag';
   readonly icon = '<path d="M5 3l14 8-6.2 2L9.5 19.5z"/>';
   readonly pickFilter = EDGES_AND_FACES;
 

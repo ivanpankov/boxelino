@@ -162,6 +162,18 @@ export class TouchGestures {
     }
   }
 
+  /** Forgets every finger, as when the window loses the focus: ends what they were doing, clicking nothing. */
+  reset(): GestureIntent[] {
+    const out: GestureIntent[] = [];
+    const s = this.single;
+    if (s && !s.done) out.push(s.style === 'aim' ? { type: 'aimEnd' } : { type: 'abandon' });
+    if (this.multi?.view?.active) out.push({ type: 'viewEnd' });
+    this.contacts.clear();
+    this.single = null;
+    this.multi = null;
+    return out;
+  }
+
   /** Call while a finger rests: gives the long-press once it is due. */
   tick(time: number): GestureIntent[] {
     const s = this.single;
@@ -255,10 +267,7 @@ export class TouchGestures {
 
     this.multi = null;
     const tap =
-      !m.moved &&
-      !m.viewEver &&
-      m.lastDown - m.firstDown <= TAP_SPREAD_MS &&
-      e.time - m.firstDown <= TAP_MAX_MS;
+      !m.moved && !m.viewEver && m.lastDown - m.firstDown <= TAP_SPREAD_MS && e.time - m.firstDown <= TAP_MAX_MS;
     if (tap && m.maxCount === 2) out.push({ type: 'undo' });
     else if (tap && m.maxCount === 3) out.push({ type: 'redo' });
     return out;

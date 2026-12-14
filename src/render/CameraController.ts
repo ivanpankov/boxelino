@@ -27,7 +27,8 @@ export const DEFAULT_FOV = 35;
 export const MIN_DISTANCE = 2;
 export const MAX_DISTANCE = 2_000_000;
 export const MAX_ELEVATION = MathUtils.degToRad(89.99);
-const ORBIT_SPEED = 0.006; // radians per pixel
+/** Radians of orbit per pixel of drag. */
+export const ORBIT_SPEED = 0.006;
 const ANIMATION_MS = 250;
 
 const Z = new Vector3(0, 0, 1);

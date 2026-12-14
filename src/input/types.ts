@@ -70,6 +70,8 @@ export type ToolAction =
   | { type: 'toggleFromCenter' }
   | { type: 'toggleUniform' }
   | { type: 'cancel' }
+  /** Drop the operation in progress and nothing else: a second finger interrupted a drag. */
+  | { type: 'abandon' }
   | { type: 'finish' }
   | { type: 'repeatLast' }
   | { type: 'undo' }
@@ -102,12 +104,21 @@ export interface ViewZoomIntent {
   y: number;
 }
 
+/** A two-finger twist: turn the view about the vertical axis, around the point the gesture grabbed. */
+export interface ViewTwistIntent {
+  /** Radians, clockwise on screen. */
+  angle: number;
+}
+
 export interface InputHandler {
   orbit(i: ViewDragIntent): void;
   pan(i: ViewDragIntent): void;
   zoom(i: ViewZoomIntent): void;
+  twist(i: ViewTwistIntent): void;
   endViewGesture(): void;
   pointer(e: ToolPointerEvent): void;
+  /** No finger aims at the view any more (lifted, or a second finger came): take the snap marker off. */
+  aimEnded(): void;
   action(a: ToolAction): void;
   /** A key the keymap maps to a command (a tool or an action). Goes to the app only. */
   command(id: CommandId): void;

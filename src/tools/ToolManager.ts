@@ -39,6 +39,7 @@ export class ToolManager {
     this.current = next;
     next.activate(this.ctx);
     this.input.setLeftDragMode(next.navigation ?? null);
+    this.input.setTouchStyle(next.touchStyle ?? 'aim');
     this.onChange(next);
   }
 
@@ -57,6 +58,10 @@ export class ToolManager {
   }
 
   action(a: ToolAction): void {
+    if (a.type === 'abandon') {
+      this.abandon();
+      return;
+    }
     if (a.type === 'cancel') this.current?.cancel();
     this.current?.onAction?.(a);
   }

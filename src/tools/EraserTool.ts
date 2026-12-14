@@ -23,6 +23,8 @@ export class EraserTool implements Tool {
   readonly shortcut = 'e';
   readonly icon = '<path d="M3.5 16.5l9-9 6 6-6 6H7.5z"/><path d="M14 20.5h7"/>';
   readonly cursor = iconCursor(this.icon, 'not-allowed');
+  /** A finger swipes across the edges to erase. */
+  readonly touchStyle = 'drag';
   readonly pickFilter = EDGES_ONLY;
 
   private ctx: ToolContext | null = null;

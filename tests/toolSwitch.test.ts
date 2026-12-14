@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InputManager } from '../src/input/InputManager';
 import type { InputHandler, ToolPointerEvent } from '../src/input/types';
+import { createTools } from '../src/tools/catalog';
 import { ScaleTool } from '../src/tools/ScaleTool';
 import { ToolManager } from '../src/tools/ToolManager';
 import { P, World } from './helpers';
@@ -22,7 +23,7 @@ describe('switching tools', () => {
       setGrips(points, active);
     };
 
-    const manager = new ToolManager({ setLeftDragMode: () => {} } as never, w.ctx);
+    const manager = new ToolManager({ setLeftDragMode: () => {}, setTouchStyle: () => {} } as never, w.ctx);
     manager.onSwitch = () => log.push('clear');
     manager.onChange = () => log.push('changed');
     manager.register(new ScaleTool());
@@ -31,6 +32,26 @@ describe('switching tools', () => {
     expect(log[0]).toBe('clear');
     expect(log.at(-1)).toBe('changed');
     expect(w.overlay.grips.length).toBeGreaterThan(0);
+  });
+
+  it('tells the input how a finger works: Select drags, Line aims, Orbit moves the camera', () => {
+    const w = new World('top');
+    const set: string[] = [];
+    const input = {
+      setLeftDragMode: (mode: string | null) => set.push(`camera:${mode}`),
+      setTouchStyle: (style: string) => set.push(`touch:${style}`),
+    };
+    const manager = new ToolManager(input as never, w.ctx);
+    for (const tool of Object.values(createTools()).flat()) manager.register(tool);
+    const after = (id: string) => {
+      set.length = 0;
+      manager.activate(id);
+      return [...set];
+    };
+    expect(after('select')).toEqual(['camera:null', 'touch:drag']);
+    expect(after('line')).toEqual(['camera:null', 'touch:aim']);
+    expect(after('eraser')).toEqual(['camera:null', 'touch:drag']);
+    expect(after('orbit')).toEqual(['camera:orbit', 'touch:aim']);
   });
 });
 
@@ -49,6 +70,7 @@ describe('InputManager.hoverAgain', () => {
     const sent: ToolPointerEvent[] = [];
     const handler = {
       pointer: (e: ToolPointerEvent) => void sent.push(e),
+      aimEnded: () => {},
       action: () => {},
       vcb: () => {},
       vcbActive: () => false,

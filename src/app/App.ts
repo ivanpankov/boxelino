@@ -9,6 +9,7 @@ import { selectAllIds } from '../core/ops/query';
 import { InputManager } from '../input/InputManager';
 import { type CommandId, Keymap, commandsFor } from '../input/Keymap';
 import type { InputHandler, ToolAction, ToolPointerEvent } from '../input/types';
+import { ORBIT_SPEED } from '../render/CameraController';
 import { InferenceEngine, TRACK_DWELL_MS } from '../render/InferenceEngine';
 import { ModelRenderer } from '../render/ModelRenderer';
 import { Picker } from '../render/Picker';
@@ -1327,8 +1328,18 @@ export class App {
       this.viewport.camera.pan(i.dx, i.dy, i.startX, i.startY, i.begin);
     },
     zoom: (i) => this.viewport.camera.zoom(i.factor, i.x, i.y),
+    // A clockwise twist turns the model clockwise, so the camera goes the other way round: the
+    // opposite of a drag to the right. It turns about the point the gesture grabbed.
+    twist: (i) => {
+      this.hideSnap();
+      this.viewport.camera.orbit(-i.angle / ORBIT_SPEED, 0, 0, 0, false);
+    },
     endViewGesture: () => this.viewport.camera.endGesture(),
     pointer: (e) => this.dispatchPointer(e),
+    aimEnded: () => {
+      this.hideSnap();
+      this.viewport.requestRender();
+    },
     action: (a) => {
       if (a.type === 'undo') this.history.undo();
       else if (a.type === 'redo') this.history.redo();

@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  type ContactEvent,
-  type GestureIntent,
-  LONG_PRESS_MS,
-  TouchGestures,
-} from '../src/input/TouchGestures';
+import { type ContactEvent, type GestureIntent, LONG_PRESS_MS, TouchGestures } from '../src/input/TouchGestures';
 
 type Kind = ContactEvent['type'];
 
@@ -31,7 +26,8 @@ function pairAt(cx: number, cy: number, d: number, angle = 0) {
   ] as const;
 }
 
-const views = (out: GestureIntent[]) => out.filter((i): i is Extract<GestureIntent, { type: 'view' }> => i.type === 'view');
+const views = (out: GestureIntent[]) =>
+  out.filter((i): i is Extract<GestureIntent, { type: 'view' }> => i.type === 'view');
 
 describe('one finger aims and lifting clicks', () => {
   it('sends hover moves, then one click at the lift point', () => {
@@ -55,7 +51,9 @@ describe('one finger aims and lifting clicks', () => {
       send('down', i + 1, 100, 100, t);
       send('up', i + 1, 102, 101, t + 80);
     }
-    expect(out.filter((i) => i.type === 'click').map((i) => (i as { clickCount: number }).clickCount)).toEqual([1, 2, 3]);
+    expect(out.filter((i) => i.type === 'click').map((i) => (i as { clickCount: number }).clickCount)).toEqual([
+      1, 2, 3,
+    ]);
   });
 
   it('starts a new count when the lifts are far apart in time or place', () => {
@@ -66,7 +64,9 @@ describe('one finger aims and lifting clicks', () => {
     send('up', 2, 100, 100, 1050);
     send('down', 3, 300, 300, 1200);
     send('up', 3, 300, 300, 1250);
-    expect(out.filter((i) => i.type === 'click').map((i) => (i as { clickCount: number }).clickCount)).toEqual([1, 1, 1]);
+    expect(out.filter((i) => i.type === 'click').map((i) => (i as { clickCount: number }).clickCount)).toEqual([
+      1, 1, 1,
+    ]);
   });
 
   it('clicks nothing when the finger lifts outside the viewport', () => {
@@ -217,6 +217,27 @@ describe('a second finger ends a single finger', () => {
     expect(types().slice(before)).toEqual([]);
     send('down', 3, 100, 100, 1000);
     expect(types().at(-1)).toBe('aim');
+  });
+});
+
+describe('reset', () => {
+  it('ends an aim, a drag or a view gesture without a click, and starts afresh', () => {
+    const aim = rig();
+    aim.send('down', 1, 100, 100, 0);
+    expect(aim.g.reset()).toEqual([{ type: 'aimEnd' }]);
+    expect(aim.g.active).toBe(false);
+
+    const drag = rig('drag');
+    drag.send('down', 1, 100, 100, 0);
+    expect(drag.g.reset()).toEqual([{ type: 'abandon' }]);
+
+    const view = rig();
+    view.send('down', 1, 100, 100, 0);
+    view.send('down', 2, 200, 100, 10);
+    view.send('move', 2, 260, 100, 50);
+    expect(view.g.reset()).toEqual([{ type: 'viewEnd' }]);
+    view.send('up', 1, 100, 100, 100); // a finger the reset forgot gives nothing
+    expect(view.g.reset()).toEqual([]);
   });
 });
 

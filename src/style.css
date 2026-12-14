@@ -319,6 +319,10 @@ button {
   display: block;
   touch-action: none;
   outline: none;
+  /* A finger resting on the view aims: no system callout, no page text selected. */
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .statusbar {

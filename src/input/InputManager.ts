@@ -2,6 +2,7 @@ import { CtrlTap } from './CtrlTap';
 import { type CommandId, type KeyCombo, Keymap } from './Keymap';
 import { ModifierTracker } from './ModifierTracker';
 import { pointerKind, thresholdsFor } from './thresholds';
+import { type ContactEvent, type GestureIntent, TouchGestures, type TouchStyle } from './TouchGestures';
 import { routeKey } from './vcbKeys';
 import type { InputHandler, PointerKind, ToolPointerEvent, ViewMode } from './types';
 
@@ -17,15 +18,19 @@ const PINCH_WHEEL_SPEED = 0.01;
 
 type GestureKind = ViewMode | 'tool';
 
-interface Gesture {
-  kind: GestureKind;
-  pointerId: number;
-  pointerType: PointerKind;
+/** Where a camera drag started, and how far it has gone. */
+interface ViewDrag {
   startX: number;
   startY: number;
   lastX: number;
   lastY: number;
   begun: boolean;
+}
+
+interface Gesture extends ViewDrag {
+  kind: GestureKind;
+  pointerId: number;
+  pointerType: PointerKind;
   dragged: boolean;
 }
 
@@ -36,6 +41,13 @@ export class InputManager {
   private readonly abort = new AbortController();
   private leftDrag: ViewMode | null = null;
   private gesture: Gesture | null = null;
+  /** Fingers: read as gestures, apart from the mouse and pen. */
+  private readonly touch = new TouchGestures();
+  private touchStyle: TouchStyle = 'aim';
+  /** Where a finger aims, while one does. */
+  private touchAim: { x: number; y: number } | null = null;
+  /** A one-finger camera drag, with a camera tool active. */
+  private touchView: (ViewDrag & { mode: ViewMode }) | null = null;
   private suppressUntilAllUp = false;
   /** Whether the pointer was over the viewport at its last event: `last` is kept after it leaves. */
   private over = false;
@@ -77,6 +89,18 @@ export class InputManager {
   /** What a plain left-button drag does. `null` means it drives the active tool. */
   setLeftDragMode(mode: ViewMode | null): void {
     this.leftDrag = mode;
+    this.syncTouchStyle();
+  }
+
+  /** How a finger works with the active tool: it aims (hover, and the lift clicks), or it drags. */
+  setTouchStyle(style: TouchStyle): void {
+    this.touchStyle = style;
+    this.syncTouchStyle();
+  }
+
+  /** A camera tool drags the view with one finger, whatever the tool's own style. */
+  private syncTouchStyle(): void {
+    this.touch.setStyle(this.leftDrag !== null ? 'drag' : this.touchStyle);
   }
 
   /** Lets non-keyboard sources (v2 modifier bar) force a modifier flag. */
@@ -173,6 +197,7 @@ export class InputManager {
   }
 
   private onPointerDown = (e: PointerEvent): void => {
+    if (e.pointerType === 'touch') return this.onTouch(e, 'down');
     this.syncModifiers(e);
     if (e.altKey) this.altUsed = true;
     this.takeKeyboard();
@@ -224,6 +249,7 @@ export class InputManager {
   };
 
   private onPointerMove = (e: PointerEvent): void => {
+    if (e.pointerType === 'touch') return this.onTouch(e, 'move');
     this.syncModifiers(e);
     if (e.altKey) this.altUsed = true;
     const { x, y } = this.local(e);
@@ -252,15 +278,122 @@ export class InputManager {
       return;
     }
 
+    this.viewDragStep(g.kind, g, dx, dy);
+  };
+
+  /** One step of a camera drag by a camera tool or the middle button. */
+  private viewDragStep(mode: ViewMode, g: ViewDrag, dx: number, dy: number): void {
     const begin = !g.begun;
     g.begun = true;
     const intent = { dx, dy, startX: g.startX, startY: g.startY, begin };
-    if (g.kind === 'orbit') this.handler.orbit(intent);
-    else if (g.kind === 'pan') this.handler.pan(intent);
+    if (mode === 'orbit') this.handler.orbit(intent);
+    else if (mode === 'pan') this.handler.pan(intent);
     else this.handler.zoom({ factor: Math.exp(-dy * ORBIT_ZOOM_DRAG_SPEED), x: g.startX, y: g.startY });
-  };
+  }
+
+  // ------------------------------------------------------------------ touch
+
+  /** A finger on the viewport: read by the gesture recognizer, never by the mouse path. */
+  private onTouch(e: PointerEvent, type: ContactEvent['type']): void {
+    this.syncModifiers(e);
+    const { x, y } = this.local(e);
+    if (type === 'down') {
+      this.takeKeyboard();
+      e.preventDefault();
+      this.over = true;
+      try {
+        this.target.setPointerCapture(e.pointerId);
+      } catch {
+        /* capture can fail for synthetic events */
+      }
+    }
+    const intents = this.touch.handle({ type, id: e.pointerId, x, y, time: e.timeStamp, inside: this.contains(x, y) });
+    if (type === 'up' || type === 'cancel') {
+      try {
+        this.target.releasePointerCapture(e.pointerId);
+      } catch {
+        /* already released */
+      }
+    }
+    this.applyTouch(intents);
+  }
+
+  private applyTouch(intents: GestureIntent[]): void {
+    for (const i of intents) {
+      switch (i.type) {
+        case 'aim':
+          this.touchAim = { x: i.x, y: i.y };
+          this.last = { x: i.x, y: i.y, pointerType: 'touch' };
+          this.emitPointer('move', i.x, i.y, 'touch', { pressed: false, dragged: false, clickCount: 0 });
+          break;
+        case 'aimEnd':
+          this.touchAim = null;
+          this.handler.aimEnded();
+          break;
+        case 'click': {
+          // The lift is the click: a press and a release where the finger lifted.
+          this.last = { x: i.x, y: i.y, pointerType: 'touch' };
+          const pressed = { pressed: true, dragged: false, clickCount: i.clickCount };
+          this.emitPointer('down', i.x, i.y, 'touch', pressed);
+          if (i.clickCount === 2) this.emitPointer('doubleClick', i.x, i.y, 'touch', pressed);
+          this.emitPointer('up', i.x, i.y, 'touch', { pressed: false, dragged: false, clickCount: 0 });
+          break;
+        }
+        case 'press':
+          this.last = { x: i.x, y: i.y, pointerType: 'touch' };
+          if (this.leftDrag !== null) {
+            this.touchView = { mode: this.leftDrag, startX: i.x, startY: i.y, lastX: i.x, lastY: i.y, begun: false };
+          } else {
+            const pressed = { pressed: true, dragged: false, clickCount: i.clickCount };
+            this.emitPointer('down', i.x, i.y, 'touch', pressed);
+            if (i.clickCount === 2) this.emitPointer('doubleClick', i.x, i.y, 'touch', pressed);
+          }
+          break;
+        case 'drag': {
+          this.last = { x: i.x, y: i.y, pointerType: 'touch' };
+          const v = this.touchView;
+          if (v) {
+            const dx = i.x - v.lastX;
+            const dy = i.y - v.lastY;
+            v.lastX = i.x;
+            v.lastY = i.y;
+            this.viewDragStep(v.mode, v, dx, dy);
+          } else this.emitPointer('move', i.x, i.y, 'touch', { pressed: true, dragged: i.dragged, clickCount: 0 });
+          break;
+        }
+        case 'release':
+          if (this.touchView) this.endTouchView();
+          else this.emitPointer('up', i.x, i.y, 'touch', { pressed: false, dragged: i.dragged, clickCount: 0 });
+          break;
+        case 'abandon':
+          if (this.touchView) this.endTouchView();
+          else this.handler.action({ type: 'abandon' });
+          break;
+        case 'view':
+          this.handler.pan({ dx: i.dx, dy: i.dy, startX: i.startX, startY: i.startY, begin: i.begin });
+          if (i.zoom !== 1) this.handler.zoom({ factor: i.zoom, x: i.x, y: i.y });
+          if (i.twist !== 0) this.handler.twist({ angle: i.twist });
+          break;
+        case 'viewEnd':
+          this.handler.endViewGesture();
+          break;
+        case 'undo':
+        case 'redo':
+          this.handler.action({ type: i.type });
+          break;
+        default:
+          break; // a long-press: no tool has a context menu yet
+      }
+    }
+  }
+
+  private endTouchView(): void {
+    this.touchView = null;
+    this.handler.endViewGesture();
+  }
 
   private onPointerUp = (e: PointerEvent): void => {
+    if (e.pointerType === 'touch') return this.onTouch(e, 'up');
     this.syncModifiers(e);
     const g = this.gesture;
     let toolReleased = false;
@@ -289,6 +422,7 @@ export class InputManager {
   };
 
   private onPointerCancel = (e: PointerEvent): void => {
+    if (e.pointerType === 'touch') return this.onTouch(e, 'cancel');
     if (this.gesture?.pointerId === e.pointerId) this.cancelGesture();
     this.releasePointer(e.pointerId);
   };
@@ -324,6 +458,12 @@ export class InputManager {
   /** Re-emits a hover move so previews refresh when only a modifier changed. */
   private refreshHover(): void {
     if (!this.last) return;
+    if (this.last.pointerType === 'touch') {
+      // A finger hovers only while it aims.
+      const aim = this.touchAim;
+      if (aim) this.emitPointer('move', aim.x, aim.y, 'touch', { pressed: false, dragged: false, clickCount: 0 });
+      return;
+    }
     const { x, y, pointerType } = this.last;
     const g = this.gesture;
     if (g && g.kind !== 'tool') return;
@@ -391,6 +531,7 @@ export class InputManager {
     this.cancelGesture();
     this.pointers.clear();
     this.suppressUntilAllUp = false;
+    this.applyTouch(this.touch.reset());
   };
 }
 

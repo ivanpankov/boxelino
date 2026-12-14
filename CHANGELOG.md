@@ -6,8 +6,21 @@ The version lives in `package.json` and is shown in Help → About. Newest first
 
 ## 1.6.0 - Unreleased
 
-The deprecated tool name `follow_me` is removed, as 1.5.0 announced.
+Drawing and moving the view with your fingers on a touchscreen. The deprecated tool name `follow_me`
+is removed, as 1.5.0 announced.
 
+- On a touchscreen, a finger aims: while it touches the 3D view, the tool shows its preview and snaps
+  as it does under the mouse pointer, and lifting the finger clicks where it lifted. So each point of
+  a line, a rectangle, a push or a move is placed by touching, sliding onto the point and lifting.
+  Slide off the 3D view before lifting to click nothing.
+- With Select (window and crossing selection) and the Eraser (swiping across edges), a finger presses,
+  drags and releases as the mouse does.
+- Two fingers move the view: drag to pan, pinch to zoom, twist to turn the model about the vertical
+  axis. Dragging the view cube with one finger orbits, and with Orbit, Pan or Zoom chosen one finger
+  works the camera.
+- Moving the view with two fingers keeps what you are doing: a line goes on from its last point.
+- A quick tap with two fingers undoes and with three fingers redoes, where the system passes such a
+  tap on (Windows does).
 - For Claude Code and the in-app assistant, the tool `follow_me` is gone. Use `sweep`, which takes the
   same input and gives the same result. A call to `follow_me` now fails like a call to any unknown tool,
   and permissions you gave to `follow_me` no longer apply.

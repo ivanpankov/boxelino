@@ -2,6 +2,7 @@ import type { EntitySet } from '../app/EntitySet';
 import type { PaintState } from '../app/PaintState';
 import type { History } from '../commands/History';
 import type { Model } from '../core/Model';
+import type { TouchStyle } from '../input/TouchGestures';
 import type { ToolAction, ToolPointerEvent, ViewMode } from '../input/types';
 import type { CameraController } from '../render/CameraController';
 import type { EditPreview } from '../render/EditPreview';
@@ -54,6 +55,11 @@ export interface Tool {
   cursor: string;
   /** Set on camera tools: what a left-button drag does while the tool is active. */
   navigation?: ViewMode;
+  /**
+   * How a finger works with this tool. Left out, it aims: the touching finger hovers and lifting it
+   * clicks. `drag` makes it a press–drag–release, for tools whose gesture is a drag across the model.
+   */
+  touchStyle?: TouchStyle;
   /** What the app should pick under the pointer for this tool. Omit for tools that need no picking. */
   pickFilter?: PickFilter;
   /** Return a context to get inference (snapping) results on pointer events; null for none. */
