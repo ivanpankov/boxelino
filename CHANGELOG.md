@@ -4,6 +4,17 @@ Boxelino follows [Semantic Versioning](https://semver.org/): a major version for
 saved `.boxe` files or how people work, a minor version for new features, a patch version for fixes.
 The version lives in `package.json` and is shown in Help → About. Newest first.
 
+## 1.6.0 - Unreleased
+
+The deprecated tool name `follow_me` is removed, as 1.5.0 announced.
+
+- For Claude Code and the in-app assistant, the tool `follow_me` is gone. Use `sweep`, which takes the
+  same input and gives the same result. A call to `follow_me` now fails like a call to any unknown tool,
+  and permissions you gave to `follow_me` no longer apply.
+- The browser tab and the MCP bridge must be updated together: their tool lists differ from 1.5.0's, so
+  a 1.5.0 tab and a 1.6.0 bridge (or the other way round) refuse each other. Reload the tab and restart
+  Claude Code after updating.
+
 ## 1.5.0 - 2026-12-13
 
 Follow Me is now called Sweep, and the guide's front page cards are named for screen readers.

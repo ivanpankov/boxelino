@@ -281,13 +281,6 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
     run: runSweep,
   },
   {
-    // Kept for one release, so permissions and saved prompts that name it still work.
-    name: 'follow_me',
-    description: `Deprecated: use \`sweep\`. ${SWEEP_DESCRIPTION}`,
-    input_schema: SWEEP_SCHEMA,
-    run: runSweep,
-  },
-  {
     name: 'move',
     description: `Moves (or copies) entities by a vector (mm). Loose edges and faces stretch the geometry they are joined to; group them first to move them as one object. ${EDIT_REPORT}`,
     input_schema: object({ ...TARGET, vector: vector('How far to move (mm)'), ...ARRAY }, ['vector']),
