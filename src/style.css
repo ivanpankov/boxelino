@@ -358,6 +358,7 @@ button {
 }
 
 .statusbar {
+  position: relative; /* the keypad opens above the measurements box */
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -406,6 +407,39 @@ button {
   display: none;
 }
 
+/* The number keypad for the measurements box, above it at the right of the status bar. */
+.keypad {
+  position: absolute;
+  right: 12px;
+  bottom: 100%;
+  z-index: 10;
+  display: grid;
+  grid-template-columns: repeat(var(--keypad-columns, 5), minmax(var(--hit-size), 1fr));
+  gap: 4px;
+  margin-bottom: 6px;
+  padding: 6px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.25);
+}
+.keypad[hidden] {
+  display: none;
+}
+.keypad-key {
+  min-width: var(--hit-size);
+  min-height: var(--hit-size);
+  padding: 0 8px;
+  border: 1px solid var(--control-border);
+  border-radius: 6px;
+  background: var(--control-bg);
+  cursor: pointer;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 1.1em;
+}
+.keypad-key:hover {
+  background: var(--accent-soft);
+}
 .vcb {
   display: flex;
   align-items: stretch;

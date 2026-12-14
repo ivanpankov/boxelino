@@ -29,6 +29,10 @@ is removed, as 1.5.0 announced.
   Undo, Redo, Finish, Cancel, Delete, Select All and Deselect. With Select it offers Add, Toggle and
   Subtract, so a tap adds to the selection, toggles in or removes instead of replacing it. It shows on
   a tablet and as soon as a finger or pen has been used; View → Modifier Bar shows or hides it.
+- A number keypad for the measurements box: touch or pen the box and a keypad opens above it with the
+  digits, the decimal point, comma, minus, mm, cm and m, `s`, `x`, `/` and the brackets, Backspace and
+  Enter, so a value can be typed without the system keyboard. Esc or a tap elsewhere closes it. From the
+  keyboard, Tab to the box and press Enter or Space.
 - A Deselect command (Ctrl+Shift+A): clears the selection, and with nothing selected leaves the group
   being edited.
 - For Claude Code and the in-app assistant, the tool `follow_me` is gone. Use `sweep`, which takes the

@@ -95,6 +95,7 @@ import { SceneController } from './Scenes';
 import { SceneTabs } from '../ui/SceneTabs';
 import { DEFAULT_SUN, type Sun, cloneSun } from '../render/sun';
 import { DEFAULT_STYLE, STYLE_PRESETS, type Style } from '../render/Style';
+import { Keypad } from '../ui/Keypad';
 import { ModifierBar } from '../ui/ModifierBar';
 import { ViewBar } from '../ui/ViewBar';
 import { ViewCube } from '../ui/ViewCube';
@@ -329,6 +330,7 @@ export class App {
     );
     this.keymap.onChange(() => this.toolbar.refreshKeys());
     this.statusBar = new StatusBar(this.vcb);
+    new Keypad(this.vcb.element, this.statusBar.element, { key: (k) => this.handler.vcb(k) });
     this.viewBar = new ViewBar({
       undo: () => this.history.undo(),
       redo: () => this.history.redo(),

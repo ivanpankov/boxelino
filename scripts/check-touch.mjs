@@ -566,6 +566,99 @@ try {
     `loupe before ${aimingBefore}, after ${aimingAfter}`,
   );
 
+  // ------------------------------------------------------------- the keypad
+
+  const keypadOpen = () =>
+    browser.evaluate(`!!document.querySelector('.keypad') && !document.querySelector('.keypad').hidden`);
+  const keypadKeyCentre = (name) =>
+    browser.evaluate(
+      `(() => { const b = [...document.querySelectorAll('.keypad button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent) === ${JSON.stringify(name)}); const r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`,
+    );
+  const tapKeypad = async (name) => {
+    const at = await keypadKeyCentre(name);
+    await touch('touchStart', [at]);
+    await touch('touchEnd', []);
+    await settle(browser);
+  };
+  const vcbCentre = () =>
+    browser.evaluate(
+      `(() => { const r = document.querySelector('.vcb').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`,
+    );
+  const tapBox = async () => {
+    const at = await vcbCentre();
+    await touch('touchStart', [at]);
+    await touch('touchEnd', []);
+    await settle(browser);
+  };
+  const vcbText = () => browser.evaluate(`document.querySelector('.vcb-value').textContent`);
+
+  // A push of face A: lift on it, then the height is typed on the keypad.
+  await key('p');
+  await tapAt(a);
+  check('the keypad is closed until the box is tapped', !(await keypadOpen()));
+  await tapBox();
+  check('a touch on the measurements box opens the keypad', await keypadOpen());
+  if (shots) {
+    for (const theme of ['light', 'dark']) {
+      await browser.send('Emulation.setEmulatedMedia', {
+        features: [
+          { name: 'prefers-reduced-motion', value: 'reduce' },
+          { name: 'prefers-color-scheme', value: theme },
+        ],
+      });
+      await settle(browser, 3);
+      const r = await browser.evaluate(
+        `(() => { const k = document.querySelector('.keypad').getBoundingClientRect(); const s = document.querySelector('.statusbar').getBoundingClientRect(); return { x: k.x - 10, y: k.y - 10, width: k.width + 20, height: s.bottom - k.y + 10 }; })()`,
+      );
+      const { data } = await browser.send('Page.captureScreenshot', { format: 'png', clip: { ...r, scale: 2 } });
+      writeFileSync(join(shots, `keypad-${theme}.png`), Buffer.from(data, 'base64'));
+    }
+    await browser.send('Emulation.setEmulatedMedia', {
+      features: [
+        { name: 'prefers-reduced-motion', value: 'reduce' },
+        { name: 'prefers-color-scheme', value: 'light' },
+      ],
+    });
+    await settle(browser, 3);
+  }
+  const box = await browser.evaluate(
+    `(() => { const k = document.querySelector('.keypad').getBoundingClientRect(); const v = document.querySelector('.vcb').getBoundingClientRect(); return { keypadBottom: k.bottom, boxTop: v.top, right: k.right, boxRight: v.right }; })()`,
+  );
+  check(
+    'it sits above the box, at its right',
+    box.keypadBottom <= box.boxTop && box.right <= box.boxRight + 1,
+    JSON.stringify(box),
+  );
+  for (const name of ['2', 'Decimal point', '4']) await tapKeypad(name);
+  check('the keys type into the measurements box', (await vcbText()) === '2.4', await vcbText());
+  await tapKeypad('Backspace');
+  await tapKeypad('4');
+  check(
+    'no text field has the focus, so no system keyboard comes up',
+    await browser.evaluate(
+      `!['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName) && !document.activeElement?.isContentEditable`,
+    ),
+  );
+  await tapKeypad('Enter');
+  await settle(browser);
+  check('the keypad stays open after Enter, for the next value', await keypadOpen());
+  await tapButton('Select All');
+  // Three squares of 0.25 m² (A, B and A's copy) make 0.75 m²; face A pushed 2.4 m adds a top of 0.25 and four sides of 0.5 × 2.4.
+  const areaText = await panelText();
+  check(
+    'typing 2.4 and Enter on the keypad pushes the face 2.4 m (the total area is 5.8 m²)',
+    /5\.800\s*m²/.test(areaText),
+    areaText.replace(/\s+/g, ' ').slice(0, 100),
+  );
+  const outside = [view.x + view.width * 0.5, view.y + 80];
+  await touch('touchStart', [outside]);
+  await touch('touchEnd', []);
+  await settle(browser);
+  check('a tap anywhere else closes it', !(await keypadOpen()));
+  await tapBox();
+  await key('Escape');
+  check('...and Esc closes it too', !(await keypadOpen()));
+
   // -------------------------------------------------- a long-press selects no text
   await slide([centre], [centre], 1);
   await sleep(800); // holding still is the gesture itself

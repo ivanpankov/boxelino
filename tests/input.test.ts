@@ -196,7 +196,8 @@ describe('input boundary', () => {
    * text box, the dock's width handle, the Outliner, which drags its rows and cancels that drag
    * on Escape, and the roving-focus helper, through which the Outliner, scene tabs, Materials list
    * and menus move between their items with the arrow keys, and the update dialog, whose download
-   * box (not modal, so the browser does not close it on Escape) puts itself away on Escape.
+   * box (not modal, so the browser does not close it on Escape) puts itself away on Escape, and the keypad, which opens on a touch of the measurements box and closes
+   * on Escape or a press elsewhere.
    */
   const allowed = [
     'InputManager.ts',
@@ -207,6 +208,7 @@ describe('input boundary', () => {
     'OutlinerPanel.ts',
     'rovingFocus.ts',
     'UpdateDialog.ts',
+    'Keypad.ts',
   ];
   const offenders = (pattern: RegExp, allowPointerFiles: boolean): string[] =>
     files
