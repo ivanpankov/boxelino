@@ -13,6 +13,8 @@ is removed, as 1.5.0 announced.
   as it does under the mouse pointer, and lifting the finger clicks where it lifted. So each point of
   a line, a rectangle, a push or a move is placed by touching, sliding onto the point and lifting.
   Slide off the 3D view before lifting to click nothing.
+- While a finger aims, a round magnifier beside it shows what is under the fingertip at twice the
+  size, with the snap marker, so you can see the point you are about to place.
 - With Select (window and crossing selection) and the Eraser (swiping across edges), a finger presses,
   drags and releases as the mouse does.
 - Two fingers move the view: drag to pan, pinch to zoom, twist to turn the model about the vertical

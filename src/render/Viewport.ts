@@ -40,6 +40,11 @@ export class Viewport {
   onRender: () => void = () => {};
   /** Called when the canvas changes size (CSS px), for lines whose width is in pixels. */
   onResize: (width: number, height: number) => void = () => {};
+  /**
+   * Called right after each frame is drawn, in the same task, while the canvas still holds it: what
+   * copies part of the view (the loupe) reads it here.
+   */
+  onDrawn: () => void = () => {};
 
   private readonly themed: ((palette: Readonly<ViewportPalette>) => void)[] = [];
 
@@ -269,6 +274,7 @@ export class Viewport {
     this.renderer.clearDepth();
     this.renderer.render(this.overlay.scene, this.camera.camera);
     if (still) this.still.end();
+    this.onDrawn();
   }
 
   /**

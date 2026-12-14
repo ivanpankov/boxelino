@@ -14,6 +14,7 @@ import { InferenceEngine, TRACK_DWELL_MS } from '../render/InferenceEngine';
 import { ModelRenderer } from '../render/ModelRenderer';
 import { Picker } from '../render/Picker';
 import { Viewport } from '../render/Viewport';
+import { Loupe } from '../ui/Loupe';
 import { createTools, type PaletteGroup, paletteGroups } from '../tools/catalog';
 import { AssistantSettings } from './AssistantSettings';
 import { UpdateSettings } from './UpdateSettings';
@@ -145,6 +146,7 @@ export class App {
   private readonly doc: FileDocument;
 
   private readonly viewport: Viewport;
+  private readonly loupe = new Loupe();
   private readonly modelRenderer: ModelRenderer;
   private readonly picker: Picker;
   private readonly inference: InferenceEngine;
@@ -249,6 +251,10 @@ export class App {
     this.viewport.onResize = (w, h) => {
       this.modelRenderer.setResolution(w, h);
       this.viewport.requestRender();
+    };
+    viewportEl.appendChild(this.loupe.element);
+    this.viewport.onDrawn = () => {
+      if (this.loupe.shown) this.loupe.copy(this.viewport.canvas, this.viewport.pixelRatio);
     };
     const size = this.viewport.size;
     this.modelRenderer.setResolution(size.width, size.height);
@@ -611,6 +617,8 @@ export class App {
     if (!tool) return;
     const overlay = this.viewport.overlay;
 
+    // A finger that aims (touching, not pressing a drag) gets the loupe, as the finger hides the point.
+    if (e.pointerType === 'touch' && e.type === 'move' && !e.pressed) this.loupe.show(e.x, e.y, this.viewport.size);
     const enriched = enrichPointer(tool, e, this.picker, this.inference);
     if (tool.pickFilter) {
       overlay.setMarker(enriched.inference);
@@ -1338,6 +1346,7 @@ export class App {
     pointer: (e) => this.dispatchPointer(e),
     aimEnded: () => {
       this.hideSnap();
+      this.loupe.hide();
       this.viewport.requestRender();
     },
     action: (a) => {

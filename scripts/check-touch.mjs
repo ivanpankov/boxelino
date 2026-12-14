@@ -1,13 +1,20 @@
 // `npm run check:touch`: works the built app in headless Chromium with fingers (DevTools touch
 // emulation) and checks drawing by aim-and-lift and the camera gestures. Run `npm run build` first.
-// Set CHROME_PATH to use another Chromium.
+// Set CHROME_PATH to use another Chromium. With `-- --shots <folder>`, it saves pictures of the loupe
+// there, in the light and dark themes.
 //
 // What is under a place on the screen is read as a person reads it: a finger aims there with the Line
 // tool, and the snap tooltip names what is there ("On Face", "Endpoint"…) or nothing on empty ground;
 // the finger then slides off the 3D view and lifts, which clicks nothing. The view cube's turn shows the
 // camera's orientation.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { launch, serve, settle, sleep, waitFor } from './a11y-cdp.mjs';
 import { appActions } from './app-actions.mjs';
+
+const shotsAt = process.argv.indexOf('--shots');
+const shots = shotsAt > 0 ? process.argv[shotsAt + 1] : null;
+if (shots) mkdirSync(shots, { recursive: true });
 
 const SIZE = { width: 1200, height: 900 };
 let failed = 0;
@@ -132,6 +139,65 @@ try {
   await aimAndLift([c2[0] - 40, c2[1] - 30], c2);
   await counts(4, 1);
   check('a rectangle is drawn by two aim-and-lifts', true);
+
+  // ---------------------------------------------------------------- the loupe
+  /** The loupe as the page has it: shown, where, and how much of it holds pixels of the view. */
+  const loupe = () =>
+    browser.evaluate(`(() => {
+      const l = document.querySelector('.loupe');
+      if (!l || l.hidden) return { shown: false };
+      const r = l.getBoundingClientRect();
+      const data = l.getContext('2d').getImageData(0, 0, l.width, l.height).data;
+      let filled = 0;
+      for (let i = 3; i < data.length; i += 4) if (data[i] > 0) filled++;
+      return { shown: true, left: r.left, top: r.top, size: r.width, filled: filled / (data.length / 4) };
+    })()`);
+  // The rectangle's first corner is where that finger lifted: aim at it with the Line tool.
+  for (const theme of ['light', 'dark']) {
+    await browser.send('Emulation.setEmulatedMedia', {
+      features: [
+        { name: 'prefers-reduced-motion', value: 'reduce' },
+        { name: 'prefers-color-scheme', value: theme },
+      ],
+    });
+    await settle(browser, 3);
+    await key('l');
+    await slide([[c1[0] + 25, c1[1] + 20]], [c1], 4);
+    const l = await loupe();
+    const tip = await browser.evaluate(`document.querySelector('.overlay-tooltip')?.textContent`);
+    const clear =
+      l.shown &&
+      (c1[0] < l.left - 30 || c1[0] > l.left + l.size + 30 || c1[1] < l.top - 30 || c1[1] > l.top + l.size + 30);
+    check(
+      `${theme}: while a finger aims at a corner, the loupe shows the view beside it, clear of the finger`,
+      l.shown && l.filled > 0.9 && clear && tip === 'Endpoint',
+      `${JSON.stringify(l)}, tooltip ${tip}`,
+    );
+    if (shots && l.shown) {
+      const x = Math.max(0, Math.min(l.left, c1[0]) - 30);
+      const y = Math.max(0, Math.min(l.top, c1[1]) - 30);
+      const clip = {
+        x,
+        y,
+        width: Math.max(l.left + l.size, c1[0]) + 30 - x,
+        height: Math.max(l.top + l.size, c1[1]) + 30 - y,
+        scale: 2,
+      };
+      const { data } = await browser.send('Page.captureScreenshot', { format: 'png', clip });
+      writeFileSync(join(shots, `loupe-${theme}.png`), Buffer.from(data, 'base64'));
+    }
+    await touch('touchMove', [offView(c1[1])]);
+    await liftAll();
+    await key('Escape');
+    check(`${theme}: the loupe goes when the finger lifts`, !(await loupe()).shown);
+  }
+  await browser.send('Emulation.setEmulatedMedia', {
+    features: [
+      { name: 'prefers-reduced-motion', value: 'reduce' },
+      { name: 'prefers-color-scheme', value: 'light' },
+    ],
+  });
+  await counts(4, 1);
 
   // Push/Pull in two touches: lift on the face to take it, then aim up and lift.
   await key('p');
