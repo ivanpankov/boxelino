@@ -19,6 +19,7 @@ const SNAP = Math.PI / 12;
  */
 export class ProtractorTool implements Tool {
   readonly id = 'protractor';
+  readonly touchToggles = ['axisLocks', 'lockInference', 'noSnap'] as const;
   readonly label = 'Protractor';
   readonly shortcut = 'k';
   readonly icon =

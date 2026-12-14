@@ -20,7 +20,9 @@ import { AssistantSettings } from './AssistantSettings';
 import { UpdateSettings } from './UpdateSettings';
 import { Updates } from './Updates';
 import { PaintState } from './PaintState';
+import { deselect } from './deselect';
 import { materialsHost } from './materialsHost';
+import { ModifierBarVisibility } from './ModifierBarVisibility';
 import {
   componentIds,
   deletePlane,
@@ -93,6 +95,7 @@ import { SceneController } from './Scenes';
 import { SceneTabs } from '../ui/SceneTabs';
 import { DEFAULT_SUN, type Sun, cloneSun } from '../render/sun';
 import { DEFAULT_STYLE, STYLE_PRESETS, type Style } from '../render/Style';
+import { ModifierBar } from '../ui/ModifierBar';
 import { ViewBar } from '../ui/ViewBar';
 import { ViewCube } from '../ui/ViewCube';
 import type { Platform } from '../io/platform/Platform';
@@ -156,6 +159,8 @@ export class App {
   private readonly palette: PaletteGroup[];
   private readonly toolbarLayout: ToolbarLayout;
   private readonly viewBar: ViewBar;
+  private readonly modifierBar: ModifierBar;
+  private modifierBarVisibility!: ModifierBarVisibility;
   private readonly viewCube: ViewCube;
   private readonly statusBar: StatusBar;
   private readonly vcb = new MeasurementsBox();
@@ -333,6 +338,7 @@ export class App {
       setUnit: (u) => this.units.setUnit(u),
     });
     this.viewBar.setUnit(this.units.unit);
+    this.modifierBar = this.createModifierBar();
     // Changing the unit reformats what is shown; the geometry is untouched.
     this.units.onChange(() => {
       this.viewBar.setUnit(this.units.unit);
@@ -344,6 +350,7 @@ export class App {
       // Greyed out while an assistant turn holds the history.
       const h = this.history;
       this.viewBar.setHistory(h.canUndo ? h.undoLabel : null, h.canRedo ? h.redoLabel : null);
+      this.modifierBar.setHistory(h.canUndo ? h.undoLabel : null, h.canRedo ? h.redoLabel : null);
       this.refreshPanels();
       this.doc.refresh();
       this.autosave.touch();
@@ -355,6 +362,7 @@ export class App {
       this.refreshPanels();
     });
     this.selection.onChange(() => {
+      this.modifierBar.setHasSelection(this.selection.size > 0);
       this.showNewSelection();
       this.refreshPanels();
     });
@@ -410,6 +418,7 @@ export class App {
     root.append(
       menuBar.element,
       this.viewBar.element,
+      this.modifierBar.element,
       this.toolbar.element,
       viewportEl,
       dock,
@@ -456,6 +465,26 @@ export class App {
     this.tools.onChange = (tool) => this.onToolChanged(tool);
     this.tools.activate('select');
     this.viewport.requestRender();
+  }
+
+  /** The modifier bar, with the doors the keyboard goes through; it shows for touch (ModifierBarVisibility). */
+  private createModifierBar(): ModifierBar {
+    const bar = new ModifierBar({
+      setFlag: (flag, value) => this.input.setModifierOverride(flag, value),
+      action: (a) => this.handler.action(a),
+      command: (id) => this.runCommand(id),
+    });
+    const coarse = window.matchMedia?.('(pointer: coarse)');
+    const visibility = new ModifierBarVisibility(this.platform.prefs, () => coarse?.matches ?? false);
+    visibility.onChange = () => {
+      bar.setVisible(visibility.visible);
+      this.menuChanged();
+    };
+    coarse?.addEventListener?.('change', () => visibility.deviceChanged());
+    this.input.onTouchOrPenSeen = () => visibility.touchSeen();
+    this.modifierBarVisibility = visibility;
+    bar.setVisible(visibility.visible);
+    return bar;
   }
 
   private zoomExtents(): void {
@@ -582,6 +611,7 @@ export class App {
   private onToolChanged(tool: Tool | null): void {
     this.menuChanged();
     this.toolbar.setActive(tool?.id ?? null);
+    this.modifierBar.setTool(tool);
     this.viewport.canvas.style.cursor = tool?.cursor ?? 'default';
     this.syncToolText();
     // A resting mouse sends no event, so the new tool is told where it is.
@@ -604,6 +634,7 @@ export class App {
       this.shownVcbLabel = label;
       this.vcb.setLabel(label);
     }
+    this.modifierBar.refresh();
     const live = tool?.vcbValue?.() ?? '';
     if (live !== this.shownLive) {
       this.shownLive = live;
@@ -1125,6 +1156,10 @@ export class App {
       })),
       shadows: { on: () => this.sun.shadows, flip: () => this.applySun({ ...this.sun, shadows: !this.sun.shadows }) },
       assistant: { on: () => this.assistant?.open ?? false, flip: () => this.assistant?.toggle() },
+      modifierBar: {
+        on: () => this.modifierBar.visible,
+        flip: () => this.modifierBarVisibility.choose(!this.modifierBar.visible),
+      },
       zoomExtents: () => this.zoomExtents(),
       openGuide: () => openGuide(),
       showShortcuts: () => void shortcutSheet(describeShortcuts(this.keymap)),
@@ -1315,7 +1350,8 @@ export class App {
     if (id === 'cancel') {
       this.handler.vcb({ type: 'clear' });
       this.handler.action({ type: 'cancel' });
-    } else if (id === 'makeGroup') this.makeGroup();
+    } else if (id === 'deselect') deselect(this.selection, this.model);
+    else if (id === 'makeGroup') this.makeGroup();
     else if (id === 'explode') this.explodeSelection();
     else if (id === 'zoomExtents') this.zoomExtents();
     else if (id === 'toggleAssistant') {

@@ -17,6 +17,7 @@ const ALL: PickFilter = { vertices: true, edges: true, faces: true };
  */
 export class DimensionTool implements Tool {
   readonly id = 'dimension';
+  readonly touchToggles = ['lockInference', 'noSnap'] as const;
   readonly label = 'Dimension';
   readonly shortcut = 'd';
   readonly icon = '<path d="M4 8v8M20 8v8M4 12h16"/><path d="m7 10-3 2 3 2M17 10l3 2-3 2"/>';

@@ -3,6 +3,7 @@ import type { PaintState } from '../app/PaintState';
 import type { History } from '../commands/History';
 import type { Model } from '../core/Model';
 import type { TouchStyle } from '../input/TouchGestures';
+import type { TouchToggle } from '../input/touchToggles';
 import type { ToolAction, ToolPointerEvent, ViewMode } from '../input/types';
 import type { CameraController } from '../render/CameraController';
 import type { EditPreview } from '../render/EditPreview';
@@ -60,6 +61,13 @@ export interface Tool {
    * clicks. `drag` makes it a press–drag–release, for tools whose gesture is a drag across the model.
    */
   touchStyle?: TouchStyle;
+  /**
+   * The toggles the on-screen modifier bar shows with this tool (copy, locks, modes), each one a
+   * modifier flag or an action the tool reads. A keyboard sets them with held keys.
+   */
+  touchToggles?: readonly TouchToggle[];
+  /** Whether a toggle the tool keeps itself (one set by an action) is on, for the bar's button. */
+  toggleState?(id: string): boolean;
   /** What the app should pick under the pointer for this tool. Omit for tools that need no picking. */
   pickFilter?: PickFilter;
   /** Return a context to get inference (snapping) results on pointer events; null for none. */

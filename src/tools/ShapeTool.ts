@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import type { Face } from '../core/Face';
 import { drawingBasis, type Basis, type PlaneDef } from '../core/geometry';
+import type { TouchToggle } from '../input/touchToggles';
 import type { ToolAction, ToolPointerEvent } from '../input/types';
 import type { InferenceContext } from '../render/InferenceEngine';
 import type { PickFilter } from '../render/Picker';
@@ -22,6 +23,7 @@ export abstract class ShapeTool implements Tool {
   abstract readonly icon: string;
   shortcut?: string;
   readonly pickFilter = SHAPE_PICK_FILTER;
+  readonly touchToggles: readonly TouchToggle[] = ['axisLocks', 'lockInference', 'noSnap'];
   private iconPointer: string | undefined;
 
   /** Made on first use: a subclass's icon is not there yet while this class is built. */

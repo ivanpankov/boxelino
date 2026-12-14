@@ -12,6 +12,7 @@ import { readFileSync } from 'node:fs';
 import { forcedColorChecks, uiScaleChecks } from './a11y-display.mjs';
 import { guideChecks } from './a11y-guide.mjs';
 import { keyboardChecks, mouseChecks } from './a11y-keyboard.mjs';
+import { modifierBarChecks } from './a11y-modifierbar.mjs';
 import { motionChecks } from './a11y-motion.mjs';
 import { nameChecks } from './a11y-names.mjs';
 import { submenuChecks } from './a11y-submenu.mjs';
@@ -185,7 +186,7 @@ const FOCUSED = `(() => {
   const panel = el.closest('.panel');
   const region = el.closest('dialog') ? 'dialog'
     : panel ? 'panel ' + panel.querySelector('.panel-header').textContent
-    : ['menubar', 'viewbar', 'toolbar', 'viewcube', 'scene-tabs', 'assistant', 'statusbar', 'viewport']
+    : ['menubar', 'viewbar', 'modifierbar', 'toolbar', 'viewcube', 'scene-tabs', 'assistant', 'statusbar', 'viewport']
         .find((name) => el.closest('.' + name)) ?? 'elsewhere';
   const name = el.getAttribute('aria-label') || el.textContent.trim() || el.title || el.value || '';
   return { id: window.__a11yIds.get(el), region, what: el.tagName.toLowerCase() + ' ' + JSON.stringify(name.slice(0, 40)) };
@@ -270,6 +271,12 @@ const SECTIONS = [
     title: 'Customize Toolbar',
     run: ({ browser, check, checkNames }) =>
       toolbarChecks({ browser, check, checkNames, axTree, menu, reload: () => reload(browser) }),
+  },
+  {
+    id: 'modifierbar',
+    title: 'Modifier bar',
+    bothThemes: true,
+    run: ({ browser, check, checkNames }) => modifierBarChecks({ browser, check, checkNames, axTree, menu }),
   },
   { id: 'mouse', title: 'Mouse', run: ({ browser, check }) => mouseChecks({ browser, check }) },
   { id: 'motion', title: 'Reduced motion', run: ({ browser, check }) => motionChecks({ browser, check }) },

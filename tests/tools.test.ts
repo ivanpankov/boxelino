@@ -1,8 +1,13 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
+import { deselect } from '../src/app/deselect';
 import { addPolyline } from '../src/core/ops/addPolyline';
+import { Keymap, commandsFor } from '../src/input/Keymap';
+import { TOUCH_TOGGLES, controlsFor } from '../src/input/touchToggles';
+import { createTools } from '../src/tools/catalog';
+import { PolygonTool } from '../src/tools/PolygonTool';
 import { EraserTool } from '../src/tools/EraserTool';
 import { NO_SNAP_HINT } from '../src/tools/hints';
 import { LineTool } from '../src/tools/LineTool';
@@ -809,5 +814,93 @@ describe('Alt places freely: the status hints', () => {
     expect(tool.statusText()).toContain(NO_SNAP_HINT);
     w.click(P(0, 0));
     expect(tool.statusText()).toContain(NO_SNAP_HINT);
+  });
+});
+
+describe('touch toggles: what the modifier bar offers', () => {
+  const dir = join(import.meta.dirname, '../src/tools');
+  const tools = Object.values(createTools()).flat();
+
+  /** The source of a tool's class and of the classes it extends, where the tool reads its keys. */
+  function sourceOf(tool: object): string {
+    let text = '';
+    for (let c = tool.constructor; c && c.name && c.name !== 'Object'; c = Object.getPrototypeOf(c)) {
+      const path = join(dir, `${c.name}.ts`);
+      if (existsSync(path)) text += readFileSync(path, 'utf8');
+    }
+    return text;
+  }
+
+  const offered = (id: string) => tools.find((t) => t.id === id)?.touchToggles ?? [];
+
+  it('offers each tool only toggles that its modifiers or actions read', () => {
+    for (const tool of tools) {
+      const source = sourceOf(tool);
+      for (const control of controlsFor(tool.touchToggles)) {
+        if (control.kind === 'flag') {
+          // Inference reads Shift's lock and Alt's free placing for every tool that has an inference context.
+          const inferred = ['lockInference', 'noSnap'].includes(control.flag) && !!tool.inferenceContext;
+          const read = new RegExp(`\\.${control.flag}\\b`).test(source);
+          expect(inferred || read, `${tool.id} reads ${control.flag}`).toBe(true);
+        } else {
+          expect(source, `${tool.id} handles ${control.action.type}`).toContain(`'${control.action.type}'`);
+        }
+      }
+    }
+  });
+
+  it('offers the toggles the keys of each tool stand for', () => {
+    expect(offered('move')).toEqual(expect.arrayContaining(['copy', 'axisLocks', 'lockInference', 'noSnap']));
+    expect(offered('rotate')).toContain('copy');
+    expect(offered('pushpull')).toContain('copy');
+    expect(offered('scale')).toEqual(['fromCenter', 'uniform']);
+    expect(offered('polygon')).toContain('inscribed');
+    for (const id of ['line', 'arc', 'tape', 'protractor']) expect(offered(id), id).toContain('axisLocks');
+    expect(offered('align')).toContain('flip');
+    expect(offered('eraser')).toEqual(['eraserModes']);
+    expect(offered('paint')).toEqual(['paintModes']);
+    expect(offered('select')).toEqual(['selectModes']);
+  });
+
+  it('names each control once, so that a button is one thing', () => {
+    const ids = Object.values(TOUCH_TOGGLES)
+      .flat()
+      .map((c) => c.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('the polygon button follows the tool: inscribed after a Ctrl tap, until the next one', () => {
+    const w = new World('top');
+    const tool = new PolygonTool();
+    w.use(tool);
+    expect(tool.toggleState('inscribed')).toBe(false);
+    tool.onAction({ type: 'toggleFromCenter' });
+    expect(tool.toggleState('inscribed')).toBe(true);
+    tool.onAction({ type: 'toggleFromCenter' });
+    expect(tool.toggleState('inscribed')).toBe(false);
+  });
+});
+
+describe('Deselect', () => {
+  it('clears the selection, then, with nothing selected, leaves the group', () => {
+    const w = new World('top');
+    w.draw(P(0, 0), P(1000, 0), P(1000, 1000), P(0, 1000), P(0, 0));
+    w.selection.set(
+      w.edges.map((e) => e.id),
+      w.faces.map((f) => f.id),
+    );
+    const calls: string[] = [];
+    const model = { leave: () => void calls.push('leave') };
+    deselect(w.selection, model);
+    expect([w.selection.size, calls]).toEqual([0, []]);
+    deselect(w.selection, model);
+    expect(calls).toEqual(['leave']);
+  });
+
+  it('is a command with a key, that the Esc of the Select tool shares', () => {
+    const keymap = new Keymap(commandsFor([]));
+    expect(keymap.commands.map((c) => c.id)).toContain('deselect');
+    expect(keymap.lookup({ key: 'a', ctrl: true, shift: true })).toBe('deselect');
+    expect(keymap.lookup({ key: 'a', ctrl: true })).toBe('selectAll');
   });
 });

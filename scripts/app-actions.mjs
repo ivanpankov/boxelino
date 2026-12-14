@@ -195,5 +195,5 @@ export async function appActions(
     await counts(12, 6);
   };
 
-  return { view, hover, click, tripleClick, park, key, type, enter, tool, box, zoomExtents, counts, expect, groundAt };
+  return { view, hover, click, tripleClick, park, key, type, enter, tool, box, zoomExtents, counts, expect, groundAt, onScreen };
 }

@@ -23,6 +23,14 @@ is removed, as 1.5.0 announced.
 - Moving the view with two fingers keeps what you are doing: a line goes on from its last point.
 - A quick tap with two fingers undoes and with three fingers redoes, where the system passes such a
   tap on (Windows does).
+- A modifier bar for touch and pen, under the view bar: the active tool's switches (Copy, From center,
+  Uniform, Inscribed, Lock inference, Place freely, Flip, the Eraser's Hide, Soften and Unsoften, the
+  Paint Bucket's Sample, Fill and Replace, the red, green and blue locks and Parallel), and always
+  Undo, Redo, Finish, Cancel, Delete, Select All and Deselect. With Select it offers Add, Toggle and
+  Subtract, so a tap adds to the selection, toggles in or removes instead of replacing it. It shows on
+  a tablet and as soon as a finger or pen has been used; View → Modifier Bar shows or hides it.
+- A Deselect command (Ctrl+Shift+A): clears the selection, and with nothing selected leaves the group
+  being edited.
 - For Claude Code and the in-app assistant, the tool `follow_me` is gone. Use `sweep`, which takes the
   same input and gives the same result. A call to `follow_me` now fails like a call to any unknown tool,
   and permissions you gave to `follow_me` no longer apply.

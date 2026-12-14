@@ -18,6 +18,7 @@ const PLACEHOLDER = 'Text';
  */
 export class TextTool implements Tool {
   readonly id = 'text';
+  readonly touchToggles = ['lockInference', 'noSnap'] as const;
   readonly label = 'Text';
   readonly shortcut = 'x';
   readonly icon = '<path d="M6 6h12M12 6v13M9 19h6"/>';

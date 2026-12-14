@@ -42,6 +42,7 @@ interface Region {
  */
 export class PushPullTool implements Tool {
   readonly id = 'pushpull';
+  readonly touchToggles = ['copy', 'lockInference', 'noSnap'] as const;
   readonly label = 'Push/Pull';
   readonly shortcut = 'p';
   /** Two arrows passing each other in a frame, to the upper left and to the lower right. */
@@ -252,7 +253,8 @@ export class PushPullTool implements Tool {
     if (pushed && Math.abs(distance) >= 1e-6) pushPull(part, pushed, distance, { keepOriginal: this.keepNow });
     const block = [...part.groups.values()][0]?.entities;
     const parts = block ? [part, block] : [part];
-    if (ctx.preview.showing && this.previewParts === parts.length) parts.forEach((p, i) => ctx.preview.rebuildPart(i, p));
+    if (ctx.preview.showing && this.previewParts === parts.length)
+      parts.forEach((p, i) => ctx.preview.rebuildPart(i, p));
     else {
       const shown = parts.map((entities) => ({ entities }));
       ctx.preview.show({ hiddenFaces: region.faces, hiddenEdges: region.edges, parts: shown });
@@ -283,7 +285,8 @@ export class PushPullTool implements Tool {
   private outline(face: Face, distance: number): void {
     const offset = this.normal.clone().multiplyScalar(distance);
     const stop = this.stops[0];
-    const far = stop && distance < this.along(stop.point) ? this.normal.clone().multiplyScalar(this.along(stop.point)) : null;
+    const far =
+      stop && distance < this.along(stop.point) ? this.normal.clone().multiplyScalar(this.along(stop.point)) : null;
     const segments: [Vector3, Vector3][] = [];
     for (const loop of face.loops()) {
       for (let i = 0; i < loop.length; i++) {

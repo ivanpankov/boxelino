@@ -158,6 +158,7 @@ body {
 }
 
 .viewbar,
+.modifierbar,
 .toolbar,
 .statusbar {
   background: var(--panel);
@@ -177,6 +178,37 @@ body {
   align-self: stretch;
   margin: 4px 6px;
   background: var(--separator);
+}
+
+/* The modifier bar for touch and pen: the active tool's toggles, then Undo, Redo and the commands. */
+.modifierbar {
+  grid-area: mods;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 4px 8px;
+  border-bottom-width: 1px;
+}
+.modifierbar[hidden],
+.modbar-group[hidden] {
+  display: none;
+}
+.modbar-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+/* The axis locks wear their axis's colour on the bottom edge (a shadow: the text stays level with the other buttons). */
+.modifierbar .bar-button[data-accent='x'] {
+  box-shadow: inset 0 -3px 0 var(--axis-x);
+}
+.modifierbar .bar-button[data-accent='y'] {
+  box-shadow: inset 0 -3px 0 var(--axis-y);
+}
+.modifierbar .bar-button[data-accent='z'] {
+  box-shadow: inset 0 -3px 0 var(--axis-z);
 }
 
 .toolbar {
@@ -761,10 +793,11 @@ button {
 
 #app {
   grid-template-columns: auto 1fr auto auto;
-  grid-template-rows: auto auto minmax(0, 1fr) auto; /* the main row shrinks; its own content scrolls */
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto; /* the main row shrinks; its own content scrolls */
   grid-template-areas:
     'menu menu menu menu'
     'view view view view'
+    'mods mods mods mods'
     'tools main dock assistant'
     'status status status status';
 }
@@ -1571,6 +1604,7 @@ button {
  */
 .menubar,
 .viewbar,
+.modifierbar,
 .toolbar,
 .statusbar,
 .dock > *,

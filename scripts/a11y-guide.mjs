@@ -52,8 +52,11 @@ const FOCUSED = `(() => {
   };
 })()`;
 
-/** Text on the page with less contrast than WCAG AA asks of it. */
-const FAINT = `(() => {
+/**
+ * Text with less contrast than WCAG AA asks of it, found by this script run in the page: all of the page, or
+ * what is inside `root` (a JavaScript expression for an element).
+ */
+export const faintText = (root = 'document.body') => `(() => {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 1;
   const g = canvas.getContext('2d', { willReadFrequently: true });
@@ -94,7 +97,7 @@ const FAINT = `(() => {
     const got = ratio(over(ink, under), under);
     if (got < needed) faint.push(element.tagName.toLowerCase() + '.' + element.classList[0] + ' "' + text.slice(0, 30) + '" ' + got.toFixed(2) + ':1');
   };
-  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const walker = document.createTreeWalker(${root}, NodeFilter.SHOW_TEXT);
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const element = node.parentElement;
     const text = node.textContent.trim();
@@ -106,10 +109,11 @@ const FAINT = `(() => {
     if (box.width < 2 || box.height < 2 || box.right <= 0) continue;
     test(element, getComputedStyle(element).webkitTextFillColor, text);
   }
-  for (const input of document.querySelectorAll('input[placeholder]'))
+  for (const input of ${root}.querySelectorAll('input[placeholder]'))
     if (input.checkVisibility() && !input.value) test(input, getComputedStyle(input, '::placeholder').color, input.placeholder);
   return faint;
 })()`;
+const FAINT = faintText();
 
 /** Elements with a transition, an animation or smooth scrolling of their own. */
 const MOVING = `(() => {

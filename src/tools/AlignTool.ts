@@ -51,6 +51,7 @@ const REFUSALS: Record<Refusal, string> = {
  */
 export class AlignTool implements Tool {
   readonly id = 'align';
+  readonly touchToggles = ['flip', 'lockInference', 'noSnap'] as const;
   readonly label = 'Align';
   /** A square turning to lie along a slanted line. */
   readonly icon = '<path d="M2 7l8-4 4 8-8 4zM5 21.5l17-8.5M15.5 3c3 .2 5 2.3 5.2 5.3M18.5 6.4l2.2 2 1.8-2.4"/>';
@@ -122,9 +123,7 @@ export class AlignTool implements Tool {
 
   statusText(): string {
     if (!this.source) {
-      return this.refusal
-        ? REFUSALS[this.refusal]
-        : `${ASK} It will turn about the point you click. ${NO_SNAP_HINT}`;
+      return this.refusal ? REFUSALS[this.refusal] : `${ASK} It will turn about the point you click. ${NO_SNAP_HINT}`;
     }
     if (this.target && !this.target.alignment)
       return 'These faces are already parallel. Hold Shift to turn the group round.';

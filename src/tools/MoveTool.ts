@@ -19,6 +19,7 @@ interface LastMove {
 /** Moves selected vertices, or the entity under the cursor; Ctrl copies and arrays are one undo step. */
 export class MoveTool implements Tool {
   readonly id = 'move';
+  readonly touchToggles = ['copy', 'axisLocks', 'parallelLock', 'lockInference', 'noSnap'] as const;
   readonly label = 'Move';
   readonly shortcut = 'm';
   readonly cursor = MOVE_CURSOR;

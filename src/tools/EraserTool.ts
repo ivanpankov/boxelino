@@ -19,6 +19,7 @@ const MAX_SAMPLES = 24;
  */
 export class EraserTool implements Tool {
   readonly id = 'eraser';
+  readonly touchToggles = ['eraserModes'] as const;
   readonly label = 'Eraser';
   readonly shortcut = 'e';
   readonly icon = '<path d="M3.5 16.5l9-9 6 6-6 6H7.5z"/><path d="M14 20.5h7"/>';

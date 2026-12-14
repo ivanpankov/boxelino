@@ -1,3 +1,4 @@
+import { deselect } from '../app/deselect';
 import type { SetMode } from '../app/EntitySet';
 import type { Edge } from '../core/Edge';
 import type { Face } from '../core/Face';
@@ -21,6 +22,7 @@ const EDGES_AND_FACES: PickFilter = { vertices: false, edges: true, faces: true,
  */
 export class SelectTool implements Tool {
   readonly id = 'select';
+  readonly touchToggles = ['selectModes'] as const;
   readonly label = 'Select';
   readonly shortcut = ' ';
   readonly cursor = 'default';
@@ -91,8 +93,7 @@ export class SelectTool implements Tool {
       this.down = null;
     } else if (ctx) {
       // Esc clears the selection; with nothing selected it leaves the group being edited.
-      if (ctx.selection.size) ctx.selection.clear();
-      else ctx.model.leave();
+      deselect(ctx.selection, ctx.model);
     }
   }
 

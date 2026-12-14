@@ -26,6 +26,7 @@ const SNAP_RADIUS = 10; // CSS px
  */
 export class ArcTool implements Tool {
   readonly id = 'arc';
+  readonly touchToggles = ['axisLocks', 'lockInference', 'noSnap'] as const;
   readonly label = 'Arc';
   readonly shortcut = 'a';
   readonly icon = '<path d="M4 18Q12 4 20 18"/>';

@@ -19,6 +19,7 @@ const ALL: PickFilter = { vertices: true, edges: true, faces: true };
  */
 export class TapeTool implements Tool {
   readonly id = 'tape';
+  readonly touchToggles = ['axisLocks', 'parallelLock', 'lockInference', 'noSnap'] as const;
   readonly label = 'Tape Measure';
   readonly shortcut = 't';
   readonly icon = '<rect x="3" y="8" width="18" height="8" rx="1.5"/><path d="M7 8v3M11 8v4M15 8v3M19 8v4"/>';

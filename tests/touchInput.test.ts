@@ -171,4 +171,31 @@ describe('InputManager with touch', () => {
     window.dispatchEvent(new Event('blur'));
     expect(take()).toEqual(['aimEnded']);
   });
+
+  it('reports a finger once, after the last one is up: the layout answering must not move under a finger', () => {
+    const { input, fire } = setup();
+    const seen: string[] = [];
+    input.onTouchOrPenSeen = (kind) => void seen.push(kind);
+    fire('pointerdown', 1, 100, 100);
+    fire('pointerdown', 2, 200, 100);
+    fire('pointerup', 1, 100, 100);
+    expect(seen).toEqual([]);
+    fire('pointerup', 2, 200, 100);
+    expect(seen).toEqual(['touch']);
+    fire('pointerdown', 3, 100, 100);
+    fire('pointerup', 3, 100, 100);
+    expect(seen).toEqual(['touch']);
+  });
+
+  it('reports a pen on its first lift, and a mouse never', () => {
+    const { input, fire } = setup();
+    const seen: string[] = [];
+    input.onTouchOrPenSeen = (kind) => void seen.push(kind);
+    fire('pointerdown', 1, 100, 100, { pointerType: 'mouse' });
+    fire('pointerup', 1, 100, 100, { pointerType: 'mouse' });
+    expect(seen).toEqual([]);
+    fire('pointerdown', 2, 100, 100, { pointerType: 'pen' });
+    fire('pointerup', 2, 100, 100, { pointerType: 'pen' });
+    expect(seen).toEqual(['pen']);
+  });
 });

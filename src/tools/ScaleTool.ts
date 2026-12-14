@@ -41,6 +41,7 @@ interface LastScale extends Scale {
 /** Scales selected geometry with screen-picked bounding-box grips and typed factors/lengths. */
 export class ScaleTool implements Tool {
   readonly id = 'scale';
+  readonly touchToggles = ['fromCenter', 'uniform'] as const;
   readonly label = 'Scale';
   readonly shortcut = 's';
   /** A small square in the lower left of a frame, and an arrow from it towards the far corner. */

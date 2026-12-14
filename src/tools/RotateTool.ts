@@ -34,6 +34,7 @@ interface LastRotate {
 /** Rotates selected geometry around a face/locked axis; Ctrl copies and arrays are one undo step. */
 export class RotateTool implements Tool {
   readonly id = 'rotate';
+  readonly touchToggles = ['copy', 'axisLocks', 'parallelLock', 'lockInference', 'noSnap'] as const;
   readonly label = 'Rotate';
   readonly shortcut = 'q';
   readonly cursor = ROTATE_CURSOR;

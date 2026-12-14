@@ -485,6 +485,7 @@ export function menuWorld() {
     })),
     shadows: toggle('shadows'),
     assistant: toggle('assistant'),
+    modifierBar: toggle('modifierBar'),
     zoomExtents: record('zoomExtents'),
     openGuide: record('openGuide'),
     showShortcuts: record('showShortcuts'),

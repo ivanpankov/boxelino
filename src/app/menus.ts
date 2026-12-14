@@ -59,6 +59,8 @@ export interface MenuHost {
   panels: { label: string; toggle: Toggle }[];
   shadows: Toggle;
   assistant: Toggle;
+  /** The on-screen modifier bar for touch and pen. */
+  modifierBar: Toggle;
   customizeToolbar(): void;
   zoomExtents(): void;
   openGuide(): void;
@@ -169,6 +171,7 @@ export function buildMenus(h: MenuHost): MenuDef[] {
         ...h.panels.map((p) => toggle(p.label, p.toggle)),
         toggle('Shadows On', h.shadows),
         toggle('Assistant', h.assistant, key('toggleAssistant')),
+        toggle('Modifier Bar', h.modifierBar),
         'separator',
         { label: 'Customize Toolbar…', run: () => h.customizeToolbar() },
         'separator',

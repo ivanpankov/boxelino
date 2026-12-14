@@ -45,6 +45,7 @@ current ones.
 | Redo | `Ctrl+Y` `Ctrl+Shift+Z` |
 | Delete | `Del` |
 | Select All | `Ctrl+A` |
+| Deselect | `Ctrl+Shift+A` |
 | Cancel / Deselect | `Esc` |
 | Make Group | `G` |
 | Explode | `Ctrl+Shift+G` |

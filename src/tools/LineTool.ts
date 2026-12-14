@@ -23,6 +23,7 @@ const ALL: PickFilter = { vertices: true, edges: true, faces: true };
  */
 export class LineTool implements Tool {
   readonly id = 'line';
+  readonly touchToggles = ['axisLocks', 'parallelLock', 'lockInference', 'noSnap'] as const;
   readonly label = 'Line';
   readonly shortcut = 'l';
   readonly icon = '<path d="M5 19L19 5"/><circle cx="5" cy="19" r="1.8"/><circle cx="19" cy="5" r="1.8"/>';

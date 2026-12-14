@@ -49,6 +49,11 @@ export class InputManager {
   /** A one-finger camera drag, with a camera tool active. */
   private touchView: (ViewDrag & { mode: ViewMode }) | null = null;
   private suppressUntilAllUp = false;
+  /** Told the first time a finger or a pen is seen: touch is in use, so touch controls can show. */
+  onTouchOrPenSeen: (kind: 'touch' | 'pen') => void = () => {};
+  private readonly seenKinds = new Set<PointerKind>();
+  /** Fingers and pens on the viewport now. */
+  private readonly contacts = new Set<number>();
   /** Whether the pointer was over the viewport at its last event: `last` is kept after it leaves. */
   private over = false;
   private last: { x: number; y: number; pointerType: PointerKind } | null = null;
@@ -196,7 +201,20 @@ export class InputManager {
     });
   }
 
+  /**
+   * Reports a finger or a pen once the first one is lifted and none is left on the viewport. Not at
+   * the touch: what shows in answer moves the viewport, which must not happen under a finger.
+   */
+  private noteKind(e: PointerEvent): void {
+    const kind = pointerKind(e.pointerType);
+    this.contacts.delete(e.pointerId);
+    if (kind === 'mouse' || this.seenKinds.has(kind) || this.contacts.size > 0) return;
+    this.seenKinds.add(kind);
+    this.onTouchOrPenSeen(kind);
+  }
+
   private onPointerDown = (e: PointerEvent): void => {
+    if (e.pointerType !== 'mouse') this.contacts.add(e.pointerId);
     if (e.pointerType === 'touch') return this.onTouch(e, 'down');
     this.syncModifiers(e);
     if (e.altKey) this.altUsed = true;
@@ -393,7 +411,10 @@ export class InputManager {
   }
 
   private onPointerUp = (e: PointerEvent): void => {
-    if (e.pointerType === 'touch') return this.onTouch(e, 'up');
+    if (e.pointerType === 'touch') {
+      this.onTouch(e, 'up');
+      return this.noteKind(e);
+    }
     this.syncModifiers(e);
     const g = this.gesture;
     let toolReleased = false;
@@ -415,6 +436,7 @@ export class InputManager {
     this.releasePointer(e.pointerId);
     // The click may have changed what is under the pointer, as a push moves the face away.
     if (toolReleased) this.hoverAgain();
+    this.noteKind(e);
   };
 
   private onPointerLeave = (): void => {
@@ -422,6 +444,7 @@ export class InputManager {
   };
 
   private onPointerCancel = (e: PointerEvent): void => {
+    this.contacts.delete(e.pointerId);
     if (e.pointerType === 'touch') return this.onTouch(e, 'cancel');
     if (this.gesture?.pointerId === e.pointerId) this.cancelGesture();
     this.releasePointer(e.pointerId);

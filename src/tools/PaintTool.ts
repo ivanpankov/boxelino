@@ -27,6 +27,7 @@ type Mode = 'paint' | 'sample' | 'fill' | 'replace' | 'replaceConnected';
  */
 export class PaintTool implements Tool {
   readonly id = 'paint';
+  readonly touchToggles = ['paintModes'] as const;
   readonly label = 'Paint Bucket';
   readonly shortcut = 'b';
   readonly icon =

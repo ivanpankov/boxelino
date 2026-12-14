@@ -1,0 +1,172 @@
+// The modifier bar's checks of `npm run check:a11y`: names, roles, states, keyboard operation, visible
+// focus and contrast of the bar that touch and pen use. A mouse does not show it, so these start by
+// turning it on from the View menu.
+import { focusPageStart, press, settle, waitFor } from './a11y-cdp.mjs';
+import { faintText } from './a11y-guide.mjs';
+
+const COMMANDS = ['Undo', 'Redo', 'Finish', 'Cancel', 'Delete', 'Select All', 'Deselect'];
+
+/** `menu(browser, item)` runs a menu item by its label; `axTree(browser)` is the page as assistive technology gets it. */
+export async function modifierBarChecks({ browser, check, checkNames, axTree, menu }) {
+  const { evaluate } = browser;
+  const bar = `document.querySelector('.modifierbar')`;
+  const button = (name) =>
+    `[...${bar}.querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent) === ${JSON.stringify(name)})`;
+  const shown = () => evaluate(`!${bar}.hidden && ${bar}.offsetHeight > 0`);
+  const names = () =>
+    evaluate(
+      `[...${bar}.querySelectorAll('button')].filter((b) => b.offsetParent).map((b) => b.getAttribute('aria-label') ?? b.textContent)`,
+    );
+  const pressed = (name) => evaluate(`${button(name)}?.getAttribute('aria-pressed') ?? null`);
+  /** The focused control inside the bar, as the checks read it. */
+  const focused = () =>
+    evaluate(`(() => {
+      const el = document.activeElement;
+      if (!el || !el.closest('.modifierbar')) return null;
+      const s = getComputedStyle(el);
+      return {
+        name: el.getAttribute('aria-label') ?? el.textContent,
+        outline: s.outlineStyle,
+        width: parseFloat(s.outlineWidth),
+        visible: el.matches(':focus-visible'),
+      };
+    })()`);
+  /** Presses Tab from the start of the page until the focus is on the named button of the bar. */
+  const tabTo = async (name) => {
+    await focusPageStart(browser);
+    for (let i = 0; i < 250; i++) {
+      await press(browser, 'Tab');
+      if ((await focused())?.name === name) return true;
+    }
+    return false;
+  };
+  const toolName = () =>
+    evaluate(`document.querySelector('.tool-button[aria-pressed="true"]')?.getAttribute('aria-label')`);
+  /** Switches tools by key from the page, not from a button. */
+  const useTool = async (key) => {
+    await focusPageStart(browser);
+    await press(browser, key);
+    await settle(browser);
+  };
+
+  // ------------------------------------------------ shown on request
+  const before = await axTree(browser);
+  check(
+    'The modifier bar is not shown for a mouse, and so is not in the accessibility tree',
+    !(await shown()) && !before.some((n) => n.name?.value === 'Modifier bar'),
+  );
+  await menu(browser, 'Modifier Bar');
+  await waitFor(browser, `!${bar}.hidden && ${bar}.offsetHeight > 0`, { required: true, what: 'the modifier bar' });
+  await settle(browser);
+  const tree = await axTree(browser);
+  const toolbars = tree.filter((n) => n.role?.value === 'toolbar').map((n) => String(n.name?.value ?? ''));
+  check(
+    'View → Modifier Bar shows it as a toolbar named "Modifier bar"',
+    toolbars.includes('Modifier bar'),
+    toolbars.join(),
+  );
+  const groups = tree.filter((n) => n.role?.value === 'group').map((n) => String(n.name?.value ?? ''));
+  const wantedGroups = ['History', 'Operation', 'Selection'];
+  check(
+    'Its buttons are in named groups',
+    wantedGroups.every((g) => groups.includes(g)),
+    groups.join(),
+  );
+  await checkNames(browser, 'The modifier bar');
+
+  // ------------------------------------------------ what it offers
+  await useTool(' ');
+  check('The Select tool is active', (await toolName()) === 'Select', String(await toolName()));
+  let offered = await names();
+  check(
+    'With the Select tool it offers Add, Toggle and Subtract, then Undo, Redo, Finish, Cancel, Delete, Select All and Deselect',
+    ['Add', 'Toggle', 'Subtract', ...COMMANDS].every((n) => offered.includes(n)),
+    offered.join(', '),
+  );
+  check(
+    'The selection modes say they are not pressed until they are, and the commands are plain buttons',
+    (await Promise.all(['Add', 'Toggle', 'Subtract'].map(pressed))).every((p) => p === 'false') &&
+      (await Promise.all(COMMANDS.map(pressed))).every((p) => p === null),
+  );
+  await useTool('m');
+  offered = await names();
+  check(
+    'With the Move tool it offers Copy, the three axis locks, Parallel, Lock inference and Place freely',
+    ['Copy', 'Red', 'Green', 'Blue', 'Parallel', 'Lock inference', 'Place freely'].every((n) => offered.includes(n)),
+    offered.join(', '),
+  );
+  await useTool('l');
+  offered = await names();
+  check(
+    'The Add toggle is gone with the Line tool, and the commands stay',
+    !offered.includes('Add') && COMMANDS.every((n) => offered.includes(n)),
+    offered.join(', '),
+  );
+  check(
+    'Undo and Redo are disabled, and so out of the Tab order, with nothing to undo or redo',
+    (await evaluate(`${button('Undo')}.disabled && ${button('Redo')}.disabled`)) === true,
+  );
+
+  // ------------------------------------------------ the keyboard
+  await useTool(' ');
+  check('Tab reaches the Add button', await tabTo('Add'));
+  const at = await focused();
+  check(
+    'A button of the bar shows a focus outline when reached by Tab',
+    !!at && at.visible && at.outline !== 'none' && at.width >= 2,
+    JSON.stringify(at),
+  );
+  await press(browser, 'Enter');
+  await settle(browser);
+  check(
+    'Enter on Add turns it on, and the focus stays on it',
+    (await pressed('Add')) === 'true' && (await focused())?.name === 'Add',
+    `pressed ${await pressed('Add')}, focus ${JSON.stringify(await focused())}`,
+  );
+  await press(browser, 'Tab');
+  await press(browser, ' ');
+  await settle(browser);
+  check(
+    'Space on Toggle turns it on and Add off: one selection mode at a time',
+    (await pressed('Toggle')) === 'true' && (await pressed('Add')) === 'false',
+    `Add ${await pressed('Add')}, Toggle ${await pressed('Toggle')}`,
+  );
+  await press(browser, ' ');
+  await settle(browser);
+  check('Space on it again turns it off', (await pressed('Toggle')) === 'false');
+  const tree2 = await axTree(browser);
+  const state = (name) =>
+    tree2
+      .find((n) => n.role?.value === 'button' && n.name?.value === name)
+      ?.properties?.find((p) => p.name === 'pressed')?.value.value;
+  check(
+    'Assistive technology gets the pressed state of the toggles',
+    String(state('Add')) === 'false' && String(state('Toggle')) === 'false',
+    `Add ${state('Add')}, Toggle ${state('Toggle')}`,
+  );
+
+  // A toggle is let go when the tool changes.
+  await useTool('m');
+  check('Tab reaches the Copy button', await tabTo('Copy'));
+  await press(browser, 'Enter');
+  await settle(browser);
+  check('Enter on Copy turns it on', (await pressed('Copy')) === 'true');
+  await useTool('l');
+  await useTool('m');
+  check('Copy is off again after another tool was used', (await pressed('Copy')) === 'false');
+
+  // ------------------------------------------------ contrast
+  const faint = await evaluate(faintText(bar));
+  check("The bar's text has enough contrast, pressed or not", !faint.length, [...new Set(faint)].join('\n'));
+  await press(browser, 'Escape');
+  await tabTo('Copy');
+  await press(browser, 'Enter');
+  await settle(browser);
+  const faintPressed = await evaluate(faintText(bar));
+  check('...with a toggle pressed', !faintPressed.length, [...new Set(faintPressed)].join('\n'));
+
+  // ------------------------------------------------ hiding it again
+  await menu(browser, 'Modifier Bar');
+  await settle(browser);
+  check('View → Modifier Bar again hides it', !(await shown()));
+}

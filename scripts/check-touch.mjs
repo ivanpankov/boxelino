@@ -27,13 +27,42 @@ const { url, close } = await serve();
 const browser = await launch(SIZE);
 try {
   await browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
-  await browser.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
   await browser.send('Page.navigate', { url });
   await waitFor(browser, `!!document.querySelector('.empty-hint:not([hidden])')`, {
     required: true,
     timeout: 15000,
     what: 'the empty app',
   });
+  await settle(browser, 4);
+
+  // The modifier bar is not shown for a mouse; once a finger has touched and lifted, it is. It comes
+  // before the actions below, which read where the view is.
+  const barShown = () =>
+    browser.evaluate(
+      `(() => { const b = document.querySelector('.modifierbar'); return !!b && !b.hidden && b.offsetHeight > 0; })()`,
+    );
+  const hiddenAtStart = !(await barShown());
+  const first = await browser.evaluate(
+    `(() => { const r = document.querySelector('.viewport-canvas').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`,
+  );
+  await browser.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ x: first[0], y: first[1], id: 0 }],
+  });
+  const shownDuringTouch = await barShown();
+  await browser.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await waitFor(browser, `!document.querySelector('.modifierbar').hidden`, {
+    required: true,
+    what: 'the modifier bar after a touch',
+  });
+  await settle(browser, 4);
+  check(
+    'the modifier bar is hidden for a mouse and shows once a finger has lifted, not while it is down',
+    hiddenAtStart && !shownDuringTouch && (await barShown()),
+    `hidden at start: ${hiddenAtStart}; shown while touching: ${shownDuringTouch}`,
+  );
+  // From here on a touch screen: the primary pointer is coarse, and the bar stays.
+  await browser.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
   await settle(browser, 4);
   const { view, key, counts } = await appActions(browser);
 
@@ -130,7 +159,8 @@ try {
   // A rectangle in two touches: each finger lands off the corner, slides onto it and lifts.
   await key('r');
   const c1 = [view.x + view.width * 0.35, view.y + view.height * 0.55];
-  const c2 = [view.x + view.width * 0.65, view.y + view.height * 0.75];
+  // Not lower or higher: the corner would snap to an axis and make a flat rectangle.
+  const c2 = [view.x + view.width * 0.65, view.y + view.height * 0.8];
   await aimAndLift([c1[0] - 40, c1[1] - 30], c1);
   check(
     'one touch, slid and lifted, only places the first corner (it is not a press–drag–release)',
@@ -334,6 +364,207 @@ try {
   await touch('touchStart', [small, [view.x + 300, view.y + 300]]);
   await liftAll();
   check('a second finger during a window select keeps the old selection', (await entityTitle()) === selected);
+
+  // ------------------------------------------------------------- the modifier bar
+
+  /** The bar's button with this name (its label, or its accessible name for the icon buttons). */
+  const barButton = (name) =>
+    `[...document.querySelectorAll('.modifierbar button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent) === ${JSON.stringify(name)})`;
+  const buttonCentre = (name) =>
+    browser.evaluate(
+      `(() => { const r = ${barButton(name)}.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`,
+    );
+  const buttonState = (name) =>
+    browser.evaluate(
+      `(() => { const b = ${barButton(name)}; return b ? { pressed: b.getAttribute('aria-pressed'), disabled: b.disabled } : null; })()`,
+    );
+  /** A finger taps a button of the bar. */
+  async function tapButton(name) {
+    await waitFor(browser, `!${barButton(name)}.disabled`, { required: true, what: `${name} enabled` });
+    const at = await buttonCentre(name);
+    await touch('touchStart', [at]);
+    await touch('touchEnd', []);
+    await settle(browser);
+  }
+  const buttonNames = () =>
+    browser.evaluate(
+      `[...document.querySelectorAll('.modifierbar button')].filter((b) => b.offsetParent).map((b) => b.getAttribute('aria-label') ?? b.textContent)`,
+    );
+
+  // Start from an empty model: undo everything the steps above did.
+  await key('Escape');
+  while (!(await buttonState('Undo')).disabled) await tapButton('Undo');
+  await counts(0, 0);
+  check('the Undo button undoes step after step until nothing is left', true);
+
+  // A fresh page, so that the view is the one these actions know, and two squares half a metre wide that do not touch,
+  // drawn with the mouse: the bar is what is under test.
+  await browser.send('Page.navigate', { url });
+  await waitFor(browser, `!!document.querySelector('.empty-hint:not([hidden])')`, {
+    required: true,
+    timeout: 15000,
+    what: 'the empty app again',
+  });
+  await settle(browser, 4);
+  const { click, hover, enter, zoomExtents, onScreen } = await appActions(browser);
+  await key('r');
+  await click([0, 0, 0]);
+  await hover([125, 125, 0]);
+  await enter('0.5,0.5');
+  await key('r');
+  await click([1500, 0, 0]);
+  await hover([1625, 125, 0]);
+  await enter('0.5,0.5');
+  await zoomExtents([0, 0, 0], [2000, 500, 0]);
+  await settle(browser, 4);
+  await counts(8, 2);
+  /** A finger lands off a place, slides onto it and lifts: a tap there that aims first. */
+  const tapAt = (to) => aimAndLift([to[0] + 20, to[1] + 12], to);
+  const point = (x, y) => {
+    const at = onScreen([x, y, 0]);
+    return [at.x, at.y];
+  };
+  const [a, b] = [point(250, 250), point(1750, 250)];
+
+  // Add: two faces that do not touch are both selected.
+  await key(' ');
+  const names = await buttonNames();
+  check(
+    'the bar offers Add, Toggle and Subtract with the Select tool, and the commands with every tool',
+    ['Add', 'Toggle', 'Subtract', 'Undo', 'Redo', 'Finish', 'Cancel', 'Delete', 'Select All', 'Deselect'].every((n) =>
+      names.includes(n),
+    ),
+    names.join(', '),
+  );
+  await tapButton('Add');
+  check('tapping Add turns it on (aria-pressed)', (await buttonState('Add')).pressed === 'true');
+  await tapAt(a);
+  await tapAt(b);
+  const two = await panelText();
+  check(
+    'with Add on, two faces that do not touch, tapped one after the other, are both selected',
+    /2 faces/i.test(two),
+    two.replace(/\s+/g, ' ').slice(0, 120),
+  );
+  await tapButton('Add');
+  check('tapping Add again turns it off', (await buttonState('Add')).pressed === 'false');
+  await tapAt(a);
+  check(
+    'with Add off, a tap replaces the selection',
+    /Face\s+Area/.test(await panelText()), // a single face is named, two are counted
+    (await panelText()).replace(/\s+/g, ' ').slice(0, 100),
+  );
+
+  // Select All and Deselect by button.
+  const panelHas = (pattern) => waitFor(browser, `${pattern}.test(document.querySelector('.panel')?.innerText ?? '')`);
+  await tapButton('Select All');
+  check(
+    'the Select All button selects everything',
+    !!(await panelHas('/2 faces/')),
+    (await panelText()).replace(/\s+/g, ' ').slice(0, 80),
+  );
+  await tapButton('Deselect');
+  check(
+    'the Deselect button clears the selection',
+    !!(await panelHas('/Nothing selected/')),
+    (await panelText()).replace(/\s+/g, ' ').slice(0, 80),
+  );
+
+  // Delete by button.
+  await tapButton('Add');
+  await tapAt(a);
+  await tapAt(b);
+  await tapButton('Add');
+  await tapButton('Delete');
+  await waitFor(browser, `/Faces\\s+0\\b/.test(document.querySelector('.panel').innerText)`, {
+    required: true,
+    what: 'both faces erased',
+  });
+  check('the Delete button erases the selection', true);
+  await tapButton('Undo');
+  await counts(8, 2);
+
+  // Redo by button brings back an undone line.
+  await key('l');
+  const l1 = point(600, -300);
+  const l2 = point(1200, -300);
+  await aimAndLift([l1[0] - 20, l1[1] + 15], l1);
+  await aimAndLift([l2[0] + 20, l2[1] + 15], l2);
+  await key('Escape');
+  await counts(9, 2);
+  await tapButton('Undo');
+  await counts(8, 2);
+  await tapButton('Redo');
+  await counts(9, 2);
+  check('the Redo button brings back the undone line', true);
+  await tapButton('Undo');
+  await counts(8, 2);
+
+  // Copy by button copies a moved face: select face A, then move it with Copy on.
+  await key(' ');
+  await tapAt(a);
+  await key('m');
+  const moveNames = await buttonNames();
+  check(
+    'the Move tool offers Copy, the three axis locks and Parallel',
+    ['Copy', 'Red', 'Green', 'Blue', 'Parallel'].every((n) => moveNames.includes(n)),
+    moveNames.join(', '),
+  );
+  await tapButton('Copy');
+  check('tapping Copy turns it on', (await buttonState('Copy')).pressed === 'true');
+  if (shots) {
+    // The bar with the Move tool and Copy on, in both themes.
+    for (const theme of ['light', 'dark']) {
+      await browser.send('Emulation.setEmulatedMedia', {
+        features: [
+          { name: 'prefers-reduced-motion', value: 'reduce' },
+          { name: 'prefers-color-scheme', value: theme },
+        ],
+      });
+      await settle(browser, 3);
+      const r = await browser.evaluate(
+        `(() => { const r = document.querySelector('.modifierbar').getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; })()`,
+      );
+      const { data } = await browser.send('Page.captureScreenshot', { format: 'png', clip: { ...r, scale: 2 } });
+      writeFileSync(join(shots, `modifier-bar-${theme}.png`), Buffer.from(data, 'base64'));
+    }
+    await browser.send('Emulation.setEmulatedMedia', {
+      features: [
+        { name: 'prefers-reduced-motion', value: 'reduce' },
+        { name: 'prefers-color-scheme', value: 'light' },
+      ],
+    });
+    await settle(browser, 3);
+  }
+  await tapAt(a);
+  await tapAt(point(1000, 250)); // 750 mm along: clear of both squares
+  await tapButton('Deselect'); // the model's counts show with nothing selected
+  await counts(12, 3);
+  check('with Copy on, moving a face copies it (a third face, no face lost)', true);
+  await key('l'); // another tool: what the bar held is let go
+  await key('m');
+  check('the bar lets go of Copy when the tool changes', (await buttonState('Copy')).pressed === 'false');
+
+  // Lock while a finger aims: the aim goes on.
+  await key('l');
+  const s1 = point(600, 800);
+  const s2 = point(1200, 800);
+  await tapAt(s1);
+  await slide([[s2[0] + 20, s2[1] + 15]], [s2], 4);
+  const aimingBefore = (await loupe()).shown;
+  const red = await buttonCentre('Red');
+  await touch('touchStart', [s2, red]);
+  await touch('touchMove', [s2, red]);
+  await settle(browser);
+  const aimingAfter = (await loupe()).shown;
+  await touch('touchEnd', []);
+  await settle(browser);
+  await key('Escape');
+  check(
+    'tapping Lock with a second finger on the bar does not end the finger aiming',
+    aimingBefore && aimingAfter,
+    `loupe before ${aimingBefore}, after ${aimingAfter}`,
+  );
 
   // -------------------------------------------------- a long-press selects no text
   await slide([centre], [centre], 1);

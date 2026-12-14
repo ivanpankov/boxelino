@@ -145,6 +145,7 @@ describe('UI scale', () => {
     expect(zoomed[0]!.selectors).toEqual([
       '.menubar',
       '.viewbar',
+      '.modifierbar',
       '.toolbar',
       '.statusbar',
       '.dock > *',
