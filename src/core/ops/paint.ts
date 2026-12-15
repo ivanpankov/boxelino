@@ -98,3 +98,33 @@ export function replaceMaterial(
   }
   return changed;
 }
+
+/**
+ * Paints group `id` of `entities` with `materialId` (or removes its paint when undefined) and removes
+ * the paint of everything inside it, so all of it shows that material: both sides of every face, the
+ * material of every group inside it at any depth, and the own material of every component instance
+ * inside it. The faces of a component's definition are left alone, since every instance shares them.
+ * Returns how many things changed.
+ */
+export function repaintGroup(entities: Entities, id: number, materialId: string | undefined): number {
+  const group = entities.groups.get(id);
+  if (!group) return 0;
+  let changed = 0;
+  if (group.material !== materialId) {
+    entities.updateGroup(id, { material: materialId });
+    changed++;
+  }
+  const inside = group.entities;
+  for (const face of [...inside.faces.values()]) {
+    if (face.frontMaterial === undefined && face.backMaterial === undefined) continue;
+    inside.setFaceMaterials(face, undefined, undefined);
+    changed++;
+  }
+  for (const nested of [...inside.groups.keys()]) changed += repaintGroup(inside, nested, undefined);
+  for (const instance of [...inside.instances.values()]) {
+    if (instance.material === undefined) continue;
+    inside.updateInstance(instance.id, { material: undefined });
+    changed++;
+  }
+  return changed;
+}

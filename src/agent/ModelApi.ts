@@ -11,7 +11,7 @@ import { applyFillet, DEFAULT_SEGMENTS, MESSAGES, planFillet } from '../core/ops
 import { applyCorner, planCorner } from '../core/ops/filletCorner';
 import { sweep } from '../core/ops/sweep';
 import { offset } from '../core/ops/offset';
-import { paintFaces } from '../core/ops/paint';
+import { paintFaces, repaintGroup } from '../core/ops/paint';
 import { pushPull } from '../core/ops/pushPull';
 import { connectedGeometry, containerBounds, faceArea, verticesOf } from '../core/ops/query';
 import type { ViewPreset } from '../render/CameraController';
@@ -479,14 +479,23 @@ export class ModelApi {
     return { ...report, note: `Created material ${id}`, material: id };
   }
 
-  paint(materialId: string, target: Target, side: 'front' | 'back' | 'both' = 'front'): EditReport {
+  /** `repaintContents`: a group's faces and groups lose their own paint, so all of it shows `materialId`. */
+  paint(
+    materialId: string,
+    target: Target,
+    side: 'front' | 'back' | 'both' = 'front',
+    repaintContents = false,
+  ): EditReport {
     if (!this.model.registry.materials.has(materialId)) throw new ToolError(`There is no material ${materialId}`);
     const ids = this.resolveTarget(target);
     return this.edit('Paint', (e) => {
       const faces = ids.faces.map((id) => e.faces.get(id)!);
       if (side !== 'back') paintFaces(e, faces, materialId, 'front');
       if (side !== 'front') paintFaces(e, faces, materialId, 'back');
-      for (const id of ids.groups) e.updateGroup(id, { material: materialId });
+      for (const id of ids.groups) {
+        if (repaintContents) repaintGroup(e, id, materialId);
+        else e.updateGroup(id, { material: materialId });
+      }
       for (const id of ids.instances) e.updateInstance(id, { material: materialId });
     });
   }

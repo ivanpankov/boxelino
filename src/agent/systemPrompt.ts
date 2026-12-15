@@ -24,6 +24,7 @@ export const WORKING_NOTES = `How geometry behaves
 
 Materials
 - Textures (woods, brick, tile, stone, plaster, metal, fabric) come from a library of generated patterns. list_textures gives their ids, names and the size of one repeat in mm. Make a material with create_material (a texture id, optionally its size and a quarter turn; leave the colour out, or any other colour tints the texture), paint it with paint, then look at the result with capture_view.
+- Painting a group colours only the faces inside it that have no material of their own; to make all of it one material, paint it with repaint_contents set.
 - Plain colours need no texture: create_material with a colour. list_entities with kind materials shows what the model already has, and a name already in use gives back the material that has it.
 
 How to work

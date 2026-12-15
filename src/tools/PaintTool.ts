@@ -5,6 +5,7 @@ import {
   connectedSameMaterial,
   materialOf,
   paintFaces,
+  repaintGroup,
   replaceMaterial,
 } from '../core/ops/paint';
 import type { ModifierState, ToolPointerEvent } from '../input/types';
@@ -22,7 +23,8 @@ type Mode = 'paint' | 'sample' | 'fill' | 'replace' | 'replaceConnected';
  *
  * - **Alt**: sample the clicked material and make it current.
  * - **Ctrl**: fill the connected faces that have the same material as the clicked one.
- * - **Shift**: replace the clicked material everywhere in the edited container.
+ * - **Shift**: replace the clicked material everywhere in the edited container. On a group it paints
+ *   the group and removes the paint of everything inside it, so all of it shows the new material.
  * - **Ctrl + Shift**: replace it on the connected geometry only.
  */
 export class PaintTool implements Tool {
@@ -36,6 +38,8 @@ export class PaintTool implements Tool {
 
   private ctx: ToolContext | null = null;
   private mode: Mode = 'paint';
+  /** Whether the pointer was last over a group, so the status text can say what a click on it will do. */
+  private overGroup = false;
 
   private readonly iconPointer = iconCursor(this.icon, 'cell');
 
@@ -53,6 +57,7 @@ export class PaintTool implements Tool {
   activate(ctx: ToolContext): void {
     this.ctx = ctx;
     this.mode = 'paint';
+    this.overGroup = false;
   }
 
   deactivate(): void {
@@ -122,6 +127,7 @@ export class PaintTool implements Tool {
 
   onPointerMove(e: ToolPointerEvent): void {
     this.mode = modeOf(e.modifiers);
+    this.overGroup = e.pick?.kind === 'node' && e.pick.node?.kind === 'group';
   }
 
   onPointerUp(): void {}
@@ -129,6 +135,10 @@ export class PaintTool implements Tool {
   cancel(): void {}
 
   statusText(): string {
+    // Over a group, say what a click on it does: Shift is the one mode that reaches into it.
+    if (this.overGroup && this.mode === 'paint')
+      return 'Click to paint this group; faces inside with their own paint keep it. Shift: paint everything inside too.';
+    if (this.overGroup && this.mode === 'replace') return 'Click to paint this group and everything inside it.';
     const text: Record<Mode, string> = {
       paint:
         'Click a face to paint the side you see (the selection if it is selected), or a group to paint it. Alt: sample. Ctrl: fill connected. Shift: replace.',
@@ -164,9 +174,12 @@ export class PaintTool implements Tool {
     // A selected container paints every selected container.
     const selected = node.kind === 'group' ? ctx.selection.groups : ctx.selection.instances;
     const ids = selected.has(node.id) ? [...selected] : [node.id];
+    // Shift on a group paints everything inside it too; an instance shares its definition's faces, so it is painted as usual.
+    const inside = node.kind === 'group' && this.mode === 'replace';
     ctx.history.run('Paint', (en) => {
       for (const id of ids) {
-        if (node.kind === 'group') en.updateGroup(id, { material });
+        if (inside) repaintGroup(en, id, material);
+        else if (node.kind === 'group') en.updateGroup(id, { material });
         else en.updateInstance(id, { material });
       }
     });

@@ -18,6 +18,12 @@ The version lives in `package.json` and is shown in Help → About. Newest first
   to swirl and stretch, and more so the further the model was from the origin; now each rounded
   surface is laid out flat as one piece, so bricks, boards and pictures follow the curve. Flat faces
   are placed as before.
+- **Shift** and click with the Paint Bucket on a group paints the group and removes the paint of
+  everything inside it, so every face and every group in it shows the new material (one undo brings the
+  old paint back). A plain click still leaves faces that were painted before grouping as they were. A
+  component is painted as before, since every copy shares its faces. The status text tells you which
+  you will get, the touch bar's **Replace** button does the same as Shift, and Claude's paint tool has an
+  optional `repaint_contents` for it.
 - The Materials panel has a **Properties** button under the swatches that shows and hides the chosen
   material's name, colour, opacity and texture size. While they show, choosing another material shows
   its properties. Double-clicking a swatch still opens them; the **Done** button is gone.

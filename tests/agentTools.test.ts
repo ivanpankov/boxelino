@@ -474,6 +474,45 @@ describe('organising, material and context tools', () => {
     expect([f.frontMaterial, f.backMaterial]).toEqual([red, red]);
   });
 
+  it('repaint_contents paints a group over the paint inside it, as one undo step; without it that paint stays', async () => {
+    const s = setup();
+    const { face } = await box(s, [0, 0, 0], [500, 500, 500]);
+    const group = (await s.call('make_group', { connected_to_face: face, name: 'Block' })).created.groups[0]!;
+    const red = (await s.call<{ material: string }>('create_material', { name: 'Red', color: '#ff0000' })).material;
+    const marble = (await s.call<{ material: string }>('create_material', { name: 'Marble', color: '#eeeeee' }))
+      .material;
+    const inside = () => [...s.model.root.groups.get(group)!.entities.faces.values()];
+    const [top] = inside();
+    await s.call('enter_context', { id: group });
+    await s.call('paint', { material: red, faces: [top!.id], side: 'both' });
+    await s.call('leave_context', {});
+
+    await s.call('paint', { material: marble, groups: [group] });
+    expect(s.model.root.groups.get(group)!.material).toBe(marble);
+    expect(inside().filter((f) => f.frontMaterial === red)).toHaveLength(1); // kept by default
+
+    const undoLabelBefore = s.history.undoLabel;
+    await s.call('paint', { material: marble, groups: [group], repaint_contents: true });
+    expect(inside().every((f) => f.frontMaterial === undefined && f.backMaterial === undefined)).toBe(true);
+    expect(s.history.undoLabel).toBe('Paint');
+    s.history.undo();
+    expect(inside().filter((f) => f.frontMaterial === red)).toHaveLength(1);
+    expect(s.history.undoLabel).toBe(undoLabelBefore);
+  });
+
+  it('repaint_contents has no effect on faces and component instances', async () => {
+    const s = setup();
+    const { face } = await box(s, [0, 0, 0], [500, 500, 500]);
+    const instance = (await s.call('make_component', { connected_to_face: face, name: 'Block' })).created.instances[0]!;
+    const red = (await s.call<{ material: string }>('create_material', { name: 'Red', color: '#ff0000' })).material;
+    const definition = s.model.root.instances.get(instance)!.definition;
+    const part = [...s.model.registry.definitions.get(definition)!.entities.faces.values()][0]!;
+    part.frontMaterial = red;
+    await s.call('paint', { material: red, instances: [instance], repaint_contents: true });
+    expect(s.model.root.instances.get(instance)!.material).toBe(red);
+    expect(part.frontMaterial).toBe(red);
+  });
+
   it('components, explode and rename', async () => {
     const s = setup();
     const { face } = await box(s, [0, 0, 0], [500, 500, 500]);

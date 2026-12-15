@@ -113,7 +113,7 @@ export const TOUCH_TOGGLES: Readonly<Record<TouchToggle, readonly ToggleControl[
   paintModes: [
     flag('sample', 'Sample', 'Pick up the material you tap (Alt)', 'sample'),
     flag('fill', 'Fill', 'Fill all connected faces (Ctrl)', 'fill'),
-    flag('replace', 'Replace', 'Replace that material everywhere (Shift)', 'replace'),
+    flag('replace', 'Replace', 'Replace that material everywhere; on a group, paint everything inside it (Shift)', 'replace'),
   ],
   selectModes: [
     flag('add', 'Add', 'Add what you tap to the selection (Ctrl)', 'selectAdd', 'select'),

@@ -416,16 +416,25 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
   },
   {
     name: 'paint',
-    description: `Paints a material on faces (front, back or both sides) and on groups and instances (their unpainted faces show it). ${EDIT_REPORT}`,
+    description: `Paints a material on faces (front, back or both sides) and on groups and instances (their unpainted faces show it; faces inside that have their own material keep it, unless repaint_contents is set). ${EDIT_REPORT}`,
     input_schema: object(
       {
         material: string('Material id, from create_material or list_entities'),
         ...TARGET,
         side: string('Which side of the faces (default front)', ['front', 'back', 'both']),
+        repaint_contents: boolean(
+          'For groups: also remove the material of every face and group inside, so all of the group shows the new material (default false: faces with their own material keep it). No effect on faces and component instances',
+        ),
       },
       ['material'],
     ),
-    run: (api, i) => api.paint(i.material as string, targetOf(i), i.side as 'front' | 'back' | 'both' | undefined),
+    run: (api, i) =>
+      api.paint(
+        i.material as string,
+        targetOf(i),
+        i.side as 'front' | 'back' | 'both' | undefined,
+        i.repaint_contents === true,
+      ),
   },
 
   // View

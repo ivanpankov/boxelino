@@ -12,13 +12,17 @@ Choose a material in the **Materials** panel, then click:
 
 - a face, to paint the side you see (if the face is part of a selection, all selected faces);
 - a group or component, to paint it as a whole. Its faces that have no material of their own show
-  that one.
+  that one; faces you painted before grouping keep their paint.
 
 With the Paint Bucket:
 
 - `Alt` and click picks up the material under the pointer;
 - `Ctrl` and click paints the connected faces that have the same material;
-- `Shift` and click replaces that material everywhere in what you are editing;
+- `Shift` and click on a face replaces that material everywhere in what you are editing;
+- `Shift` and click on a group paints the group and removes the paint of everything inside it (every
+  face and every group in it), so all of it shows the new material. One undo brings the old paint
+  back. A component is painted as with a plain click, because its faces are shared by every copy of
+  it;
 - `Ctrl+Shift` and click replaces it on the connected faces only.
 
 ## The Materials panel

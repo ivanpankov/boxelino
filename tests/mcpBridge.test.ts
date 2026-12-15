@@ -85,6 +85,13 @@ describe('MCP bridge server', () => {
       expect(tool.description).toBe(AGENT_TOOLS[i]!.description);
       expect(tool.inputSchema).toEqual(AGENT_TOOLS[i]!.input_schema);
     }
+    // The group repaint option reaches this host with the app's schema and a description that says what it does.
+    const paint = tools.find((t) => t.name === 'paint')!;
+    expect(paint.inputSchema.properties).toHaveProperty('repaint_contents', {
+      type: 'boolean',
+      description: expect.stringContaining('remove the material of every face and group inside'),
+    });
+    expect(paint.description).toMatch(/keep it, unless repaint_contents is set/);
   });
 
   it('gives the working instructions and its name on connect', async () => {
