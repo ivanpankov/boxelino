@@ -416,15 +416,18 @@ export class MaterialsPanel extends Panel {
     }
     note.textContent = `Texture: ${texture.name}`;
     const edit = (patch: { width?: number; height?: number; turned?: boolean }): string | null => {
-      const turned = patch.turned ?? texture.turned;
-      const size = { width: patch.width ?? texture.width, height: patch.height ?? texture.height };
+      // The material as it is now, not as the panel last drew it: a field being edited keeps the panel
+      // from drawing again, so a width typed just before this height would otherwise be undone.
+      const now = this.host.materials(false).find((x) => x.id === m.id)?.texture ?? texture;
+      const turned = patch.turned ?? now.turned;
+      const size = { width: patch.width ?? now.width, height: patch.height ?? now.height };
       const next: Texture =
-        texture.kind === 'image'
+        now.kind === 'image'
           ? {
               image: source,
               ...size,
               ...(turned && { turned: true as const }),
-              ...(texture.average !== undefined && { average: texture.average }),
+              ...(now.average !== undefined && { average: now.average }),
             }
           : { pattern: source, ...size, ...(turned && { turned: true as const }) };
       return this.host.update(m.id, { texture: next });

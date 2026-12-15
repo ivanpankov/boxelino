@@ -489,6 +489,28 @@ export async function keyboardChecks({ browser, check }) {
     await waitFor(browser, `document.activeElement?.getAttribute('aria-label') === 'Texture width'`, { timeout: 5000 });
     const onWidth = await at();
     const afterEnter = { picks: await evaluate('window.__picks'), added: (await evaluate(materials)) - before };
+    // Typing the width and then the height keeps both: the panel does not draw again under a field
+    // being typed in, so the height edit must start from the width just set. The In model checkbox
+    // draws the panel from the model again, to read what the model has.
+    await press(browser, 'a', { ctrl: true });
+    await press(browser, '2');
+    await press(browser, 'Tab');
+    await press(browser, 'a', { ctrl: true });
+    await press(browser, '1');
+    await press(browser, 'Tab');
+    await settle(browser);
+    for (let n = 0; n < 2; n++) {
+      await evaluate(`document.querySelector('.panel-check input').click()`);
+      await settle(browser);
+    }
+    const typed = await evaluate(
+      `['Texture width', 'Texture height'].map((l) => parseFloat(document.querySelector('[aria-label="' + l + '"]').value))`,
+    );
+    check(
+      'Import Image: typing a width and then a height in the texture fields keeps both (Set the size of an image)',
+      typed[1] > 0 && typed[0] === 2 * typed[1],
+      `width ${typed[0]}, height ${typed[1]}`,
+    );
     // Space does the same as a click; here the dialog is asked again and the image added once more.
     await evaluate(`document.querySelector('[data-focus-key="import image"]').focus()`);
     await press(browser, ' ');
