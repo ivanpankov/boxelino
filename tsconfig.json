@@ -16,6 +16,6 @@
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "include": ["src", "tests", "bench", "scripts", "mcp-bridge", "electron", "vite.config.ts"],
+  "include": ["src", "tests", "bench", "scripts", "mcp-bridge", "electron", "pwa", "vite.config.ts"],
   "exclude": ["electron/dist"]
 }

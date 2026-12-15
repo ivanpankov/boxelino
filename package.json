@@ -34,6 +34,7 @@
     "check:site": "node scripts/check-site.mjs",
     "check:sweep": "node scripts/check-sweep.mjs",
     "check:touch": "node scripts/check-touch.mjs",
+    "check:offline": "node scripts/check-offline.mjs",
     "desktop:shell": "node electron/build.mjs",
     "desktop": "npm run build && npm run desktop:shell && node electron/run.mjs",
     "desktop:build": "npm run build && npm run desktop:shell && electron-builder"

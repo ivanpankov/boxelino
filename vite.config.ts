@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vitest/config';
 import { fillAppHead } from './guide/.vitepress/headTags.ts';
+import { pwa } from './pwa/plugin.ts';
 
 const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
 
@@ -13,7 +14,8 @@ export default defineConfig({
   server: { headers: { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' } },
   preview: { headers: { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' } },
   // The title, description, canonical link and preview tags of the app's page (guide/.vitepress/headTags.ts).
-  plugins: [{ name: 'app-head', transformIndexHtml: fillAppHead }],
+  // The service worker that keeps the web app working offline (pwa/plugin.ts).
+  plugins: [{ name: 'app-head', transformIndexHtml: fillAppHead }, pwa(version)],
   // The version shown in Help → About (src/version.ts).
   define: { __APP_VERSION__: JSON.stringify(version) },
   build: {

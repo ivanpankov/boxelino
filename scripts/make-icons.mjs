@@ -1,8 +1,8 @@
-// `npm run icons`: exports the desktop installers' icons from the artwork in src/assets/ into
-// electron/resources/, rendering with headless Chromium. The exported files are committed, so a build
-// does not need this.
+// `npm run icons`: exports the icons from the artwork in src/assets/: the desktop installers' into
+// electron/resources/ and the web app's into public/icons/, rendering with headless Chromium. The
+// exported files are committed, so a build does not need this.
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -77,6 +77,12 @@ try {
   writeFileSync('electron/resources/icon.ico', ico(ICO_SIZES.map((size) => ({ size, data: png(size) }))));
   writeFileSync('electron/resources/icon.icns', icns(ICNS_ENTRIES.map(([type, size]) => ({ type, data: png(size) }))));
   console.log('Wrote electron/resources/icon.png, icon.ico and icon.icns');
+  // The web app's: the manifest's two sizes and the one iOS puts on the home screen.
+  mkdirSync('public/icons', { recursive: true });
+  writeFileSync('public/icons/icon-192.png', png(192));
+  writeFileSync('public/icons/icon-512.png', png(512));
+  writeFileSync('public/icons/apple-touch-icon.png', png(180));
+  console.log('Wrote public/icons/icon-192.png, icon-512.png and apple-touch-icon.png');
 } finally {
   rmSync(work, { recursive: true, force: true });
 }
