@@ -103,6 +103,8 @@ export const faintText = (root = 'document.body') => `(() => {
     const text = node.textContent.trim();
     if (!text || !element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
     if (element.closest('.visually-hidden, .VPSkipLink')) continue;
+    // WCAG 1.4.3 exempts text of inactive (disabled) controls.
+    if (element.closest(':disabled, [aria-disabled="true"]')) continue;
     const range = document.createRange();
     range.selectNodeContents(node);
     const box = range.getBoundingClientRect();
