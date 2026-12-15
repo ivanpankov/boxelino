@@ -4,6 +4,12 @@ Boxelino follows [Semantic Versioning](https://semver.org/): a major version for
 saved `.boxe` files or how people work, a minor version for new features, a patch version for fixes.
 The version lives in `package.json` and is shown in Help → About. Newest first.
 
+## 1.6.1 - Unreleased
+
+- With a mouse or trackpad as the main pointer, the modifier bar no longer repeats the view bar's Undo
+  and Redo buttons. On a touchscreen the bar keeps them, within reach of your thumbs, and they appear
+  or go as the pointer changes.
+
 ## 1.6.0 - 2026-12-15
 
 Drawing and moving the view with your fingers or a pen on a touchscreen or tablet, and using the web app

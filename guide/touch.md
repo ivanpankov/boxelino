@@ -45,6 +45,8 @@ drawing goes on from its last point.
 
 A quick tap with two fingers undoes, and with three fingers redoes, on systems that pass such a tap
 on to the page (Windows does). The modifier bar below has Undo and Redo buttons for the others.
+With a mouse or trackpad as the main pointer the bar leaves them out, because the view bar above
+has them.
 
 ## The modifier bar
 
@@ -55,7 +57,8 @@ under the view bar and shows when you use a tablet, or as soon as a finger or pe
 - It has the active tool's switches: Copy, From center, Uniform, Inscribed, Lock inference,
   Place freely, Flip, the Eraser's Hide, Soften and Unsoften, the Paint Bucket's Sample, Fill and
   Replace, and the red, green and blue locks.
-- It always has Undo, Redo, Finish, Cancel, Delete, Select All and Deselect.
+- It always has Finish, Cancel, Delete, Select All and Deselect. On a touchscreen it also has Undo
+  and Redo.
 - With Select it adds **Add**, **Toggle** and **Subtract**: tap one, and the next tap adds to the
   selection, toggles in or removes, instead of replacing it.
 

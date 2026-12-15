@@ -23,8 +23,9 @@ export interface ModifierBarHost {
 
 /**
  * The on-screen modifier bar for touch and pen: the active tool's toggles (the keys a keyboard
- * holds or taps), and always Undo, Redo, Finish, Cancel, Delete, Select All and Deselect. It sits
- * outside the viewport, so pressing it is not a viewport pointer: tapping Lock with one hand while
+ * holds or taps), and always Finish, Cancel, Delete, Select All and Deselect, and Undo and Redo
+ * while the primary pointer is coarse (with a fine one the view bar above it has them, and the
+ * stylesheet hides this pair). It sits outside the viewport, so pressing it is not a viewport pointer: tapping Lock with one hand while
  * a finger aims with the other does not end the aim.
  */
 export class ModifierBar {
@@ -50,6 +51,7 @@ export class ModifierBar {
     this.options = this.group('Tool options');
     this.options.classList.add('modbar-options');
     const history = this.group('History');
+    history.classList.add('modbar-history');
     this.undoButton = this.iconButton('Undo', ICON_UNDO, () => host.action({ type: 'undo' }));
     this.redoButton = this.iconButton('Redo', ICON_REDO, () => host.action({ type: 'redo' }));
     history.append(this.undoButton, this.redoButton);

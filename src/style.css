@@ -180,7 +180,8 @@ body {
   background: var(--separator);
 }
 
-/* The modifier bar for touch and pen: the active tool's toggles, then Undo, Redo and the commands. */
+/* The modifier bar for touch and pen: the active tool's toggles, then Undo, Redo and the commands.
+   With a fine pointer the bar sits under the view bar, which has Undo and Redo, so its pair is left out. */
 .modifierbar {
   grid-area: mods;
   display: flex;
@@ -199,6 +200,11 @@ body {
   flex-wrap: wrap;
   align-items: center;
   gap: 4px;
+}
+@media (pointer: fine) {
+  .modbar-history {
+    display: none;
+  }
 }
 /* The axis locks wear their axis's colour on the bottom edge (a shadow: the text stays level with the other buttons). */
 .modifierbar .bar-button[data-accent='x'] {

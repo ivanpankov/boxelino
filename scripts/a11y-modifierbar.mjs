@@ -1,10 +1,12 @@
 // The modifier bar's checks of `npm run check:a11y`: names, roles, states, keyboard operation, visible
 // focus and contrast of the bar that touch and pen use. A mouse does not show it, so these start by
-// turning it on from the View menu.
+// turning it on from the View menu. With a mouse its Undo and Redo are left out (the view bar above has
+// them); the touch emulation at the end brings them back.
 import { focusPageStart, press, settle, waitFor } from './a11y-cdp.mjs';
 import { faintText } from './a11y-guide.mjs';
 
-const COMMANDS = ['Undo', 'Redo', 'Finish', 'Cancel', 'Delete', 'Select All', 'Deselect'];
+const COMMANDS = ['Finish', 'Cancel', 'Delete', 'Select All', 'Deselect'];
+const HISTORY = ['Undo', 'Redo'];
 
 /** `menu(browser, item)` runs a menu item by its label; `axTree(browser)` is the page as assistive technology gets it. */
 export async function modifierBarChecks({ browser, check, checkNames, axTree, menu }) {
@@ -66,10 +68,10 @@ export async function modifierBarChecks({ browser, check, checkNames, axTree, me
     toolbars.join(),
   );
   const groups = tree.filter((n) => n.role?.value === 'group').map((n) => String(n.name?.value ?? ''));
-  const wantedGroups = ['History', 'Operation', 'Selection', 'Input'];
+  const wantedGroups = ['Operation', 'Selection', 'Input'];
   check(
-    'Its buttons are in named groups',
-    wantedGroups.every((g) => groups.includes(g)),
+    'Its buttons are in named groups, without the History group of Undo and Redo',
+    wantedGroups.every((g) => groups.includes(g)) && !groups.includes('History'),
     groups.join(),
   );
   await checkNames(browser, 'The modifier bar');
@@ -79,8 +81,13 @@ export async function modifierBarChecks({ browser, check, checkNames, axTree, me
   check('The Select tool is active', (await toolName()) === 'Select', String(await toolName()));
   let offered = await names();
   check(
-    'With the Select tool it offers Add, Toggle and Subtract, then Undo, Redo, Finish, Cancel, Delete, Select All and Deselect',
+    'With the Select tool it offers Add, Toggle and Subtract, then Finish, Cancel, Delete, Select All and Deselect',
     ['Add', 'Toggle', 'Subtract', ...COMMANDS].every((n) => offered.includes(n)),
+    offered.join(', '),
+  );
+  check(
+    'With a mouse it offers no Undo or Redo: the view bar above has them',
+    HISTORY.every((n) => !offered.includes(n)),
     offered.join(', '),
   );
   check(
@@ -103,8 +110,8 @@ export async function modifierBarChecks({ browser, check, checkNames, axTree, me
     offered.join(', '),
   );
   check(
-    'Undo and Redo are disabled, and so out of the Tab order, with nothing to undo or redo',
-    (await evaluate(`${button('Undo')}.disabled && ${button('Redo')}.disabled`)) === true,
+    "The bar's Undo and Redo are out of the page's flow with a mouse, so out of the Tab order",
+    (await evaluate(`${button('Undo')}.offsetParent === null && ${button('Redo')}.offsetParent === null`)) === true,
   );
 
   // ------------------------------------------------ the keyboard
@@ -193,6 +200,52 @@ export async function modifierBarChecks({ browser, check, checkNames, axTree, me
   await settle(browser);
   const faintPressed = await evaluate(faintText(bar));
   check('...with a toggle pressed', !faintPressed.length, [...new Set(faintPressed)].join('\n'));
+
+  // ------------------------------------------------ a touch screen has them
+  const historyShown = () =>
+    evaluate(`(() => {
+      const group = ${bar}.querySelector('.modbar-history');
+      return !!group && group.offsetParent !== null;
+    })()`);
+  const historyOff = (await historyShown()) === false;
+  await browser.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+  await waitFor(browser, `matchMedia('(pointer: coarse)').matches && ${bar}.offsetHeight > 0`, {
+    required: true,
+    what: 'the touch layout',
+  });
+  await waitFor(browser, `!!${bar}.querySelector('.modbar-history')?.offsetParent`, {
+    what: "the bar's Undo and Redo to appear",
+  });
+  await settle(browser, 3);
+  offered = await names();
+  check(
+    'With a touch screen, switched on while the app is open, Undo and Redo appear on the bar',
+    historyOff && HISTORY.every((n) => offered.includes(n)),
+    `before: ${historyOff ? 'hidden' : 'shown'}; now: ${offered.join(', ')}`,
+  );
+  const touchTree = await axTree(browser);
+  const touchGroups = touchTree.filter((n) => n.role?.value === 'group').map((n) => String(n.name?.value ?? ''));
+  check('...in a group named "History"', touchGroups.includes('History'), touchGroups.join());
+  await checkNames(browser, 'The modifier bar with a touch screen');
+  const viewBarState = (name) => evaluate(`document.querySelector('.viewbar button[aria-label="${name}"]')?.disabled`);
+  const barState = (name) => evaluate(`${button(name)}.disabled`);
+  check(
+    "They are disabled when the view bar's are, with nothing to undo or redo",
+    (await barState('Undo')) === true &&
+      (await barState('Redo')) === true &&
+      (await viewBarState('Undo')) === true &&
+      (await viewBarState('Redo')) === true,
+    `bar ${await barState('Undo')}/${await barState('Redo')}, view bar ${await viewBarState('Undo')}/${await viewBarState('Redo')}`,
+  );
+  await browser.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+  await waitFor(
+    browser,
+    `!matchMedia('(pointer: coarse)').matches && !${bar}.querySelector('.modbar-history').offsetParent`,
+    {
+      what: "the bar's Undo and Redo to go again",
+    },
+  );
+  check('With the touch emulation off they are gone again', (await historyShown()) === false);
 
   // ------------------------------------------------ hiding it again
   await menu(browser, 'Modifier Bar');
