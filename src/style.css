@@ -225,6 +225,7 @@ body {
    rules when scrollbar-width is set, so that is only the fallback where they do not exist. */
 .toolbar::-webkit-scrollbar {
   width: 6px;
+  height: 6px;
 }
 .toolbar::-webkit-scrollbar-thumb {
   border-radius: 3px;
@@ -486,6 +487,10 @@ button {
   }
   .vcb.rejected {
     animation: reject 0.35s ease;
+  }
+  /* The dock as a sheet (a touch screen) slides in; a cut under reduced motion. */
+  .dock {
+    transition: transform 0.2s ease;
   }
 }
 /* A rejected value, marked still: one change, which goes with the class after 600 ms. */
@@ -1725,5 +1730,122 @@ button {
   }
   :focus-visible {
     outline-color: Highlight;
+  }
+}
+
+/* ------------------------------------------------------- touch screen layout */
+
+/*
+ * A coarse primary pointer (a tablet, or a touch laptop with its keyboard off) gets the tools in a bar
+ * along the bottom, the modifier bar above it, and the measurements box and status bar between that
+ * and the view. The dock becomes a sheet over the view, from the right, or from the bottom when
+ * upright (ui/PanelSheet opens it). A touch laptop with a trackpad keeps the desktop layout.
+ */
+.sheet-toggle,
+.sheet-bar {
+  display: none;
+}
+@media (pointer: coarse) {
+  #app {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto auto;
+    grid-template-areas:
+      'menu menu'
+      'view view'
+      'main assistant'
+      'status status'
+      'mods mods'
+      'tools tools';
+  }
+  .toolbar {
+    flex-direction: row;
+    justify-content: safe center;
+    padding: 6px 8px;
+    border-right-width: 0;
+    border-top-width: 1px;
+    overflow: auto hidden;
+  }
+  .toolbar > * {
+    flex-shrink: 0;
+  }
+  .toolbar-sep {
+    width: 1px;
+    height: var(--hit-size);
+    margin: 0 4px;
+  }
+  .modifierbar {
+    border-bottom-width: 0;
+    border-top-width: 1px;
+  }
+  .statusbar {
+    border-top-width: 1px;
+  }
+
+  .sheet-toggle {
+    display: inline-flex;
+  }
+  .dock-resize {
+    display: none;
+  }
+  /* In the view's own place, over it. Closed, it is off to the side, and inert (ui/PanelSheet): out of the tab order and the accessibility tree. */
+  .dock {
+    grid-area: main;
+    position: relative;
+    z-index: 6;
+    justify-self: end;
+    align-self: stretch;
+    width: min(360px, 90%);
+    transform: translateX(100%);
+    box-shadow: -6px 0 20px rgba(0, 0, 0, 0.18);
+  }
+  .dock.sheet-open {
+    transform: none;
+  }
+  .sheet-bar {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 8px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+  }
+  .sheet-title {
+    font-weight: 600;
+  }
+}
+/* Upright: the sheet comes up from the bottom, and the assistant goes under the view. */
+@media (pointer: coarse) and (orientation: portrait) {
+  #app {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto auto auto;
+    grid-template-areas:
+      'menu'
+      'view'
+      'main'
+      'assistant'
+      'status'
+      'mods'
+      'tools';
+  }
+  .assistant {
+    max-height: 40vh;
+    border-left-width: 0;
+    border-top: 1px solid var(--border);
+  }
+  .dock {
+    justify-self: stretch;
+    align-self: end;
+    width: auto;
+    max-height: 65%;
+    transform: translateY(100%);
+    border-left-width: 0;
+    border-top: 1px solid var(--border);
+    box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.18);
+  }
+  .dock.sheet-open {
+    transform: none;
   }
 }

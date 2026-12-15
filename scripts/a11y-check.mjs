@@ -17,6 +17,7 @@ import { keypadChecks } from './a11y-keypad.mjs';
 import { modifierBarChecks } from './a11y-modifierbar.mjs';
 import { motionChecks } from './a11y-motion.mjs';
 import { nameChecks } from './a11y-names.mjs';
+import { sheetChecks } from './a11y-sheet.mjs';
 import { submenuChecks } from './a11y-submenu.mjs';
 import { toolbarChecks } from './a11y-toolbar.mjs';
 import { updateChecks } from './a11y-updates.mjs';
@@ -291,6 +292,12 @@ const SECTIONS = [
     title: 'Long-press menu',
     bothThemes: true,
     run: ({ browser, check, checkNames }) => contextMenuChecks({ browser, check, checkNames, axTree }),
+  },
+  {
+    id: 'sheet',
+    title: 'Panel sheet',
+    bothThemes: true,
+    run: ({ browser, check, checkNames }) => sheetChecks({ browser, check, checkNames, axTree }),
   },
   { id: 'mouse', title: 'Mouse', run: ({ browser, check }) => mouseChecks({ browser, check }) },
   { id: 'motion', title: 'Reduced motion', run: ({ browser, check }) => motionChecks({ browser, check }) },

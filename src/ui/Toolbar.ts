@@ -49,6 +49,11 @@ export class Toolbar {
     this.applyLayout();
   }
 
+  /** Which way the tools run: down a column beside the view, or along a row under it on a touch screen. */
+  setOrientation(orientation: 'vertical' | 'horizontal'): void {
+    this.element.setAttribute('aria-orientation', orientation);
+  }
+
   /** Hides and shows in place, so that the highlight and the tooltips stay. */
   private applyLayout(): void {
     for (const [id, b] of this.buttons) b.hidden = !this.layout.isShown(id);

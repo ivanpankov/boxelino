@@ -160,7 +160,7 @@ try {
   await key('r');
   const c1 = [view.x + view.width * 0.35, view.y + view.height * 0.55];
   // Not lower or higher: the corner would snap to an axis and make a flat rectangle.
-  const c2 = [view.x + view.width * 0.65, view.y + view.height * 0.8];
+  const c2 = [view.x + view.width * 0.65, view.y + view.height * 0.6];
   await aimAndLift([c1[0] - 40, c1[1] - 30], c1);
   check(
     'one touch, slid and lifted, only places the first corner (it is not a press–drag–release)',
@@ -762,6 +762,126 @@ try {
   const text = await browser.evaluate(`getSelection()?.toString() ?? ''`);
   await liftAll();
   check('a long-press on the view selects no page text', text === '', JSON.stringify(text));
+
+  // ------------------------------------------------ the touch screen layout
+  const rect = (selector) =>
+    browser.evaluate(
+      `(() => { const e = document.querySelector(${JSON.stringify(selector)}); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height, right: r.right, bottom: r.bottom }; })()`,
+    );
+  const media = (theme, motion = 'reduce') =>
+    browser.send('Emulation.setEmulatedMedia', {
+      features: [
+        { name: 'prefers-reduced-motion', value: motion },
+        { name: 'prefers-color-scheme', value: theme },
+      ],
+    });
+  const tapOn = async (selector) => {
+    const r = await rect(selector);
+    await touch('touchStart', [[r.x + r.width / 2, r.y + r.height / 2]]);
+    await touch('touchEnd', []);
+    await settle(browser);
+  };
+  const sheetState = () =>
+    browser.evaluate(
+      `(() => { const d = document.querySelector('.dock'); const b = document.querySelector('.sheet-toggle'); const f = document.activeElement; return { inert: d.inert, expanded: b.getAttribute('aria-expanded'), focus: f && (d.contains(f) || f === b) ? (f.getAttribute('aria-label') ?? f.textContent) : null, inDock: d.contains(f), onToggle: f === b }; })()`,
+    );
+  const within = (a, b) => Math.abs(a - b) <= 2;
+
+  async function layout(label, size, upright) {
+    await browser.send('Emulation.setDeviceMetricsOverride', { ...size, deviceScaleFactor: 1, mobile: false });
+    await settle(browser, 4);
+    const [win, bar, mods, status, port, buttons] = [
+      await browser.evaluate(`({ w: innerWidth, h: innerHeight })`),
+      await rect('.toolbar'),
+      await rect('.modifierbar'),
+      await rect('.statusbar'),
+      await rect('.viewport'),
+      await browser.evaluate(
+        `[...document.querySelectorAll('.tool-button')].filter((b) => b.offsetParent).map((b) => { const r = b.getBoundingClientRect(); return Math.min(r.width, r.height); })`,
+      ),
+    ];
+    check(
+      `${label}: the tools are a bar along the bottom, and the tool buttons are at least 44 px`,
+      within(bar.bottom, win.h) && bar.width > bar.height * 4 && Math.min(...buttons) >= 44,
+      JSON.stringify({ bar, smallest: Math.min(...buttons) }),
+    );
+    check(
+      `${label}: from the top, the view, the measurements box and status bar, the modifier bar, then the tools`,
+      port.bottom <= status.y + 1 && status.bottom <= mods.y + 1 && mods.bottom <= bar.y + 1,
+      JSON.stringify({ port, status, mods, bar }),
+    );
+    check(
+      `${label}: the tool bar says it runs along a row`,
+      (await browser.evaluate(`document.querySelector('.toolbar').getAttribute('aria-orientation')`)) === 'horizontal',
+    );
+    const closed = await sheetState();
+    const dock = await rect('.dock');
+    check(
+      `${label}: the panels wait off to the side, inert, with no resize handle`,
+      closed.inert &&
+        closed.expanded === 'false' &&
+        (upright ? dock.y >= port.bottom - 1 : dock.x >= port.right - 1) &&
+        (await browser.evaluate(`getComputedStyle(document.querySelector('.dock-resize')).display`)) === 'none',
+      JSON.stringify({ closed, dock }),
+    );
+    await tapOn('.sheet-toggle');
+    const open = await sheetState();
+    const sheet = await rect('.dock');
+    check(
+      `${label}: the Panels button slides the panels over the view and the focus goes in`,
+      !open.inert && open.expanded === 'true' && open.inDock && open.focus === 'Close panels',
+      JSON.stringify(open),
+    );
+    check(
+      upright
+        ? `${label}: upright, the sheet comes up from the bottom of the view across its width`
+        : `${label}: the sheet is at the right of the view, over it`,
+      upright
+        ? within(sheet.bottom, port.bottom) &&
+            within(sheet.x, port.x) &&
+            within(sheet.width, port.width) &&
+            sheet.y > port.y
+        : within(sheet.right, port.right) &&
+            sheet.x > port.x &&
+            within(sheet.y, port.y) &&
+            within(sheet.bottom, port.bottom),
+      JSON.stringify({ sheet, port }),
+    );
+    if (shots) {
+      for (const theme of ['light', 'dark']) {
+        await media(theme);
+        await settle(browser, 3);
+        const { data } = await browser.send('Page.captureScreenshot', { format: 'png' });
+        writeFileSync(
+          join(shots, `tablet-${upright ? 'portrait' : 'landscape'}-${theme}.png`),
+          Buffer.from(data, 'base64'),
+        );
+      }
+      await media('light');
+      await settle(browser, 3);
+    }
+    await key('Escape');
+    await settle(browser);
+    const after = await sheetState();
+    check(
+      `${label}: Esc closes the sheet and the focus goes back to the Panels button`,
+      after.inert && after.onToggle,
+      JSON.stringify(after),
+    );
+    await tapOn('.sheet-toggle');
+    await tapOn('.sheet-bar button');
+    const shut = await sheetState();
+    check(`${label}: its Close button closes it too`, shut.inert && shut.onToggle, JSON.stringify(shut));
+  }
+  await key('Escape');
+  await layout('landscape', { width: 1280, height: 800 }, false);
+  await layout('portrait', { width: 800, height: 1280 }, true);
+  await media('light', 'no-preference');
+  const slide_ = await browser.evaluate(`getComputedStyle(document.querySelector('.dock')).transitionDuration`);
+  await media('light', 'reduce');
+  const cut = await browser.evaluate(`getComputedStyle(document.querySelector('.dock')).transitionDuration`);
+  check('the sheet slides, and under reduced motion it cuts', slide_ !== '0s' && cut === '0s', `${slide_} / ${cut}`);
+  await browser.send('Emulation.clearDeviceMetricsOverride');
 
   check('the page raised no errors', browser.errors.length === 0, browser.errors.join(' | '));
 } finally {

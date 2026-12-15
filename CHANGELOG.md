@@ -37,6 +37,12 @@ is removed, as 1.5.0 announced.
   Group, Erase and Entity Info. It selects what you pressed unless that is selected already, so a press
   on part of a selection keeps the selection. Esc or a tap elsewhere closes it, and the arrow keys move
   through it. A long-press on nothing opens no menu.
+- A tablet layout, for a touch screen as the main pointer (a tablet, or a touch laptop with its keyboard
+  off): the tools sit in a bar along the bottom with the modifier bar above it, and the measurements box
+  and status bar between that and the view. The panels slide over the view as a sheet, from the right,
+  or from the bottom when the screen is upright; a Panels button in the view bar opens it, and its
+  Close button or Esc closes it. Hit targets are at least 44 px. A touch laptop with a trackpad keeps
+  the desktop layout.
 - A Deselect command (Ctrl+Shift+A): clears the selection, and with nothing selected leaves the group
   being edited.
 - For Claude Code and the in-app assistant, the tool `follow_me` is gone. Use `sweep`, which takes the

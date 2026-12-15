@@ -209,6 +209,7 @@ describe('input boundary', () => {
     'rovingFocus.ts',
     'UpdateDialog.ts',
     'Keypad.ts',
+    'PanelSheet.ts',
     'ContextMenu.ts',
   ];
   const offenders = (pattern: RegExp, allowPointerFiles: boolean): string[] =>

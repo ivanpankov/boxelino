@@ -16,6 +16,7 @@ import { Picker } from '../render/Picker';
 import { Viewport } from '../render/Viewport';
 import { thresholdsFor } from '../input/thresholds';
 import { ContextMenu } from '../ui/ContextMenu';
+import { PanelSheet } from '../ui/PanelSheet';
 import { Loupe } from '../ui/Loupe';
 import { createTools, type PaletteGroup, paletteGroups } from '../tools/catalog';
 import { AssistantSettings } from './AssistantSettings';
@@ -158,6 +159,8 @@ export class App {
   private readonly contextMenu: ContextMenu;
   /** The side dock, which a panel shown from a menu opens into. */
   private dockElement: HTMLElement | null = null;
+  /** The dock as a sheet, where the primary pointer is coarse. */
+  private panelSheet: PanelSheet | null = null;
   private readonly modelRenderer: ModelRenderer;
   private readonly picker: Picker;
   private readonly inference: InferenceEngine;
@@ -414,6 +417,7 @@ export class App {
 
     const dock = this.createDock();
     this.dockElement = dock;
+    this.setUpPanelSheet(dock);
     this.assistant = this.createAssistant();
     const menus = buildMenus(this.menuHost([basics, draw, modify, construct, annotate, materials], dock));
     const menuBar = new MenuBar(menus);
@@ -721,7 +725,13 @@ export class App {
       },
       { label: 'Group', run: () => this.makeGroup(), shortcut: this.keymap.labelOf('makeGroup') },
       { label: 'Erase', run: () => this.deleteSelection(), shortcut: this.keymap.labelOf('delete') },
-      { label: 'Entity Info', run: () => this.showPanel(0) },
+      {
+        label: 'Entity Info',
+        run: () => {
+          this.showPanel(0);
+          this.panelSheet?.reveal();
+        },
+      },
     ]);
     this.viewport.requestRender();
   }
@@ -739,6 +749,26 @@ export class App {
       this.selection.groups,
       this.selection.instances,
     );
+  }
+
+  /**
+   * On a touch screen the dock is a sheet (CSS, under a coarse pointer): the view bar gets its
+   * Panels button, and the tools bar becomes a row, which it says to assistive technology.
+   */
+  private setUpPanelSheet(dock: HTMLElement): void {
+    const coarse = window.matchMedia?.('(pointer: coarse)');
+    this.panelSheet = new PanelSheet(
+      dock,
+      { ensurePanel: () => (this.panels.some((p) => p.visible) ? undefined : this.showPanel(0)) },
+      () => coarse?.matches ?? false,
+    );
+    this.viewBar.element.append(this.panelSheet.button);
+    const orient = () => this.toolbar.setOrientation(coarse?.matches ? 'horizontal' : 'vertical');
+    orient();
+    coarse?.addEventListener?.('change', () => {
+      orient();
+      this.panelSheet?.sync();
+    });
   }
 
   /** Shows a panel of the dock (the index into `panels`) and brings it up to date. */
@@ -1212,7 +1242,10 @@ export class App {
           flip: () => {
             p.setVisible(!p.visible);
             dock.hidden = !this.panels.some((x) => x.visible);
-            if (p.visible) p.refresh();
+            if (p.visible) {
+              p.refresh();
+              this.panelSheet?.reveal();
+            }
           },
         },
       })),
