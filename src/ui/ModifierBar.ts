@@ -17,6 +17,8 @@ export interface ModifierBarHost {
   setFlag: FlagSetter;
   action(a: ToolAction): void;
   command(id: CommandId): void;
+  /** Pen mode: whether it is on, and the person's choice of it. */
+  pen: { on(): boolean; choose(on: boolean): void };
 }
 
 /**
@@ -32,6 +34,7 @@ export class ModifierBar {
   private readonly undoButton: HTMLButtonElement;
   private readonly redoButton: HTMLButtonElement;
   private readonly deleteButton: HTMLButtonElement;
+  private readonly penButton: HTMLButtonElement;
   private tool: Tool | null = null;
   private controls: ToggleControl[] = [];
   private readonly buttons = new Map<ToggleControl, HTMLButtonElement>();
@@ -67,7 +70,18 @@ export class ModifierBar {
         host.command('deselect'),
       ),
     );
-    this.element.append(this.options, history, operation, selection);
+    const input = this.group('Input');
+    this.penButton = this.textButton(
+      'Pen',
+      'Pen mode: the pen draws, a finger only moves the view and a resting palm is ignored',
+      () => {
+        host.pen.choose(!host.pen.on());
+        this.refresh();
+      },
+    );
+    this.penButton.setAttribute('aria-pressed', 'false');
+    input.append(this.penButton);
+    this.element.append(this.options, history, operation, selection, input);
     this.setHistory(null, null);
     this.setHasSelection(false);
     this.setTool(null);
@@ -99,6 +113,9 @@ export class ModifierBar {
 
   /** Brings the pressed states in line with the flags and with the tool's own toggles. */
   refresh(): void {
+    const pen = this.host.pen.on();
+    this.penButton.setAttribute('aria-pressed', String(pen));
+    this.penButton.classList.toggle('active', pen);
     for (const [control, button] of this.buttons) {
       const on = control.kind === 'flag' ? this.overrides.isOn(control) : this.toolHolds(control);
       if (control.kind === 'flag' || control.stateful) {

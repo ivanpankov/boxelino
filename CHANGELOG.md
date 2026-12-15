@@ -43,6 +43,7 @@ is removed, as 1.5.0 announced.
   or from the bottom when the screen is upright; a Panels button in the view bar opens it, and its
   Close button or Esc closes it. Hit targets are at least 44 px. A touch laptop with a trackpad keeps
   the desktop layout.
+- Pen mode. A pen that hovers drives the tools as a mouse does: previews and snapping under the tip, click–move–click and press–drag–release both work. A pen that gives no hover aims and commits on lift, as a finger does. The first pen contact turns pen mode on: fingers then only move the view (one finger orbits, two pan, pinch and twist), and a palm resting beside the pen is ignored while it is down and for half a second after. The Pen button on the modifier bar shows the mode and turns it off or on, and the choice is remembered.
 - A Deselect command (Ctrl+Shift+A): clears the selection, and with nothing selected leaves the group
   being edited.
 - For Claude Code and the in-app assistant, the tool `follow_me` is gone. Use `sweep`, which takes the

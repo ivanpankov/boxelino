@@ -66,7 +66,7 @@ export async function modifierBarChecks({ browser, check, checkNames, axTree, me
     toolbars.join(),
   );
   const groups = tree.filter((n) => n.role?.value === 'group').map((n) => String(n.name?.value ?? ''));
-  const wantedGroups = ['History', 'Operation', 'Selection'];
+  const wantedGroups = ['History', 'Operation', 'Selection', 'Input'];
   check(
     'Its buttons are in named groups',
     wantedGroups.every((g) => groups.includes(g)),
@@ -154,6 +154,35 @@ export async function modifierBarChecks({ browser, check, checkNames, axTree, me
   await useTool('l');
   await useTool('m');
   check('Copy is off again after another tool was used', (await pressed('Copy')) === 'false');
+
+  // The Pen toggle is the person's, not the tool's: it stays through a tool change.
+  check(
+    'The Pen toggle is offered with every tool and is not pressed until it is turned on',
+    (await pressed('Pen')) === 'false',
+  );
+  check('Tab reaches the Pen button', await tabTo('Pen'));
+  await press(browser, 'Enter');
+  await settle(browser);
+  check(
+    'Enter on Pen turns pen mode on, and the focus stays on it',
+    (await pressed('Pen')) === 'true' && (await focused())?.name === 'Pen',
+    `pressed ${await pressed('Pen')}, focus ${JSON.stringify(await focused())}`,
+  );
+  await useTool('l');
+  check('Pen stays on when the tool changes', (await pressed('Pen')) === 'true');
+  const tree3 = await axTree(browser);
+  check(
+    'Assistive technology gets the pressed state of Pen',
+    String(
+      tree3
+        .find((n) => n.role?.value === 'button' && n.name?.value === 'Pen')
+        ?.properties?.find((p) => p.name === 'pressed')?.value.value,
+    ) === 'true',
+  );
+  await tabTo('Pen');
+  await press(browser, ' ');
+  await settle(browser);
+  check('Space on Pen turns it off again', (await pressed('Pen')) === 'false');
 
   // ------------------------------------------------ contrast
   const faint = await evaluate(faintText(bar));

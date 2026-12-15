@@ -47,13 +47,14 @@ describe('InputManager with touch', () => {
       id: number,
       x: number,
       y: number,
-      { ms = 16, pointerType = 'touch', stamp = undefined as number | undefined } = {},
+      { ms = 16, pointerType = 'touch', stamp = undefined as number | undefined, buttons = 0 } = {},
     ): void {
       now += ms;
       const props = {
         pointerId: id,
         pointerType,
         button: 0,
+        buttons,
         clientX: x + 10,
         clientY: y + 20,
         shiftKey: false,
@@ -153,8 +154,9 @@ describe('InputManager with touch', () => {
 
   it('keeps sending cancel for a second mouse or pen pointer', () => {
     const { fire, actions } = setup();
-    fire('pointerdown', 1, 100, 100, { pointerType: 'pen' });
-    fire('pointerdown', 2, 200, 100, { pointerType: 'pen' });
+    fire('pointermove', 1, 100, 100, { pointerType: 'pen' }); // hovering: it drives the tool as a mouse
+    fire('pointerdown', 1, 100, 100, { pointerType: 'pen', buttons: 1 });
+    fire('pointerdown', 2, 200, 100, { pointerType: 'pen', buttons: 1 });
     expect(actions.map((a) => a.type)).toEqual(['cancel']);
   });
 
@@ -211,6 +213,68 @@ describe('InputManager with touch', () => {
       fire('pointermove', 3, 160, 100, { stamp: performance.now() });
       vi.advanceTimersByTime(600);
       expect(take().filter((s) => s.startsWith('contextMenu'))).toEqual([]);
+    });
+  });
+
+  describe('a pen', () => {
+    it('drives the tool as a mouse after a hover: hover, press, release', () => {
+      const { fire, take, pointers } = setup();
+      fire('pointermove', 1, 100, 100, { pointerType: 'pen' });
+      fire('pointerdown', 1, 100, 100, { pointerType: 'pen', buttons: 1 });
+      fire('pointerup', 1, 100, 100, { pointerType: 'pen' });
+      // The last move is the hover again after the click, as for a mouse.
+      expect(take()).toEqual(['move@100,100', 'down*@100,100', 'up@100,100', 'move@100,100']);
+      expect(pointers.every((p) => p.pointerType === 'pen')).toBe(true);
+    });
+
+    it('aims and lifts like a finger when nothing hovered before it', () => {
+      const { fire, take, pointers } = setup();
+      fire('pointerdown', 1, 100, 100, { pointerType: 'pen', buttons: 1, ms: 5000 });
+      fire('pointermove', 1, 150, 120, { pointerType: 'pen', buttons: 1 });
+      fire('pointerup', 1, 152, 121, { pointerType: 'pen' });
+      expect(take()).toEqual(['move@100,100', 'move@150,120', 'down*@152,121', 'up@152,121', 'aimEnded']);
+      expect(pointers.every((p) => p.pointerType === 'pen')).toBe(true);
+    });
+
+    it('turns pen mode on at its first contact, and then a finger only orbits', () => {
+      const { input, fire, take } = setup();
+      let on = 0;
+      input.onPenModeOn = () => on++;
+      fire('pointermove', 1, 100, 100, { pointerType: 'pen' });
+      fire('pointerdown', 1, 100, 100, { pointerType: 'pen', buttons: 1 });
+      fire('pointerup', 1, 100, 100, { pointerType: 'pen' });
+      expect(on).toBe(1);
+      expect(input.penMode).toBe(true);
+      take();
+      fire('pointerdown', 2, 200, 200, { ms: 800 });
+      fire('pointermove', 2, 240, 200);
+      fire('pointermove', 2, 280, 200);
+      fire('pointerup', 2, 280, 200);
+      expect(take()).toEqual(['orbit+', 'orbit', 'end']);
+    });
+
+    it('does not give a palm beside the pen to the tool', () => {
+      const { input, fire, take } = setup();
+      input.setPenMode(true);
+      fire('pointermove', 1, 100, 100, { pointerType: 'pen' });
+      fire('pointerdown', 1, 100, 100, { pointerType: 'pen', buttons: 1 });
+      take();
+      fire('pointerdown', 2, 300, 300);
+      fire('pointermove', 2, 340, 300);
+      fire('pointerup', 2, 340, 300);
+      expect(take()).toEqual([]);
+    });
+
+    it('leaves fingers drawing when pen mode was turned off', () => {
+      const { input, fire, take } = setup();
+      input.setPenMode(false);
+      fire('pointermove', 1, 100, 100, { pointerType: 'pen' });
+      fire('pointerdown', 1, 100, 100, { pointerType: 'pen', buttons: 1 });
+      fire('pointerup', 1, 100, 100, { pointerType: 'pen' });
+      take();
+      fire('pointerdown', 2, 200, 200, { ms: 800 });
+      fire('pointerup', 2, 200, 200);
+      expect(take()).toEqual(['move@200,200', 'down*@200,200', 'up@200,200', 'aimEnded']);
     });
   });
 

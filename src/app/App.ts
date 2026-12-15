@@ -17,6 +17,7 @@ import { Viewport } from '../render/Viewport';
 import { thresholdsFor } from '../input/thresholds';
 import { ContextMenu } from '../ui/ContextMenu';
 import { PanelSheet } from '../ui/PanelSheet';
+import { PenSetting } from './PenSetting';
 import { Loupe } from '../ui/Loupe';
 import { createTools, type PaletteGroup, paletteGroups } from '../tools/catalog';
 import { AssistantSettings } from './AssistantSettings';
@@ -482,12 +483,26 @@ export class App {
     this.viewport.requestRender();
   }
 
+  /** The Pen toggle: remembers the person's choice and tells the input, which the first pen contact then leaves be. */
+  private choosePen(pen: PenSetting, on: boolean): void {
+    pen.choose(on);
+    this.input.setPenMode(on, true);
+  }
+
   /** The modifier bar, with the doors the keyboard goes through; it shows for touch (ModifierBarVisibility). */
   private createModifierBar(): ModifierBar {
+    const pen = new PenSetting(this.platform.prefs);
+    this.input.setPenMode(pen.on, pen.chosen);
+    // The first pen contact turns it on for the session; the bar shows it.
+    this.input.onPenModeOn = () => {
+      pen.autoOn();
+      bar.refresh();
+    };
     const bar = new ModifierBar({
       setFlag: (flag, value) => this.input.setModifierOverride(flag, value),
       action: (a) => this.handler.action(a),
       command: (id) => this.runCommand(id),
+      pen: { on: () => pen.on, choose: (on) => this.choosePen(pen, on) },
     });
     const coarse = window.matchMedia?.('(pointer: coarse)');
     const visibility = new ModifierBarVisibility(this.platform.prefs, () => coarse?.matches ?? false);

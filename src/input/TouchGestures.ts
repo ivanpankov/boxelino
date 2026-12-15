@@ -31,6 +31,8 @@ export interface ContactEvent {
   time: number;
   /** For `up`: whether the finger lifted inside the viewport. Taken as true when left out. */
   inside?: boolean;
+  /** The contact is a pen that aims and lifts (a pen without hover), not a finger. */
+  pen?: boolean;
 }
 
 interface At {
@@ -79,6 +81,10 @@ export const TAP_SPREAD_MS = 150;
 export const TAP_MAX_MS = 300;
 /** A finger resting this long opens the context menu, where the tool has one (ms). */
 export const LONG_PRESS_MS = 500;
+/** A pen contact that follows a pen hover this soon drives the tool as a mouse does (ms). */
+export const PEN_HOVER_MS = 1000;
+/** In pen mode, touches are ignored while the pen is down and for this long after it lifts (ms). */
+export const PALM_MS = 500;
 /** A two-finger turn starts to twist the view only past this angle. */
 export const TWIST_START_RAD = (10 * Math.PI) / 180;
 
@@ -94,6 +100,8 @@ interface Contact {
 interface Single {
   id: number;
   style: TouchStyle;
+  /** A pen, not a finger. */
+  pen: boolean;
   time: number;
   moved: boolean;
   /** The long-press fired: the rest of this touch does nothing. */
@@ -130,6 +138,12 @@ export class TouchGestures {
   private readonly contacts = new Map<number, Contact>();
   private style: TouchStyle = 'aim';
   private menus = false;
+  private penModeOn = false;
+  /** Set by a choice of the person: the first pen contact then no longer turns pen mode on. */
+  private penChosen = false;
+  private penHoverAt = -Infinity;
+  private penIsDown = false;
+  private penUpAt = -Infinity;
   private single: Single | null = null;
   private multi: Multi | null = null;
   private lastClick = { time: -Infinity, x: 0, y: 0, count: 0 };
@@ -137,6 +151,49 @@ export class TouchGestures {
   /** How a single finger works for the active tool. Takes effect at the next touch. */
   setStyle(style: TouchStyle): void {
     this.style = style;
+  }
+
+  /**
+   * Pen mode: the pen is the tool's pointer and fingers only move the view (one orbits, two pan, pinch
+   * and twist), and a palm resting beside the pen is ignored. `chosen` marks the person's own choice,
+   * which the first pen contact does not override.
+   */
+  setPenMode(on: boolean, chosen = true): void {
+    this.penModeOn = on;
+    this.penChosen = chosen;
+  }
+
+  get penMode(): boolean {
+    return this.penModeOn;
+  }
+
+  /** A pen moved over the view without touching it. */
+  penHover(time: number): void {
+    this.penHoverAt = time;
+  }
+
+  /**
+   * A pen touched down. It drives the tool as a mouse does when it hovered just before; otherwise
+   * (a pen that gives no hover) it aims and lifts, as a finger does. The first pen contact turns pen
+   * mode on, unless the person has chosen.
+   */
+  penContact(time: number): { style: 'mouse' | 'aim'; turnedOn: boolean } {
+    const style = time - this.penHoverAt <= PEN_HOVER_MS ? 'mouse' : 'aim';
+    this.penIsDown = true;
+    const turnedOn = !this.penChosen && !this.penModeOn;
+    if (turnedOn) this.penModeOn = true;
+    return { style, turnedOn };
+  }
+
+  /** The pen lifted or was cancelled. */
+  penLift(time: number): void {
+    this.penIsDown = false;
+    this.penUpAt = time;
+  }
+
+  /** In pen mode, a touch while the pen is down, or just after, is a palm. */
+  private palm(time: number): boolean {
+    return this.penModeOn && (this.penIsDown || time - this.penUpAt < PALM_MS);
   }
 
   /** Whether the active tool has a context menu, which a long-press opens. */
@@ -177,7 +234,9 @@ export class TouchGestures {
   /** Call while a finger rests: gives the long-press once it is due. */
   tick(time: number): GestureIntent[] {
     const s = this.single;
-    if (!s || s.done || s.moved || !this.menus || time - s.time < LONG_PRESS_MS) return [];
+    // In pen mode a finger only moves the view: no menu.
+    if (!s || s.done || s.moved || !this.menus || (this.penModeOn && !s.pen) || time - s.time < LONG_PRESS_MS)
+      return [];
     const c = this.contacts.get(s.id);
     if (!c) return [];
     s.done = true;
@@ -187,10 +246,14 @@ export class TouchGestures {
   // ------------------------------------------------------------------ events
 
   private down(e: ContactEvent): GestureIntent[] {
+    const pen = e.pen === true;
+    if (!pen && this.palm(e.time)) return []; // never tracked: its moves and lift are ignored too
     this.contacts.set(e.id, { x: e.x, y: e.y, x0: e.x, y0: e.y });
     if (this.contacts.size === 1) {
-      this.single = { id: e.id, style: this.style, time: e.time, moved: false, done: false };
-      if (this.style === 'aim') return [{ type: 'aim', x: e.x, y: e.y, time: e.time }];
+      // A finger in pen mode drags (the app turns that into an orbit); a pen goes by the tool.
+      const style = !pen && this.penModeOn ? 'drag' : this.style;
+      this.single = { id: e.id, style, pen, time: e.time, moved: false, done: false };
+      if (style === 'aim') return [{ type: 'aim', x: e.x, y: e.y, time: e.time }];
       return [{ type: 'press', x: e.x, y: e.y, time: e.time, clickCount: this.countClick(e) }];
     }
 

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { type ContactEvent, type GestureIntent, LONG_PRESS_MS, TouchGestures } from '../src/input/TouchGestures';
+import {
+  type ContactEvent,
+  type GestureIntent,
+  LONG_PRESS_MS,
+  PALM_MS,
+  PEN_HOVER_MS,
+  TouchGestures,
+} from '../src/input/TouchGestures';
 
 type Kind = ContactEvent['type'];
 
@@ -297,5 +304,80 @@ describe('taps and long-press', () => {
     send('move', 1, 130, 100, 100);
     send('move', 1, 100, 100, 200);
     expect(g.tick(LONG_PRESS_MS + 50)).toEqual([]);
+  });
+});
+
+describe('pen', () => {
+  it('drives the tool as a mouse does after a hover, and aims and lifts without one', () => {
+    const { g } = rig();
+    expect(g.penContact(5000).style).toBe('aim'); // no hover: a pen that gives none
+    g.penLift(5100);
+    g.penHover(6000);
+    expect(g.penContact(6000 + PEN_HOVER_MS).style).toBe('mouse');
+    g.penLift(7100);
+    expect(g.penContact(7100 + PEN_HOVER_MS + 1).style).toBe('aim'); // the hover is stale
+  });
+
+  it('turns pen mode on at the first pen contact, but not after the person chose', () => {
+    const auto = rig().g;
+    expect(auto.penMode).toBe(false);
+    expect(auto.penContact(0).turnedOn).toBe(true);
+    expect(auto.penMode).toBe(true);
+    expect(auto.penContact(10).turnedOn).toBe(false);
+
+    const off = rig().g;
+    off.setPenMode(false); // the toggle
+    expect(off.penContact(0).turnedOn).toBe(false);
+    expect(off.penMode).toBe(false);
+  });
+
+  it('lets a finger drag in pen mode, which the app turns into an orbit, whatever the tool', () => {
+    const { g, out, send } = rig('aim');
+    g.setPenMode(true);
+    send('down', 1, 100, 100, 0);
+    send('move', 1, 160, 100, 50);
+    send('up', 1, 160, 100, 100);
+    expect(out.map((i) => i.type)).toEqual(['press', 'drag', 'release']);
+  });
+
+  it('ignores touches while the pen is down and for a moment after, in pen mode only', () => {
+    const { g, out, send } = rig('aim');
+    g.setPenMode(true);
+    g.penContact(1000);
+    send('down', 7, 300, 300, 1100); // a palm
+    send('move', 7, 310, 300, 1150);
+    send('up', 7, 310, 300, 1200);
+    g.penLift(1300);
+    send('down', 8, 300, 300, 1300 + PALM_MS - 1);
+    send('up', 8, 300, 300, 1300 + PALM_MS + 50);
+    expect(out).toEqual([]);
+    send('down', 9, 100, 100, 1300 + PALM_MS);
+    expect(out.map((i) => i.type)).toEqual(['press']);
+
+    const off = rig('aim');
+    off.g.penContact(0); // pen mode is off: the person did not turn it on
+    off.g.setPenMode(false);
+    off.send('down', 1, 100, 100, 10);
+    expect(off.types()).toEqual(['aim']);
+  });
+
+  it('lets a pen contact through while it is down, as an aim of its own', () => {
+    const g = new TouchGestures();
+    g.setPenMode(true);
+    g.penContact(0);
+    const got = g.handle({ type: 'down', id: 1, x: 50, y: 60, time: 10, pen: true });
+    expect(got).toEqual([{ type: 'aim', x: 50, y: 60, time: 10 }]);
+    expect(g.handle({ type: 'up', id: 1, x: 52, y: 61, time: 80, pen: true }).map((i) => i.type)).toEqual([
+      'click',
+      'aimEnd',
+    ]);
+  });
+
+  it('gives a finger no long-press menu in pen mode', () => {
+    const { g, send } = rig('drag');
+    g.setMenus(true);
+    g.setPenMode(true);
+    send('down', 1, 100, 100, 0);
+    expect(g.tick(LONG_PRESS_MS + 10)).toEqual([]);
   });
 });

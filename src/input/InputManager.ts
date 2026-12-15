@@ -53,6 +53,12 @@ export class InputManager {
   private suppressUntilAllUp = false;
   /** Wakes the recognizer when a finger has rested long enough for a long-press. */
   private restTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The pen contact that aims and lifts like a finger (a pen with no hover before it), if one is down. */
+  private penAimId: number | null = null;
+  /** What the touch path's events are called: the pen's, while a pen contact goes through it. */
+  private touchKind: PointerKind = 'touch';
+  /** Told when the first pen contact turns pen mode on (the person's own choice is not reported). */
+  onPenModeOn: () => void = () => {};
   /** Told the first time a finger or a pen is seen: touch is in use, so touch controls can show. */
   onTouchOrPenSeen: (kind: 'touch' | 'pen') => void = () => {};
   private readonly seenKinds = new Set<PointerKind>();
@@ -105,6 +111,18 @@ export class InputManager {
   setTouchStyle(style: TouchStyle): void {
     this.touchStyle = style;
     this.syncTouchStyle();
+  }
+
+  /**
+   * Pen mode: fingers only move the view and a palm beside the pen is ignored. `chosen` is the
+   * person's own choice (the toggle, or the one remembered), which the first pen contact leaves be.
+   */
+  setPenMode(on: boolean, chosen = true): void {
+    this.touch.setPenMode(on, chosen);
+  }
+
+  get penMode(): boolean {
+    return this.touch.penMode;
   }
 
   /** Whether a finger resting on the view opens the active tool's context menu. */
@@ -225,6 +243,7 @@ export class InputManager {
   private onPointerDown = (e: PointerEvent): void => {
     if (e.pointerType !== 'mouse') this.contacts.add(e.pointerId);
     if (e.pointerType === 'touch') return this.onTouch(e, 'down');
+    if (e.pointerType === 'pen' && this.penDown(e)) return this.onTouch(e, 'down');
     this.syncModifiers(e);
     if (e.altKey) this.altUsed = true;
     this.takeKeyboard();
@@ -276,7 +295,8 @@ export class InputManager {
   };
 
   private onPointerMove = (e: PointerEvent): void => {
-    if (e.pointerType === 'touch') return this.onTouch(e, 'move');
+    if (e.pointerType === 'touch' || this.penAimId === e.pointerId) return this.onTouch(e, 'move');
+    if (e.pointerType === 'pen' && e.buttons === 0) this.touch.penHover(e.timeStamp);
     this.syncModifiers(e);
     if (e.altKey) this.altUsed = true;
     const { x, y } = this.local(e);
@@ -320,6 +340,27 @@ export class InputManager {
 
   // ------------------------------------------------------------------ touch
 
+  /**
+   * A pen touched down. With a hover just before it, it goes the mouse's way (this returns false); a
+   * pen that gives no hover aims and lifts through the touch path (true). Fingers that were down go:
+   * in pen mode the pen is what draws.
+   */
+  private penDown(e: PointerEvent): boolean {
+    const { style, turnedOn } = this.touch.penContact(e.timeStamp);
+    if (turnedOn) this.onPenModeOn();
+    if (this.touch.penMode && this.touch.active) this.applyTouch(this.touch.reset());
+    if (style === 'mouse') return false;
+    this.penAimId = e.pointerId;
+    this.touchKind = 'pen';
+    return true;
+  }
+
+  private endPenAim(e: PointerEvent): void {
+    if (this.penAimId !== e.pointerId) return;
+    this.penAimId = null;
+    this.touchKind = 'touch';
+  }
+
   /** A finger on the viewport: read by the gesture recognizer, never by the mouse path. */
   private onTouch(e: PointerEvent, type: ContactEvent['type']): void {
     this.syncModifiers(e);
@@ -334,7 +375,15 @@ export class InputManager {
         /* capture can fail for synthetic events */
       }
     }
-    const intents = this.touch.handle({ type, id: e.pointerId, x, y, time: e.timeStamp, inside: this.contains(x, y) });
+    const intents = this.touch.handle({
+      type,
+      id: e.pointerId,
+      x,
+      y,
+      time: e.timeStamp,
+      inside: this.contains(x, y),
+      pen: e.pointerType === 'pen',
+    });
     if (type === 'down' && this.touch.active) {
       clearTimeout(this.restTimer);
       this.restTimer = setTimeout(this.onRest, LONG_PRESS_MS + REST_SLACK_MS);
@@ -356,7 +405,7 @@ export class InputManager {
         case 'aim':
           this.touchAim = { x: i.x, y: i.y };
           this.last = { x: i.x, y: i.y, pointerType: 'touch' };
-          this.emitPointer('move', i.x, i.y, 'touch', { pressed: false, dragged: false, clickCount: 0 });
+          this.emitPointer('move', i.x, i.y, this.touchKind, { pressed: false, dragged: false, clickCount: 0 });
           break;
         case 'aimEnd':
           this.touchAim = null;
@@ -366,19 +415,21 @@ export class InputManager {
           // The lift is the click: a press and a release where the finger lifted.
           this.last = { x: i.x, y: i.y, pointerType: 'touch' };
           const pressed = { pressed: true, dragged: false, clickCount: i.clickCount };
-          this.emitPointer('down', i.x, i.y, 'touch', pressed);
-          if (i.clickCount === 2) this.emitPointer('doubleClick', i.x, i.y, 'touch', pressed);
-          this.emitPointer('up', i.x, i.y, 'touch', { pressed: false, dragged: false, clickCount: 0 });
+          this.emitPointer('down', i.x, i.y, this.touchKind, pressed);
+          if (i.clickCount === 2) this.emitPointer('doubleClick', i.x, i.y, this.touchKind, pressed);
+          this.emitPointer('up', i.x, i.y, this.touchKind, { pressed: false, dragged: false, clickCount: 0 });
           break;
         }
         case 'press':
           this.last = { x: i.x, y: i.y, pointerType: 'touch' };
-          if (this.leftDrag !== null) {
-            this.touchView = { mode: this.leftDrag, startX: i.x, startY: i.y, lastX: i.x, lastY: i.y, begun: false };
+          // In pen mode a finger's drag orbits, whatever the tool; a camera tool's drag is its own.
+          const mode: ViewMode | null = this.touchKind === 'touch' && this.touch.penMode ? 'orbit' : this.leftDrag;
+          if (mode !== null) {
+            this.touchView = { mode, startX: i.x, startY: i.y, lastX: i.x, lastY: i.y, begun: false };
           } else {
             const pressed = { pressed: true, dragged: false, clickCount: i.clickCount };
-            this.emitPointer('down', i.x, i.y, 'touch', pressed);
-            if (i.clickCount === 2) this.emitPointer('doubleClick', i.x, i.y, 'touch', pressed);
+            this.emitPointer('down', i.x, i.y, this.touchKind, pressed);
+            if (i.clickCount === 2) this.emitPointer('doubleClick', i.x, i.y, this.touchKind, pressed);
           }
           break;
         case 'drag': {
@@ -390,12 +441,13 @@ export class InputManager {
             v.lastX = i.x;
             v.lastY = i.y;
             this.viewDragStep(v.mode, v, dx, dy);
-          } else this.emitPointer('move', i.x, i.y, 'touch', { pressed: true, dragged: i.dragged, clickCount: 0 });
+          } else
+            this.emitPointer('move', i.x, i.y, this.touchKind, { pressed: true, dragged: i.dragged, clickCount: 0 });
           break;
         }
         case 'release':
           if (this.touchView) this.endTouchView();
-          else this.emitPointer('up', i.x, i.y, 'touch', { pressed: false, dragged: i.dragged, clickCount: 0 });
+          else this.emitPointer('up', i.x, i.y, this.touchKind, { pressed: false, dragged: i.dragged, clickCount: 0 });
           break;
         case 'abandon':
           if (this.touchView) this.endTouchView();
@@ -431,8 +483,10 @@ export class InputManager {
   }
 
   private onPointerUp = (e: PointerEvent): void => {
-    if (e.pointerType === 'touch') {
+    if (e.pointerType === 'pen') this.touch.penLift(e.timeStamp);
+    if (e.pointerType === 'touch' || this.penAimId === e.pointerId) {
       this.onTouch(e, 'up');
+      this.endPenAim(e);
       return this.noteKind(e);
     }
     this.syncModifiers(e);
@@ -465,7 +519,11 @@ export class InputManager {
 
   private onPointerCancel = (e: PointerEvent): void => {
     this.contacts.delete(e.pointerId);
-    if (e.pointerType === 'touch') return this.onTouch(e, 'cancel');
+    if (e.pointerType === 'pen') this.touch.penLift(e.timeStamp);
+    if (e.pointerType === 'touch' || this.penAimId === e.pointerId) {
+      this.onTouch(e, 'cancel');
+      return this.endPenAim(e);
+    }
     if (this.gesture?.pointerId === e.pointerId) this.cancelGesture();
     this.releasePointer(e.pointerId);
   };
@@ -504,7 +562,8 @@ export class InputManager {
     if (this.last.pointerType === 'touch') {
       // A finger hovers only while it aims.
       const aim = this.touchAim;
-      if (aim) this.emitPointer('move', aim.x, aim.y, 'touch', { pressed: false, dragged: false, clickCount: 0 });
+      if (aim)
+        this.emitPointer('move', aim.x, aim.y, this.touchKind, { pressed: false, dragged: false, clickCount: 0 });
       return;
     }
     const { x, y, pointerType } = this.last;

@@ -763,6 +763,77 @@ try {
   await liftAll();
   check('a long-press on the view selects no page text', text === '', JSON.stringify(text));
 
+  // ------------------------------------------------ a pen
+  await key('Escape'); // the long-press check above left a line started in the middle
+  await tapButton('Deselect');
+  await key('l');
+  /** One pen event, as DevTools sends it: `type` is mouseMoved, mousePressed or mouseReleased. */
+  const pen = (type, [x, y]) =>
+    browser.send('Input.dispatchMouseEvent', {
+      type,
+      x,
+      y,
+      pointerType: 'pen',
+      button: type === 'mouseMoved' ? 'none' : 'left',
+      buttons: type === 'mousePressed' ? 1 : 0,
+      clickCount: type === 'mouseMoved' ? 0 : 1,
+    });
+  const penClick = async (at) => {
+    await pen('mouseMoved', at);
+    await pen('mousePressed', at);
+    await pen('mouseReleased', at);
+    await settle(browser);
+  };
+  const penPressed = () => buttonState('Pen').then((s) => s?.pressed);
+  const edgesNow = async () => Number(/Edges\s+(\d+)/.exec(await panelText())?.[1] ?? NaN);
+  // Open ground at the left of the view, clear of the model.
+  const ground = (fx, fy) => [view.x + view.width * fx, view.y + view.height * fy];
+
+  const base = await edgesNow();
+  check('pen mode is off until a pen is used', (await penPressed()) === 'false');
+  await penClick(ground(0.12, 0.8));
+  check('the first pen contact turns pen mode on', (await penPressed()) === 'true', String(await penPressed()));
+  await pen('mouseMoved', ground(0.3, 0.84));
+  await penClick(ground(0.3, 0.84));
+  await key('Escape');
+  await waitFor(browser, `/Edges\\s+${base + 1}\\b/.test(document.querySelector('.panel')?.innerText ?? '')`);
+  check('a hovering pen draws a line by click–move–click', (await edgesNow()) === base + 1, String(await edgesNow()));
+
+  // Past the palm window, so that the finger is a finger and not the palm.
+  const penUp = await browser.evaluate('performance.now()');
+  await waitFor(browser, `performance.now() - ${penUp} > 700`);
+  const turn0 = await cubeTurn();
+  await slide([ground(0.5, 0.5)], [ground(0.6, 0.45)], 6);
+  await liftAll();
+  check('in pen mode a finger drag orbits the view', (await cubeTurn()) !== turn0);
+  check('...and draws nothing', (await edgesNow()) === base + 1);
+
+  // The palm beside a pen that is down is ignored.
+  await pen('mouseMoved', ground(0.2, 0.7));
+  await pen('mousePressed', ground(0.2, 0.7));
+  const turn1 = await cubeTurn();
+  await slide([ground(0.5, 0.5)], [ground(0.65, 0.4)], 6);
+  await liftAll();
+  await pen('mouseReleased', ground(0.2, 0.7));
+  await key('Escape');
+  check('a palm beside the pen while it is down moves nothing', (await cubeTurn()) === turn1);
+
+  await tapButton('Pen');
+  check('the Pen button turns it off', (await penPressed()) === 'false');
+  const penUp2 = await browser.evaluate('performance.now()');
+  await waitFor(browser, `performance.now() - ${penUp2} > 700`);
+  await aimAndLift([ground(0.1, 0.6)[0] - 30, ground(0.1, 0.6)[1] - 20], ground(0.1, 0.6));
+  await aimAndLift([ground(0.28, 0.62)[0] - 30, ground(0.28, 0.62)[1] - 20], ground(0.28, 0.62));
+  await key('Escape');
+  await waitFor(browser, `/Edges\\s+${base + 2}\\b/.test(document.querySelector('.panel')?.innerText ?? '')`);
+  check(
+    'with Pen off a finger draws again, and the pen does not turn it back on',
+    (await edgesNow()) === base + 2 && (await penPressed()) === 'false',
+  );
+  await penClick(ground(0.4, 0.9));
+  await key('Escape');
+  check('a pen used after the person turned Pen off leaves it off', (await penPressed()) === 'false');
+
   // ------------------------------------------------ the touch screen layout
   const rect = (selector) =>
     browser.evaluate(
