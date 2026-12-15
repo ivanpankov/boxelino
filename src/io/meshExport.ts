@@ -45,15 +45,20 @@ export const DEFAULT_EXPORT_MATERIAL: ExportMaterial = {
 
 /**
  * The colour a material exports as. These formats carry no textures here, so a library texture
- * exports as its average colour times the material's colour (the tint, as when drawn); an image, or
- * a texture this version does not have, exports as the colour alone.
+ * exports as its average colour times the material's colour (the tint, as when drawn), and so does
+ * an image that has an average colour; an image without one, or a texture this version does not
+ * have, exports as the colour alone.
  */
 function exportColor(material: Material): [number, number, number] {
   const color = parseColor(material.color);
   const texture = material.texture;
-  const info = texture && isPatternTexture(texture) ? textureInfo(texture.pattern) : undefined;
-  if (!info) return color;
-  const average = parseColor(info.color);
+  const averageColor = !texture
+    ? undefined
+    : isPatternTexture(texture)
+      ? textureInfo(texture.pattern)?.color
+      : texture.average;
+  if (!averageColor) return color;
+  const average = parseColor(averageColor);
   return [color[0] * average[0], color[1] * average[1], color[2] * average[2]];
 }
 

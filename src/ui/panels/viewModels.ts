@@ -8,6 +8,7 @@ import { faceArea } from '../../core/ops/query';
 import { STYLE_KEYS, STYLE_LABELS, STYLE_PRESETS, type Style, presetOf } from '../../render/Style';
 import { type Sun, sunAngles } from '../../render/sun';
 import { textureInfo } from '../../textures/catalogue';
+import { isImageDataUrl } from '../../textures/imageFile';
 import { type CommandId, type KeyCombo, type Keymap, comboLabel, refusal } from '../../input/Keymap';
 import { PREFERENCE_LIMITS, type PreferenceValues } from '../../app/Preferences';
 import { fovToFocalLength, parseFieldOfView } from '../../units/parse';
@@ -430,11 +431,17 @@ function forEachContainer(model: Model, visit: (entities: Entities) => void): vo
 
 /** A material's texture as the panel shows it. */
 export interface MaterialTextureInfo {
+  /** A library pattern, or an image the person imported. */
+  kind: 'pattern' | 'image';
   /** The library id of a pattern; undefined for an image. */
   pattern?: string;
+  /** The image as a data URL (a reference to the model's string, not a copy); undefined for a pattern. */
+  image?: string;
+  /** An image's average colour, `#rrggbb`, when the file has it. */
+  average?: string;
   /** The library's name for it ("Oak"), "Image" for an image, or the id as it is for a pattern this version lacks. */
   name: string;
-  /** Whether it can be drawn: a texture of the library. An image or an unknown pattern shows the colour. */
+  /** Whether it can be drawn: a texture of the library, or an image held as a PNG, JPEG or WebP data URL. Anything else shows the colour. */
   known: boolean;
   /** The size of one repeat (mm) and the quarter turn. */
   width: number;
@@ -458,6 +465,7 @@ export function describeTexture(texture: Texture): MaterialTextureInfo {
   if (isPatternTexture(texture)) {
     const info = textureInfo(texture.pattern);
     return {
+      kind: 'pattern',
       pattern: texture.pattern,
       name: info?.name ?? texture.pattern,
       known: info !== undefined,
@@ -466,7 +474,16 @@ export function describeTexture(texture: Texture): MaterialTextureInfo {
       turned: texture.turned === true,
     };
   }
-  return { name: 'Image', known: false, width: texture.width, height: texture.height, turned: false };
+  return {
+    kind: 'image',
+    image: texture.image,
+    ...(texture.average !== undefined && { average: texture.average }),
+    name: 'Image',
+    known: isImageDataUrl(texture.image),
+    width: texture.width,
+    height: texture.height,
+    turned: texture.turned === true,
+  };
 }
 
 /**

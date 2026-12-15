@@ -23,6 +23,7 @@ import {
   aboutLines,
   aboutLinks,
   findNode,
+  describeTexture,
   listMaterials,
   listTags,
   proposeShortcut,
@@ -784,6 +785,44 @@ describe('what the keyboard moves over', () => {
     expect(materialTabStop(list, null)).toBe(list[0]!.id);
     expect(materialTabStop(listMaterials(model, second, false), null)).toBe(second);
     expect(materialTabStop(listMaterials(model, second, false), list[2]!.id)).toBe(list[2]!.id);
+  });
+});
+
+describe('Materials panel: image textures', () => {
+  const IMAGE = 'data:image/jpeg;base64,/9j/AAAA';
+
+  it('describes an image as kind image, named "Image", with its size, turn and average', () => {
+    expect(
+      describeTexture({ image: IMAGE, width: 2400, height: 1200, turned: true, average: '#8a4b2c' }),
+    ).toEqual({
+      kind: 'image',
+      image: IMAGE,
+      average: '#8a4b2c',
+      name: 'Image',
+      known: true,
+      width: 2400,
+      height: 1200,
+      turned: true,
+    });
+  });
+
+  it('describes an image without turn or average as unturned with no average', () => {
+    const described = describeTexture({ image: IMAGE, width: 300, height: 200 });
+    expect(described).toMatchObject({ kind: 'image', known: true, turned: false });
+    expect('average' in described).toBe(false);
+  });
+
+  it('is not known when the image is not a PNG, JPEG or WebP data URL', () => {
+    for (const image of ['https://example.com/a.png', 'blob:https://example.com/1', 'data:image/svg+xml;base64,AAAA', ''])
+      expect(describeTexture({ image, width: 100, height: 100 }), image).toMatchObject({ kind: 'image', known: false });
+  });
+
+  it('describes a library pattern as kind pattern', () => {
+    expect(describeTexture({ pattern: 'oak', width: 600, height: 900 })).toMatchObject({
+      kind: 'pattern',
+      pattern: 'oak',
+      known: true,
+    });
   });
 });
 

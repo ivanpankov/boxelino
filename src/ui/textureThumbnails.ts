@@ -1,3 +1,4 @@
+import { type ImageSource, createImageCodec } from '../render/imageCodec';
 import { generate } from '../textures/catalogue';
 
 /** The size of a thumbnail, in pixels: one repeat of the pattern, drawn small. */
@@ -28,4 +29,58 @@ export function thumbnailUrl(pattern: string): string | null {
   }
   cache.set(pattern, url);
   return url;
+}
+
+/** An image's thumbnail, by the image's data URL: a URL when ready, null when the image cannot be read. */
+const imageCache = new Map<string, string | null>();
+/** Who to tell when an image being read is ready, by image. */
+const waiting = new Map<string, Set<() => void>>();
+let imageSource: ImageSource | undefined;
+
+/** The pixels as a small PNG data URL for a CSS background, or null where no canvas can be had. */
+function pixelsUrl(pixels: Uint8ClampedArray): string | null {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = THUMBNAIL_SIZE;
+  const context = canvas.getContext?.('2d');
+  if (!context) return null;
+  context.putImageData(new ImageData(pixels as Uint8ClampedArray<ArrayBuffer>, THUMBNAIL_SIZE, THUMBNAIL_SIZE), 0, 0);
+  return canvas.toDataURL('image/png');
+}
+
+/**
+ * The thumbnail of an imported image as a data URL, for use as a swatch's background. The image is
+ * read once, at 64 px (stretched, as a repeat is), and the thumbnail kept by image; until it is ready
+ * this gives null and `onReady` is called when it is, so the panel can draw the swatch again. The
+ * swatch never uses the image itself as a background: it can be 300 KB and the grid is rebuilt often.
+ */
+export function imageThumbnail(image: string, onReady: () => void): string | null {
+  if (imageCache.has(image)) return imageCache.get(image)!;
+  const listeners = waiting.get(image);
+  if (listeners) {
+    listeners.add(onReady);
+    return null;
+  }
+  waiting.set(image, new Set([onReady]));
+  imageSource ??= createImageCodec();
+  void imageSource
+    .decodeDataUrl(image, THUMBNAIL_SIZE, THUMBNAIL_SIZE)
+    .then((pixels) => (pixels ? pixelsUrl(pixels) : null))
+    .catch(() => null)
+    .then((url) => {
+      imageCache.set(image, url);
+      const done = waiting.get(image);
+      waiting.delete(image);
+      for (const listener of done ?? []) listener();
+    });
+  return null;
+}
+
+/** A swatch colour before its image is read: the image's average colour times the material's colour. */
+export function tintedAverage(color: string, average: string | undefined): string {
+  const channels = (c: string) => [1, 3, 5].map((i) => Number.parseInt(c.slice(i, i + 2), 16));
+  const valid = (c: string | undefined): c is string => c !== undefined && /^#[0-9a-f]{6}$/i.test(c);
+  if (!valid(average) || !valid(color)) return color;
+  const [r, g, b] = channels(color).map((v, i) => Math.round((v * channels(average)[i]!) / 255));
+  return `#${[r, g, b].map((v) => v!.toString(16).padStart(2, '0')).join('')}`;
 }

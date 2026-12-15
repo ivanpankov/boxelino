@@ -691,14 +691,13 @@ export class ModelApi {
           name: m.name,
           color: m.color,
           opacity: m.opacity,
-          ...(m.texture && isPatternTexture(m.texture)
-            ? {
-                texture: m.texture.pattern,
-                texture_width: m.texture.width,
-                texture_height: m.texture.height,
-                texture_turned: m.texture.turned === true,
-              }
-            : m.texture && { texture: 'image (not drawn)' }),
+          // An image shows as `image` with its size and turn, never its data (it is large, and not for an agent).
+          ...(m.texture && {
+            texture: isPatternTexture(m.texture) ? m.texture.pattern : 'image',
+            texture_width: m.texture.width,
+            texture_height: m.texture.height,
+            texture_turned: m.texture.turned === true,
+          }),
         }));
     }
   }

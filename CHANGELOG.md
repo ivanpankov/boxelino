@@ -6,6 +6,14 @@ The version lives in `package.json` and is shown in Help → About. Newest first
 
 ## 1.7.0 - Unreleased
 
+- **Import Image…** in the Materials panel's texture library makes a texture from your own PNG, JPEG
+  or WebP picture (up to 20 MB). It becomes a material named after the file, white so the picture
+  shows as it is, with its properties open on the width so you can type its real size. Pictures are
+  drawn on faces, groups and components like the library textures, tinted by the material's colour,
+  upright and never mirrored from the side they are painted on. The picture is kept inside the `.boxe`
+  file, scaled to at most 1024 pixels and saved as JPEG (transparent parts become white and metadata
+  such as where a photo was taken is dropped). Export gives a picture's average colour; Claude's
+  materials list shows it as `image`. Files saved with picture textures still open in 1.6.
 - The Materials panel has a **Properties** button under the swatches that shows and hides the chosen
   material's name, colour, opacity and texture size. While they show, choosing another material shows
   its properties. Double-clicking a swatch still opens them; the **Done** button is gone.

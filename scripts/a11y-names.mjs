@@ -1,5 +1,5 @@
 // The name, role and announcement checks of `npm run check:a11y`.
-import { focusPageStart, mouse, press, settle, waitFor } from './a11y-cdp.mjs';
+import { focusPageStart, mouse, press, settle, standInImagePicker, waitFor } from './a11y-cdp.mjs';
 
 /**
  * `checkNames(where)` reports the unnamed nodes of what is on screen; `axTree` is the page as
@@ -134,6 +134,25 @@ export async function nameChecks({ browser, check, checkNames, axTree, menu }) {
       String(state('button', 'Textures', 'expanded')) === 'true',
     `${named(tree, 'listbox').join(', ')}; expanded=${state('button', 'Textures', 'expanded')}`,
   );
+  // Import Image… is named, and what it adds has a swatch named for the material and named size fields.
+  const importNamed = named(tree, 'button').includes('Import Image');
+  const restorePicker = await standInImagePicker(browser, 'a11y-bricks.png');
+  await clickButton('Import Image');
+  await waitFor(browser, `document.activeElement?.getAttribute('aria-label') === 'Texture width'`, { timeout: 5000 });
+  await settle(browser);
+  tree = await nodes();
+  await checkNames(browser, 'After importing an image texture');
+  check(
+    'Import Image is a named button, and the imported image has a swatch named for its material and fields named Texture width and Texture height (Name an image texture)',
+    importNamed &&
+      named(tree, 'option').includes('a11y-bricks') &&
+      named(tree, 'textbox').includes('Texture width') &&
+      named(tree, 'textbox').includes('Texture height'),
+    `import button named: ${importNamed}; options: ${named(tree, 'option').slice(-3).join(', ')}; textboxes: ${named(tree, 'textbox').join(', ')}`,
+  );
+  await menu(browser, 'Undo');
+  await settle(browser);
+  await restorePicker();
   await clickButton('Textures');
   await clickButton('Properties');
   await settle(browser);

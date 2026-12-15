@@ -1,5 +1,5 @@
 // The keyboard checks of `npm run check:a11y`: real key presses in the built app.
-import { focusPageStart, mouse, press, settle, sleep, waitFor } from './a11y-cdp.mjs';
+import { focusPageStart, mouse, press, settle, sleep, standInImagePicker, waitFor } from './a11y-cdp.mjs';
 
 /** What has the focus, as the checks read it. */
 const AT = `(() => {
@@ -471,6 +471,48 @@ export async function keyboardChecks({ browser, check }) {
       (await evaluate(`document.querySelectorAll('.texture-swatch[aria-selected="true"]').length`)) === 0,
       describe(await at()),
     );
+  }
+
+  // ------------------------------------------------ Import Image…
+  {
+    await fromStart();
+    await tabTo((x) => x.tag === 'BUTTON' && x.name === 'Textures', 'the texture library button');
+    if ((await evaluate(`document.querySelectorAll('.texture-swatch').length`)) === 0) {
+      await press(browser, 'Enter');
+      await waitFor(browser, `document.querySelectorAll('.texture-swatch').length > 0`, { timeout: 3000 });
+    }
+    const materials = `document.querySelectorAll('.swatches[aria-label="Materials"] .swatch').length`;
+    const before = await evaluate(materials);
+    const button = await tabTo((x) => x.tag === 'BUTTON' && x.name === 'Import Image', 'the Import Image button');
+    const restore = await standInImagePicker(browser);
+    await press(browser, 'Enter');
+    await waitFor(browser, `document.activeElement?.getAttribute('aria-label') === 'Texture width'`, { timeout: 5000 });
+    const onWidth = await at();
+    const afterEnter = { picks: await evaluate('window.__picks'), added: (await evaluate(materials)) - before };
+    // Space does the same as a click; here the dialog is asked again and the image added once more.
+    await evaluate(`document.querySelector('[data-focus-key="import image"]').focus()`);
+    await press(browser, ' ');
+    await waitFor(browser, `window.__picks === 2`, { timeout: 5000 });
+    await waitFor(browser, `document.activeElement?.getAttribute('aria-label') === 'Texture width'`, { timeout: 5000 });
+    const afterSpace = { picks: await evaluate('window.__picks'), added: (await evaluate(materials)) - before };
+    check(
+      'Import Image: Tab reaches the button after the Textures button, Enter and Space open the file dialog, and after an image is added the focus is on its texture width (Import an image texture)',
+      button.tag === 'BUTTON' &&
+        afterEnter.picks === 1 &&
+        afterEnter.added === 1 &&
+        onWidth.tag === 'INPUT' &&
+        afterSpace.picks === 2 &&
+        afterSpace.added === 2,
+      `${describe(button)}; Enter: ${JSON.stringify(afterEnter)} → ${describe(onWidth)}; Space: ${JSON.stringify(afterSpace)}`,
+    );
+    // Each import is one undo step.
+    await focusPageStart(browser);
+    for (let n = 0; n < 2; n++) {
+      await press(browser, 'z', { ctrl: true });
+      await settle(browser);
+    }
+    check('Import Image: each import is one undo step', (await evaluate(materials)) === before, `${await evaluate(materials)} materials, ${before} before`);
+    await restore();
   }
 
   // ------------------------------------------------ a redraw keeps the keyboard's place

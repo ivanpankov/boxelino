@@ -343,9 +343,31 @@ describe('textured materials', () => {
     expect(grey.opacity).toBe(0.5);
   });
 
-  it('exports an image, and a texture this version does not have, as the colour alone', () => {
+  it("exports an imported image as its average colour times the material's colour", () => {
+    const reddish = { image: 'data:image/jpeg;base64,AAAA', width: 1000, height: 1000, average: '#a04030' };
+    const white = only(meshOf(texturedBox(reddish)));
+    const average = parseColor('#a04030');
+    white.color.forEach((c, k) => expect(c).toBeCloseTo(average[k]!, 6));
+    expect(white.color[0]).toBeGreaterThan(white.color[2]); // a reddish brown, not white
+    const tinted = only(meshOf(texturedBox(reddish, '#808080', 0.5)));
+    tinted.color.forEach((c, k) => expect(c).toBeCloseTo(average[k]! * (0x80 / 255), 6));
+    expect(tinted.opacity).toBe(0.5);
+  });
+
+  it('exports an image with no average colour as the colour alone', () => {
+    const { color } = only(meshOf(texturedBox({ image: 'data:image/jpeg;base64,AAAA', width: 500, height: 500 }, '#336699')));
+    const own = parseColor('#336699');
+    color.forEach((c, k) => expect(c).toBeCloseTo(own[k]!, 6));
+  });
+
+  it('exports an image whose data is damaged as its average colour too, as it is only a number to export', () => {
+    const { color } = only(meshOf(texturedBox({ image: 'not an image at all', width: 500, height: 500, average: '#ff0000' })));
+    expect(color[0]).toBeCloseTo(1, 6);
+    expect(color[1]).toBeCloseTo(0, 6);
+  });
+
+  it('exports a texture this version does not have as the colour alone', () => {
     for (const texture of [
-      { image: 'data:image/png;base64,AAAA', width: 500, height: 500 },
       { ...oak, pattern: 'gone' },
     ]) {
       const { color } = only(meshOf(texturedBox(texture as Material['texture'], '#336699')));

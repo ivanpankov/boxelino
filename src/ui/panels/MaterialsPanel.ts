@@ -2,7 +2,7 @@ import type { Texture } from '../../core/Material';
 import { TEXTURES, TEXTURE_GROUPS, type TextureGroup, type TextureInfo } from '../../textures/catalogue';
 import { releaseFocus } from '../focus';
 import { onRovingKeys, rovingAction, tabStop } from '../rovingFocus';
-import { thumbnailUrl } from '../textureThumbnails';
+import { imageThumbnail, thumbnailUrl, tintedAverage } from '../textureThumbnails';
 import { Panel } from './Panel';
 import { type MaterialInfo, materialProperties, materialTabStop } from './viewModels';
 
@@ -64,6 +64,8 @@ export class MaterialsPanel extends Panel {
   private focusedTexture: string | null = null;
   /** Why the last size edit was refused, shown until the next edit. */
   private sizeError = '';
+  /** An image is being imported: the button waits for the file dialog and the reading. */
+  private importing = false;
 
   constructor(private readonly host: MaterialsHost) {
     super('Materials');
@@ -183,6 +185,8 @@ export class MaterialsPanel extends Panel {
     section.appendChild(toggle);
     if (!this.libraryOpen) return section;
 
+    section.appendChild(this.importButton());
+
     const groupField = document.createElement('label');
     groupField.className = 'panel-field';
     const label = document.createElement('span');
@@ -218,6 +222,54 @@ export class MaterialsPanel extends Panel {
       grid.appendChild(this.textureSwatch(texture, texture.id === stop, texture.id === selected));
     section.appendChild(grid);
     return section;
+  }
+
+  /**
+   * Import Image…: opens the file dialog for a PNG, JPEG or WebP image and makes a texture material of
+   * it. While the dialog and the reading take, the button is disabled and busy; afterwards the new
+   * material's properties are open with the focus on the texture width (so its real size can be typed
+   * at once), or, when nothing was added, the focus is back on the button.
+   */
+  private importButton(): HTMLElement {
+    const field = document.createElement('div');
+    field.className = 'panel-field';
+    const button = this.button(
+      'Import Image…',
+      'Make a texture from a PNG, JPEG or WebP image file',
+      () => void this.importImage(button),
+      undefined,
+      'Import Image',
+    );
+    button.dataset.focusKey = 'import image';
+    button.disabled = this.importing;
+    button.setAttribute('aria-busy', String(this.importing));
+    field.appendChild(button);
+    return field;
+  }
+
+  private async importImage(button: HTMLButtonElement): Promise<void> {
+    if (this.importing) return;
+    // Reached by keyboard (a mouse click has already let go of the focus): the focus comes back to it.
+    const byKeyboard = document.activeElement === button;
+    this.importing = true;
+    button.disabled = true;
+    button.setAttribute('aria-busy', 'true');
+    let id: string | null = null;
+    try {
+      id = await this.host.importImage();
+    } finally {
+      this.importing = false;
+    }
+    if (id) this.propertiesOpen = true;
+    this.redraw(() => this.build());
+    if (id) this.focusKey('texture width');
+    else if (byKeyboard) this.focusKey('import image');
+  }
+
+  /** Puts the focus on the control with this `data-focus-key`, if it is there. */
+  private focusKey(key: string): void {
+    const target = [...this.body.querySelectorAll<HTMLElement>('[data-focus-key]')].find((e) => e.dataset.focusKey === key);
+    target?.focus();
   }
 
   /** One texture of the library: its thumbnail, named for the texture and its group ("Oak, Wood"). */
@@ -273,12 +325,20 @@ export class MaterialsPanel extends Panel {
     const fill = document.createElement('span');
     fill.className = 'swatch-fill';
     fill.style.background = m.color;
-    // A texture the library has shows as its thumbnail, tinted by the colour; any other shows the colour.
-    const thumbnail = m.texture?.known && m.texture.pattern ? thumbnailUrl(m.texture.pattern) : null;
+    // A texture the library has, or an image that can be read, shows as its thumbnail, tinted by the
+    // colour; any other shows the colour. An image shows its average colour until its thumbnail is made.
+    const texture = m.texture;
+    const thumbnail = !texture?.known
+      ? null
+      : texture.kind === 'image'
+        ? imageThumbnail(texture.image ?? '', () => this.refresh())
+        : texture.pattern
+          ? thumbnailUrl(texture.pattern)
+          : null;
     if (thumbnail) {
       fill.classList.add('textured');
       fill.style.backgroundImage = `url(${thumbnail})`;
-    }
+    } else if (texture?.known && texture.kind === 'image') fill.style.background = tintedAverage(m.color, texture.average);
     fill.style.opacity = String(Math.max(m.opacity, 0.25));
     b.appendChild(fill);
     b.addEventListener('click', (event) => {
@@ -338,8 +398,9 @@ export class MaterialsPanel extends Panel {
   }
 
   /**
-   * The editor's texture rows. A library texture has the size of one repeat (in the display unit)
-   * and a quarter turn; an image, or a texture this version lacks, is only named, as it is not drawn.
+   * The editor's texture rows. A library texture or an image has the size of one repeat (in the display
+   * unit) and a quarter turn; a texture this version lacks, or an image that cannot be read, is only
+   * named, as it is not drawn.
    */
   private textureFields(
     m: MaterialInfo,
@@ -348,20 +409,24 @@ export class MaterialsPanel extends Panel {
   ): HTMLElement[] {
     const note = document.createElement('p');
     note.className = 'panel-empty';
-    if (!texture.known || !texture.pattern) {
+    const source = texture.kind === 'image' ? texture.image : texture.pattern;
+    if (!texture.known || !source) {
       note.textContent = `Texture: ${texture.name} (not drawn, the colour shows)`;
       return [note];
     }
     note.textContent = `Texture: ${texture.name}`;
-    const pattern = texture.pattern;
     const edit = (patch: { width?: number; height?: number; turned?: boolean }): string | null => {
       const turned = patch.turned ?? texture.turned;
-      const next: Texture = {
-        pattern,
-        width: patch.width ?? texture.width,
-        height: patch.height ?? texture.height,
-        ...(turned && { turned: true as const }),
-      };
+      const size = { width: patch.width ?? texture.width, height: patch.height ?? texture.height };
+      const next: Texture =
+        texture.kind === 'image'
+          ? {
+              image: source,
+              ...size,
+              ...(turned && { turned: true as const }),
+              ...(texture.average !== undefined && { average: texture.average }),
+            }
+          : { pattern: source, ...size, ...(turned && { turned: true as const }) };
       return this.host.update(m.id, { texture: next });
     };
     const size = (label: string, key: 'width' | 'height') => {
@@ -369,6 +434,7 @@ export class MaterialsPanel extends Panel {
       input.type = 'text';
       input.value = this.host.format(texture[key]);
       input.setAttribute('aria-label', `Texture ${label.toLowerCase()}`);
+      input.dataset.focusKey = `texture ${label.toLowerCase()}`;
       input.addEventListener('change', () => {
         const mm = this.host.parse(input.value);
         const refused = mm === null ? 'Type a length, such as 600 mm.' : edit({ [key]: mm });

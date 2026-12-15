@@ -53,8 +53,43 @@ paint with it as with any material. Choosing is one undo step.
 - Up to 255 different textured materials are drawn at once; further ones show their colour.
 - Export carries no textures. A textured material is exported as the texture's average colour times
   the material's colour.
-- A material with a picture from an older file keeps the picture, but it is not drawn: its colour
-  shows.
+
+## Your own images
+
+To use a picture of your own, such as a particular brick, a photographed floor or a company's
+cladding, open **Textures** and press **Import Image…**. Choose a PNG, JPEG or WebP file of up to
+20 MB and 16384 pixels on a side. The model gets a material named after the file (with a number
+after it when that name is taken), white so the picture shows as it is, and it becomes the one to
+paint with. Its **Properties** open with the focus on **Width**, so you can type the real size of
+the picture at once. Adding it is one undo step. Cancelling the file dialog changes nothing, and a
+file Boxelino cannot read or that is too large is refused with a message.
+
+- One repeat of the picture starts 1 m long on its longer side, with the other side in proportion.
+  Set **Width** and **Height** to the size the picture has in real life (they are not linked, so type
+  both). **Turn 90°** works as for the library textures.
+- The picture is kept inside the model, so a saved `.boxe` file shows it on any machine, even when
+  the original is gone. To keep files small it is scaled down to at most 1024 pixels on its longer
+  side and saved as a JPEG: expect about 100 to 300 KB for a photograph. A photo that was taken
+  sideways is turned upright, and everything else the file held, such as where it was taken, is
+  dropped.
+- Transparent parts of a picture become white, so the material's **Colour** shows through them: a
+  black logo on a transparent background, on a blue material, shows black on blue. Faces do not
+  become see-through because of a picture; only **Opacity** does that.
+- The top of the picture points up the wall or up the slope of a roof, and towards green on a floor.
+  Seen from the side it is painted on, it reads the right way round on every wall and on the back of
+  a face.
+- A photograph that does not tile shows seams where it repeats. Choose its size so that one repeat
+  covers the surface.
+- Each picture takes about 1.3 MB of graphics memory while it is drawn, so a model with very many
+  pictures can be slow on a small graphics card.
+- A picture is only ever drawn from the model itself: Boxelino never loads one from the web or from
+  another file, even if a file names one. A picture that cannot be read shows the material's colour,
+  and the file keeps it as it was.
+- Export carries no pictures. A material with a picture is exported as the picture's average colour
+  times the material's colour.
+- Importing through **File → Import**, dragging a file in, and pasting are not supported, and
+  neither is changing the picture of an existing material (import it again instead). Claude can list a picture material (as `image`, with its size and turn) and paint with
+  it, but cannot import one.
 
 Claude can use the textures too: see [Claude Code](../claude-code.md) and
 [AI assistant](../ai-assistant.md).

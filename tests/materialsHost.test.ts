@@ -152,6 +152,7 @@ describe('Materials panel host: textures', () => {
     const list = host.materials(false);
     const info = textureInfo('red-brick')!;
     expect(list.find((m) => m.name === 'Red brick')!.texture).toEqual({
+      kind: 'pattern',
       pattern: 'red-brick',
       name: 'Red brick',
       known: true,
@@ -160,13 +161,16 @@ describe('Materials panel host: textures', () => {
       turned: false,
     });
     expect(list.find((m) => m.id === photo.id)!.texture).toEqual({
+      kind: 'image',
+      image: 'data:image/png;base64,AAAA',
       name: 'Image',
-      known: false,
+      known: true,
       width: 300,
       height: 200,
       turned: false,
     });
     expect(list.find((m) => m.id === newer.id)!.texture).toEqual({
+      kind: 'pattern',
       pattern: 'herringbone-oak',
       name: 'herringbone-oak',
       known: false,

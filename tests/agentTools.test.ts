@@ -890,6 +890,27 @@ describe('textures for agents', () => {
     expect(listed.find((m) => m.id === plain)).not.toHaveProperty('texture');
   });
 
+  it('Reading materials: an imported image shows as "image" with its size and turn, and no image data', async () => {
+    const s = setup();
+    s.history.run('Import Texture', (e) => {
+      const m = e.addMaterial('Panel', '#ffffff');
+      e.updateMaterial(m.id, {
+        texture: { image: 'data:image/jpeg;base64,/9j/AAAA', width: 2400, height: 1200, turned: true, average: '#8a4b2c' },
+      });
+    });
+    const listed = await items(s);
+    const panel = listed.find((m) => m.texture === 'image')!;
+    expect(panel).toMatchObject({ texture: 'image', texture_width: 2400, texture_height: 1200, texture_turned: true });
+    expect(JSON.stringify(listed)).not.toContain('data:');
+    expect(JSON.stringify(listed)).not.toContain('/9j/');
+    expect(JSON.stringify(listed)).not.toContain('not drawn');
+  });
+
+  it('create_material cannot make an image: "image" is not a library texture', async () => {
+    const s = setup();
+    expect(await s.fail('create_material', { name: 'Photo', texture: 'image' })).toContain('list_textures');
+  });
+
   it('the chat describes the calls', () => {
     const f = (mm: number) => `${mm}`;
     expect(describeCall('list_textures', {}, f)).toBe('List the textures');

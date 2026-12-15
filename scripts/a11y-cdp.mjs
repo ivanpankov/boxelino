@@ -221,3 +221,31 @@ export async function mouse(browser, x, y, type) {
   await send('mousePressed', { button: 'left', buttons: 1, clickCount: 1 });
   await send('mouseReleased', { button: 'left', clickCount: 1 });
 }
+
+/**
+ * Stands in for the browser's file dialog, which a script cannot operate: `showOpenFilePicker` gives a
+ * small PNG named `name` (kept in the page's private file system) and counts its calls in
+ * `window.__picks`. Returns what restores the dialog.
+ */
+export async function standInImagePicker(browser, name = 'a11y-bricks.png') {
+  await browser.evaluate(`(async () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 40;
+    canvas.height = 30;
+    const context = canvas.getContext('2d');
+    context.fillStyle = '#c04020';
+    context.fillRect(0, 0, 40, 30);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+    const handle = await (await navigator.storage.getDirectory()).getFileHandle(${JSON.stringify(name)}, { create: true });
+    const writable = await handle.createWritable();
+    await writable.write(blob);
+    await writable.close();
+    window.__pickerBefore = window.showOpenFilePicker;
+    window.__picks = 0;
+    window.showOpenFilePicker = async () => {
+      window.__picks++;
+      return [handle];
+    };
+  })()`);
+  return () => browser.evaluate(`window.showOpenFilePicker = window.__pickerBefore`);
+}
