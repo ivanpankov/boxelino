@@ -23,7 +23,7 @@ import { NO_MODIFIERS, P, World } from './helpers';
 function session(tool: Tool, view: 'top' | 'iso' = 'top') {
   const w = new World(view);
   w.units.setUnit('m');
-  const manager = new ToolManager({ setLeftDragMode: () => {}, setTouchStyle: () => {} } as never, w.ctx);
+  const manager = new ToolManager({ setLeftDragMode: () => {}, setTouchStyle: () => {}, setContextMenu: () => {} } as never, w.ctx);
   manager.register(tool);
   manager.activate(tool.id);
 

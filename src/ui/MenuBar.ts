@@ -219,7 +219,7 @@ export class MenuBar {
 }
 
 /** A menu item's parts: its check mark's place, its label, and what shows at the right. */
-function itemElement(text: string, role: 'menuitem' | 'menuitemcheckbox', right: string): HTMLButtonElement {
+export function itemElement(text: string, role: 'menuitem' | 'menuitemcheckbox', right: string): HTMLButtonElement {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'menu-item';

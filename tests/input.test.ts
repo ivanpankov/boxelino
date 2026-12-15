@@ -209,6 +209,7 @@ describe('input boundary', () => {
     'rovingFocus.ts',
     'UpdateDialog.ts',
     'Keypad.ts',
+    'ContextMenu.ts',
   ];
   const offenders = (pattern: RegExp, allowPointerFiles: boolean): string[] =>
     files
@@ -302,7 +303,7 @@ describe('keymap', () => {
     expect(keymap.labelOf('tool:line')).toBe('J');
 
     // The tool manager activates what the command names.
-    const manager = new ToolManager({ setLeftDragMode: () => {}, setTouchStyle: () => {} } as never, new World().ctx);
+    const manager = new ToolManager({ setLeftDragMode: () => {}, setTouchStyle: () => {}, setContextMenu: () => {} } as never, new World().ctx);
     for (const t of all) manager.register(t);
     expect(manager.command('tool:line')).toBe(true);
     expect(manager.active?.id).toBe('line');
@@ -317,7 +318,7 @@ describe('keymap', () => {
     expect(press({ key: 'j' }).did).toEqual(['tool:followMe']);
     expect(press({ key: 'w' })).toEqual({ used: false, did: [] });
 
-    const manager = new ToolManager({ setLeftDragMode: () => {}, setTouchStyle: () => {} } as never, new World().ctx);
+    const manager = new ToolManager({ setLeftDragMode: () => {}, setTouchStyle: () => {}, setContextMenu: () => {} } as never, new World().ctx);
     for (const t of all) manager.register(t);
     expect(manager.command('tool:followMe')).toBe(true);
     expect(manager.active?.label).toBe('Sweep');

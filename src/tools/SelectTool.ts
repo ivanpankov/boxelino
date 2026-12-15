@@ -28,6 +28,8 @@ export class SelectTool implements Tool {
   readonly cursor = 'default';
   /** A finger drags the window and crossing selection. */
   readonly touchStyle = 'drag';
+  /** A long-press opens a menu for what is under the finger. */
+  readonly contextMenu = true;
   readonly icon = '<path d="M5 3l14 8-6.2 2L9.5 19.5z"/>';
   readonly pickFilter = EDGES_AND_FACES;
 
@@ -97,11 +99,10 @@ export class SelectTool implements Tool {
     }
   }
 
-  /** Only a window or crossing drag is an operation in progress; the selection and context stay. */
+  /** Only a window or crossing drag is an operation in progress (and a press that rests is no click); the selection and context stay. */
   abandon(): void {
-    if (!this.marquee) return;
-    this.endMarquee();
-    this.down = null;
+    this.down = null; // a finger that rests is no click either
+    if (this.marquee) this.endMarquee();
   }
 
   statusText(): string {

@@ -62,6 +62,11 @@ export interface Tool {
    */
   touchStyle?: TouchStyle;
   /**
+   * Whether a finger resting on the view opens a context menu for what is under it. The app builds
+   * the menu; the flag only says the tool wants one (a drawing tool's rest is not a request).
+   */
+  contextMenu?: boolean;
+  /**
    * The toggles the on-screen modifier bar shows with this tool (copy, locks, modes), each one a
    * modifier flag or an action the tool reads. A keyboard sets them with held keys.
    */

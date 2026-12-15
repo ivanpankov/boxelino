@@ -5,7 +5,7 @@ import { History } from '../commands/History';
 import type { Entities } from '../core/Entities';
 import { Model } from '../core/Model';
 import { checkMove, moveNode, type MoveResult } from '../core/ops/moveNode';
-import { selectAllIds } from '../core/ops/query';
+import { connectedGeometry, selectAllIds } from '../core/ops/query';
 import { InputManager } from '../input/InputManager';
 import { type CommandId, Keymap, commandsFor } from '../input/Keymap';
 import type { InputHandler, ToolAction, ToolPointerEvent } from '../input/types';
@@ -14,6 +14,8 @@ import { InferenceEngine, TRACK_DWELL_MS } from '../render/InferenceEngine';
 import { ModelRenderer } from '../render/ModelRenderer';
 import { Picker } from '../render/Picker';
 import { Viewport } from '../render/Viewport';
+import { thresholdsFor } from '../input/thresholds';
+import { ContextMenu } from '../ui/ContextMenu';
 import { Loupe } from '../ui/Loupe';
 import { createTools, type PaletteGroup, paletteGroups } from '../tools/catalog';
 import { AssistantSettings } from './AssistantSettings';
@@ -96,6 +98,7 @@ import { SceneTabs } from '../ui/SceneTabs';
 import { DEFAULT_SUN, type Sun, cloneSun } from '../render/sun';
 import { DEFAULT_STYLE, STYLE_PRESETS, type Style } from '../render/Style';
 import { Keypad } from '../ui/Keypad';
+import { alreadySelected, contextTarget } from './contextTarget';
 import { ModifierBar } from '../ui/ModifierBar';
 import { ViewBar } from '../ui/ViewBar';
 import { ViewCube } from '../ui/ViewCube';
@@ -151,6 +154,10 @@ export class App {
 
   private readonly viewport: Viewport;
   private readonly loupe = new Loupe();
+  /** The menu a long-press opens, in the view. */
+  private readonly contextMenu: ContextMenu;
+  /** The side dock, which a panel shown from a menu opens into. */
+  private dockElement: HTMLElement | null = null;
   private readonly modelRenderer: ModelRenderer;
   private readonly picker: Picker;
   private readonly inference: InferenceEngine;
@@ -259,6 +266,7 @@ export class App {
       this.viewport.requestRender();
     };
     viewportEl.appendChild(this.loupe.element);
+    this.contextMenu = new ContextMenu(viewportEl);
     this.viewport.onDrawn = () => {
       if (this.loupe.shown) this.loupe.copy(this.viewport.canvas, this.viewport.pixelRatio);
     };
@@ -405,6 +413,7 @@ export class App {
     this.keymap.onChange(() => this.updateHint());
 
     const dock = this.createDock();
+    this.dockElement = dock;
     this.assistant = this.createAssistant();
     const menus = buildMenus(this.menuHost([basics, draw, modify, construct, annotate, materials], dock));
     const menuBar = new MenuBar(menus);
@@ -688,6 +697,57 @@ export class App {
   /** Re-runs inference at the last pointer position, for example after a lock changes. */
   private replayPointer(): void {
     if (this.lastPointer) this.dispatchPointer({ ...this.lastPointer, time: performance.now(), replay: true }, false);
+  }
+
+  /**
+   * A long-press in the Select tool: selects what is under the finger unless it is selected already
+   * (a press on part of a selection keeps it), then opens the menu for it. On nothing, no menu opens.
+   */
+  private openContextMenu(x: number, y: number): void {
+    const tool = this.tools.active;
+    if (!tool?.contextMenu || !tool.pickFilter) return;
+    const pick = this.picker.pick(x, y, thresholdsFor('touch').pickRadius, tool.pickFilter);
+    const target = contextTarget(pick, this.model.activeEntities);
+    if (!target) return;
+    if (!alreadySelected(target, this.selection))
+      this.selection.set(target.edges, target.faces, target.groups, target.instances, target.sections);
+    const sel = this.selection;
+    this.loupe.hide();
+    this.contextMenu.open(x, y, 'Selection', [
+      {
+        label: 'Select connected',
+        run: () => this.selectConnected(),
+        enabled: () => sel.edges.size + sel.faces.size > 0,
+      },
+      { label: 'Group', run: () => this.makeGroup(), shortcut: this.keymap.labelOf('makeGroup') },
+      { label: 'Erase', run: () => this.deleteSelection(), shortcut: this.keymap.labelOf('delete') },
+      { label: 'Entity Info', run: () => this.showPanel(0) },
+    ]);
+    this.viewport.requestRender();
+  }
+
+  /** Selects everything joined to the selected edges and faces, as a triple-click does. */
+  private selectConnected(): void {
+    const entities = this.model.activeEntities;
+    const all = connectedGeometry(
+      [...this.selection.edges].flatMap((id) => entities.edges.get(id) ?? []),
+      [...this.selection.faces].flatMap((id) => entities.faces.get(id) ?? []),
+    );
+    this.selection.set(
+      [...all.edges].filter((e) => e.visible).map((e) => e.id),
+      [...all.faces].map((f) => f.id),
+      this.selection.groups,
+      this.selection.instances,
+    );
+  }
+
+  /** Shows a panel of the dock (the index into `panels`) and brings it up to date. */
+  private showPanel(index: number): void {
+    const panel = this.panels[index];
+    if (!panel) return;
+    panel.setVisible(true);
+    if (this.dockElement) this.dockElement.hidden = false;
+    panel.refresh();
   }
 
   private deleteSelection(): void {
@@ -1387,6 +1447,7 @@ export class App {
       this.loupe.hide();
       this.viewport.requestRender();
     },
+    contextMenu: (x, y) => this.openContextMenu(x, y),
     action: (a) => {
       if (a.type === 'undo') this.history.undo();
       else if (a.type === 'redo') this.history.redo();

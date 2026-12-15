@@ -12,6 +12,7 @@ import { readFileSync } from 'node:fs';
 import { forcedColorChecks, uiScaleChecks } from './a11y-display.mjs';
 import { guideChecks } from './a11y-guide.mjs';
 import { keyboardChecks, mouseChecks } from './a11y-keyboard.mjs';
+import { contextMenuChecks } from './a11y-contextmenu.mjs';
 import { keypadChecks } from './a11y-keypad.mjs';
 import { modifierBarChecks } from './a11y-modifierbar.mjs';
 import { motionChecks } from './a11y-motion.mjs';
@@ -284,6 +285,12 @@ const SECTIONS = [
     title: 'Number keypad',
     bothThemes: true,
     run: ({ browser, check, checkNames }) => keypadChecks({ browser, check, checkNames, axTree }),
+  },
+  {
+    id: 'contextmenu',
+    title: 'Long-press menu',
+    bothThemes: true,
+    run: ({ browser, check, checkNames }) => contextMenuChecks({ browser, check, checkNames, axTree }),
   },
   { id: 'mouse', title: 'Mouse', run: ({ browser, check }) => mouseChecks({ browser, check }) },
   { id: 'motion', title: 'Reduced motion', run: ({ browser, check }) => motionChecks({ browser, check }) },

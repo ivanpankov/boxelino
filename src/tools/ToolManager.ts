@@ -40,6 +40,7 @@ export class ToolManager {
     next.activate(this.ctx);
     this.input.setLeftDragMode(next.navigation ?? null);
     this.input.setTouchStyle(next.touchStyle ?? 'aim');
+    this.input.setContextMenu(next.contextMenu ?? false);
     this.onChange(next);
   }
 

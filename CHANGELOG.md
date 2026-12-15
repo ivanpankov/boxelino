@@ -33,6 +33,10 @@ is removed, as 1.5.0 announced.
   digits, the decimal point, comma, minus, mm, cm and m, `s`, `x`, `/` and the brackets, Backspace and
   Enter, so a value can be typed without the system keyboard. Esc or a tap elsewhere closes it. From the
   keyboard, Tab to the box and press Enter or Space.
+- A long-press with a finger in the Select tool opens a menu for what is under it: Select connected,
+  Group, Erase and Entity Info. It selects what you pressed unless that is selected already, so a press
+  on part of a selection keeps the selection. Esc or a tap elsewhere closes it, and the arrow keys move
+  through it. A long-press on nothing opens no menu.
 - A Deselect command (Ctrl+Shift+A): clears the selection, and with nothing selected leaves the group
   being edited.
 - For Claude Code and the in-app assistant, the tool `follow_me` is gone. Use `sweep`, which takes the

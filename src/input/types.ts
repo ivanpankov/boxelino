@@ -119,6 +119,8 @@ export interface InputHandler {
   pointer(e: ToolPointerEvent): void;
   /** No finger aims at the view any more (lifted, or a second finger came): take the snap marker off. */
   aimEnded(): void;
+  /** A finger rested on (x, y), in CSS px, in a tool with a context menu: open it there. */
+  contextMenu(x: number, y: number): void;
   action(a: ToolAction): void;
   /** A key the keymap maps to a command (a tool or an action). Goes to the app only. */
   command(id: CommandId): void;

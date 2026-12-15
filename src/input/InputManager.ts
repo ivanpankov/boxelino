@@ -2,7 +2,7 @@ import { CtrlTap } from './CtrlTap';
 import { type CommandId, type KeyCombo, Keymap } from './Keymap';
 import { ModifierTracker } from './ModifierTracker';
 import { pointerKind, thresholdsFor } from './thresholds';
-import { type ContactEvent, type GestureIntent, TouchGestures, type TouchStyle } from './TouchGestures';
+import { type ContactEvent, type GestureIntent, LONG_PRESS_MS, TouchGestures, type TouchStyle } from './TouchGestures';
 import { routeKey } from './vcbKeys';
 import type { InputHandler, PointerKind, ToolPointerEvent, ViewMode } from './types';
 
@@ -15,6 +15,8 @@ import type { InputHandler, PointerKind, ToolPointerEvent, ViewMode } from './ty
 const ORBIT_ZOOM_DRAG_SPEED = 0.01;
 const WHEEL_SPEED = 0.0015;
 const PINCH_WHEEL_SPEED = 0.01;
+/** The rest timer waits this much past the long-press time, so that the recognizer finds it due (ms). */
+const REST_SLACK_MS = 20;
 
 type GestureKind = ViewMode | 'tool';
 
@@ -49,6 +51,8 @@ export class InputManager {
   /** A one-finger camera drag, with a camera tool active. */
   private touchView: (ViewDrag & { mode: ViewMode }) | null = null;
   private suppressUntilAllUp = false;
+  /** Wakes the recognizer when a finger has rested long enough for a long-press. */
+  private restTimer: ReturnType<typeof setTimeout> | undefined;
   /** Told the first time a finger or a pen is seen: touch is in use, so touch controls can show. */
   onTouchOrPenSeen: (kind: 'touch' | 'pen') => void = () => {};
   private readonly seenKinds = new Set<PointerKind>();
@@ -101,6 +105,11 @@ export class InputManager {
   setTouchStyle(style: TouchStyle): void {
     this.touchStyle = style;
     this.syncTouchStyle();
+  }
+
+  /** Whether a finger resting on the view opens the active tool's context menu. */
+  setContextMenu(on: boolean): void {
+    this.touch.setMenus(on);
   }
 
   /** A camera tool drags the view with one finger, whatever the tool's own style. */
@@ -326,7 +335,12 @@ export class InputManager {
       }
     }
     const intents = this.touch.handle({ type, id: e.pointerId, x, y, time: e.timeStamp, inside: this.contains(x, y) });
+    if (type === 'down' && this.touch.active) {
+      clearTimeout(this.restTimer);
+      this.restTimer = setTimeout(this.onRest, LONG_PRESS_MS + REST_SLACK_MS);
+    }
     if (type === 'up' || type === 'cancel') {
+      clearTimeout(this.restTimer);
       try {
         this.target.releasePointerCapture(e.pointerId);
       } catch {
@@ -399,11 +413,17 @@ export class InputManager {
         case 'redo':
           this.handler.action({ type: i.type });
           break;
-        default:
-          break; // a long-press: no tool has a context menu yet
+        case 'longPress':
+          this.handler.contextMenu(i.x, i.y);
+          break;
       }
     }
   }
+
+  /** A finger has been down a while: the recognizer says whether it rested, and gives the long-press. */
+  private readonly onRest = (): void => {
+    this.applyTouch(this.touch.tick(performance.now()));
+  };
 
   private endTouchView(): void {
     this.touchView = null;

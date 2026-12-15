@@ -23,7 +23,10 @@ describe('switching tools', () => {
       setGrips(points, active);
     };
 
-    const manager = new ToolManager({ setLeftDragMode: () => {}, setTouchStyle: () => {} } as never, w.ctx);
+    const manager = new ToolManager(
+      { setLeftDragMode: () => {}, setTouchStyle: () => {}, setContextMenu: () => {} } as never,
+      w.ctx,
+    );
     manager.onSwitch = () => log.push('clear');
     manager.onChange = () => log.push('changed');
     manager.register(new ScaleTool());
@@ -40,6 +43,7 @@ describe('switching tools', () => {
     const input = {
       setLeftDragMode: (mode: string | null) => set.push(`camera:${mode}`),
       setTouchStyle: (style: string) => set.push(`touch:${style}`),
+      setContextMenu: (on: boolean) => set.push(`menu:${on}`),
     };
     const manager = new ToolManager(input as never, w.ctx);
     for (const tool of Object.values(createTools()).flat()) manager.register(tool);
@@ -48,10 +52,10 @@ describe('switching tools', () => {
       manager.activate(id);
       return [...set];
     };
-    expect(after('select')).toEqual(['camera:null', 'touch:drag']);
-    expect(after('line')).toEqual(['camera:null', 'touch:aim']);
-    expect(after('eraser')).toEqual(['camera:null', 'touch:drag']);
-    expect(after('orbit')).toEqual(['camera:orbit', 'touch:aim']);
+    expect(after('select')).toEqual(['camera:null', 'touch:drag', 'menu:true']);
+    expect(after('line')).toEqual(['camera:null', 'touch:aim', 'menu:false']);
+    expect(after('eraser')).toEqual(['camera:null', 'touch:drag', 'menu:false']);
+    expect(after('orbit')).toEqual(['camera:orbit', 'touch:aim', 'menu:false']);
   });
 });
 
@@ -71,6 +75,7 @@ describe('InputManager.hoverAgain', () => {
     const handler = {
       pointer: (e: ToolPointerEvent) => void sent.push(e),
       aimEnded: () => {},
+      contextMenu: () => {},
       action: () => {},
       vcb: () => {},
       vcbActive: () => false,

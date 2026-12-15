@@ -659,7 +659,104 @@ try {
   await key('Escape');
   check('...and Esc closes it too', !(await keypadOpen()));
 
+  // ------------------------------------------------ a long-press opens a menu in Select
+  const menuSelector = '.context-menu:not([hidden])';
+  const menuOpen = () => browser.evaluate(`!!document.querySelector('${menuSelector}')`);
+  const itemCentre = (label) =>
+    browser.evaluate(
+      `(() => { const b = [...document.querySelectorAll('${menuSelector} .menu-item')].find((i) => i.textContent.includes(${JSON.stringify(label)})); if (!b) return null; const r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`,
+    );
+  /** A finger rests where it lands, until the menu opens or it is clear that none will; it lifts afterwards. */
+  async function longPress(at, { expectMenu }) {
+    await touch('touchStart', [at]);
+    if (expectMenu) await waitFor(browser, `!!document.querySelector('${menuSelector}')`);
+    else await sleep(800); // holding still is the gesture itself: there is nothing to wait for
+    const opened = await menuOpen();
+    await liftAll();
+    return opened;
+  }
+  const facesNow = async () => Number(/Faces\s+(\d+)/.exec(await panelText())?.[1] ?? NaN);
+
+  await key('Escape');
+  await tapButton('Deselect');
+  await key(' ');
+  const faceB = point(1750, 250);
+  check('a long-press on a face opens the menu', await longPress(faceB, { expectMenu: true }));
+  const menu = await browser.evaluate(
+    `(() => { const m = document.querySelector('${menuSelector}'); return { role: m.getAttribute('role'), items: [...m.querySelectorAll('[role=menuitem]')].map((i) => i.textContent.replace(/\\s+/g, ' ').trim()), focus: m.contains(document.activeElement) }; })()`,
+  );
+  check(
+    'it is a menu of Select connected, Group, Erase and Entity Info, with the focus in it',
+    menu.role === 'menu' &&
+      ['Select connected', 'Group', 'Erase', 'Entity Info'].every((n, i) => menu.items[i]?.startsWith(n)) &&
+      menu.focus,
+    JSON.stringify(menu),
+  );
+  if (shots) {
+    for (const theme of ['light', 'dark']) {
+      await browser.send('Emulation.setEmulatedMedia', {
+        features: [
+          { name: 'prefers-reduced-motion', value: 'reduce' },
+          { name: 'prefers-color-scheme', value: theme },
+        ],
+      });
+      await settle(browser, 3);
+      const r = await browser.evaluate(
+        `(() => { const m = document.querySelector('${menuSelector}').getBoundingClientRect(); return { x: m.x - 60, y: m.y - 60, width: m.width + 120, height: m.height + 120 }; })()`,
+      );
+      const { data } = await browser.send('Page.captureScreenshot', { format: 'png', clip: { ...r, scale: 2 } });
+      writeFileSync(join(shots, `context-menu-${theme}.png`), Buffer.from(data, 'base64'));
+    }
+    await browser.send('Emulation.setEmulatedMedia', {
+      features: [
+        { name: 'prefers-reduced-motion', value: 'reduce' },
+        { name: 'prefers-color-scheme', value: 'light' },
+      ],
+    });
+    await settle(browser, 3);
+  }
+  const held = await panelText();
+  check('the face under the finger is selected', /Face\s+Area/.test(held), held.replace(/\s+/g, ' ').slice(0, 100));
+  // A tap elsewhere only closes it: it selects nothing and draws nothing.
+  await touch('touchStart', [[view.x + 40, view.y + view.height - 60]]);
+  await touch('touchEnd', []);
+  await settle(browser);
+  check(
+    'a tap elsewhere closes the menu and leaves the selection as it was',
+    !(await menuOpen()) && /Face\s+Area/.test(await panelText()),
+  );
+  check('...and a long-press on the same face opens it again', await longPress(faceB, { expectMenu: true }));
+  const eraseAt = await itemCentre('Erase');
+  await touch('touchStart', [eraseAt]);
+  await touch('touchEnd', []);
+  await settle(browser);
+  check('tapping Erase closes the menu', !(await menuOpen()));
+  await waitFor(browser, `/Nothing selected/.test(document.querySelector('.panel')?.innerText ?? '')`);
+  check('...and erases the face', (await facesNow()) === 7, String(await facesNow()));
+
+  await tap(2);
+  await waitFor(browser, `/Faces\\s+8\\b/.test(document.querySelector('.panel')?.innerText ?? '')`);
+  check(
+    'a two-finger tap in Select undoes the erase and opens no menu',
+    (await facesNow()) === 8 && !(await menuOpen()),
+  );
+
+  check(
+    'a long-press on nothing opens no menu',
+    !(await longPress([view.x + 40, view.y + view.height - 60], { expectMenu: false })),
+  );
+
+  await key('l');
+  const vertexB = point(1500, 0);
+  check(
+    'a long-press on a vertex with the Line tool opens nothing',
+    !(await longPress(vertexB, { expectMenu: false })),
+  );
+  await key('Escape');
+  await key(' ');
+
   // -------------------------------------------------- a long-press selects no text
+  await key('l'); // a tool without a menu: in Select the long-press would open one
   await slide([centre], [centre], 1);
   await sleep(800); // holding still is the gesture itself
   const text = await browser.evaluate(`getSelection()?.toString() ?? ''`);

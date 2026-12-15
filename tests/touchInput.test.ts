@@ -29,6 +29,7 @@ describe('InputManager with touch', () => {
         log.push(`${e.type}${e.pressed ? '*' : ''}@${Math.round(e.x)},${Math.round(e.y)}`);
       },
       aimEnded: () => void log.push('aimEnded'),
+      contextMenu: (x, y) => void log.push(`contextMenu@${Math.round(x)},${Math.round(y)}`),
       action: (a) => {
         actions.push(a);
         log.push(a.type);
@@ -41,7 +42,13 @@ describe('InputManager with touch', () => {
     let now = 1000;
 
     /** A pointer event at viewport (x, y), `ms` after the last one. */
-    function fire(type: string, id: number, x: number, y: number, { ms = 16, pointerType = 'touch' } = {}): void {
+    function fire(
+      type: string,
+      id: number,
+      x: number,
+      y: number,
+      { ms = 16, pointerType = 'touch', stamp = undefined as number | undefined } = {},
+    ): void {
       now += ms;
       const props = {
         pointerId: id,
@@ -55,7 +62,7 @@ describe('InputManager with touch', () => {
         altKey: false,
       };
       const e = Object.assign(new Event(type, { cancelable: true }), props);
-      Object.defineProperty(e, 'timeStamp', { value: now });
+      Object.defineProperty(e, 'timeStamp', { value: stamp ?? now });
       target.dispatchEvent(e);
     }
     const take = () => log.splice(0);
@@ -170,6 +177,41 @@ describe('InputManager with touch', () => {
     take();
     window.dispatchEvent(new Event('blur'));
     expect(take()).toEqual(['aimEnded']);
+  });
+
+  describe('a finger that rests', () => {
+    beforeEach(() => void vi.useFakeTimers());
+    afterEach(() => void vi.useRealTimers());
+
+    it('opens the context menu where it rests, in a tool that has one, and does nothing else on its lift', () => {
+      const { input, fire, take } = setup();
+      input.setTouchStyle('drag');
+      input.setContextMenu(true);
+      fire('pointerdown', 1, 100, 100, { stamp: performance.now() });
+      take();
+      vi.advanceTimersByTime(600);
+      expect(take()).toEqual(['abandon', 'contextMenu@100,100']);
+      fire('pointerup', 1, 100, 100, { stamp: performance.now() });
+      expect(take()).toEqual([]);
+    });
+
+    it('opens nothing in a tool without one, or when the finger lifts or moves first', () => {
+      const { input, fire, take } = setup();
+      input.setTouchStyle('drag');
+      fire('pointerdown', 1, 100, 100, { stamp: performance.now() });
+      vi.advanceTimersByTime(600);
+      fire('pointerup', 1, 100, 100, { stamp: performance.now() });
+      input.setContextMenu(true);
+      take();
+      fire('pointerdown', 2, 100, 100, { stamp: performance.now() });
+      vi.advanceTimersByTime(300);
+      fire('pointerup', 2, 100, 100, { stamp: performance.now() });
+      vi.advanceTimersByTime(600);
+      fire('pointerdown', 3, 100, 100, { stamp: performance.now() });
+      fire('pointermove', 3, 160, 100, { stamp: performance.now() });
+      vi.advanceTimersByTime(600);
+      expect(take().filter((s) => s.startsWith('contextMenu'))).toEqual([]);
+    });
   });
 
   it('reports a finger once, after the last one is up: the layout answering must not move under a finger', () => {

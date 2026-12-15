@@ -905,6 +905,16 @@ button {
 .menu:focus-within .menu-dropdown {
   display: block;
 }
+/* A long-press menu: in the view, at the finger, and open while it is not hidden (it holds the focus itself). */
+.context-menu {
+  display: block;
+  top: 0;
+  left: 0;
+  z-index: 35;
+}
+.context-menu[hidden] {
+  display: none;
+}
 /* Beside the item that opened it (ui/MenuBar.ts places it), over everything the menu is over. */
 .menu-submenu {
   display: none;
