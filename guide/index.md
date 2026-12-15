@@ -48,6 +48,8 @@ there is also a [desktop app](./desktop-app.md) for Windows and Linux. It is fre
   the [videos](./videos.md) show Boxelino at work.
 - **Looking something up?** Start with [the basics](./basics.md), the tool pages or the
   [keyboard shortcuts](./shortcuts.md).
+- **On a tablet?** [Touch and pen](./touch.md) explains aiming with a finger, the keypad and
+  installing Boxelino to use offline.
 - **Your work** is saved as files on your computer, and can be [exported](./files.md#export) for
   3D printing and other programs.
 - **Building by describing:** there is an [AI assistant](./ai-assistant.md) in the app (untested:

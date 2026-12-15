@@ -6,8 +6,8 @@ The version lives in `package.json` and is shown in Help → About. Newest first
 
 ## 1.6.0 - Unreleased
 
-Drawing and moving the view with your fingers on a touchscreen. The deprecated tool name `follow_me`
-is removed, as 1.5.0 announced.
+Drawing and moving the view with your fingers or a pen on a touchscreen or tablet, and using the web app
+offline. The deprecated tool name `follow_me` is removed, as 1.5.0 announced.
 
 - On a touchscreen, a finger aims: while it touches the 3D view, the tool shows its preview and snaps
   as it does under the mouse pointer, and lifting the finger clicks where it lifted. So each point of
@@ -45,6 +45,8 @@ is removed, as 1.5.0 announced.
   the desktop layout.
 - Pen mode. A pen that hovers drives the tools as a mouse does: previews and snapping under the tip, click–move–click and press–drag–release both work. A pen that gives no hover aims and commits on lift, as a finger does. The first pen contact turns pen mode on: fingers then only move the view (one finger orbits, two pan, pinch and twist), and a palm resting beside the pen is ignored while it is down and for half a second after. The Pen button on the modifier bar shows the mode and turns it off or on, and the choice is remembered.
 - The web app can be installed (added to the home screen on an iPad or Android tablet, or installed from the browser) and works offline after the first visit: the page, its scripts and its icons are kept by a small service worker, so opening, editing and saving files need no network. A new version takes over the next time the app is started, never in the middle of a session. The desktop app does not use it.
+- A new guide page, Touch and pen, covers all of this, and the guide's notice about what Boxelino needs now says
+  that touch and pen work but have only been tried with a simulated touchscreen, not on a real tablet.
 - A Deselect command (Ctrl+Shift+A): clears the selection, and with nothing selected leaves the group
   being edited.
 - For Claude Code and the in-app assistant, the tool `follow_me` is gone. Use `sweep`, which takes the

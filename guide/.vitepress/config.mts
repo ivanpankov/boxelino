@@ -29,6 +29,7 @@ const PAGES = [
       { text: 'Home', link: '/' },
       { text: 'Getting started', link: '/getting-started' },
       { text: 'The basics', link: '/basics' },
+      { text: 'Touch and pen', link: '/touch' },
     ],
   },
   {

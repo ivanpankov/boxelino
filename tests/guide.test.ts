@@ -196,8 +196,8 @@ describe('support limits notice', () => {
 
   it('says what is needed, what is not supported and what is not checked', () => {
     const notice = plain(read('parts/support.md'));
-    expect(notice).toContain('needs a mouse and a keyboard');
-    expect(notice).toContain('Touch and tablets are not supported yet');
+    expect(notice).toContain('made for a mouse and a keyboard');
+    expect(notice).toContain('only been tried with a simulated touchscreen, not on a real tablet');
     expect(notice).toContain('works in Chrome, Edge and Firefox');
     expect(notice).toContain('In Firefox, saving downloads a copy');
     expect(notice).toContain('has not been checked in Safari or on macOS');

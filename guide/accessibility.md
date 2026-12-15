@@ -24,8 +24,9 @@ to give all keys back to it. A mouse click leaves no focus on a button.
 
 ## What still needs a pointer
 
-Boxelino needs a mouse. Drawing and picking in the 3D view are done with the pointer, though sizes
-and points can be [typed](./basics.md#typing-values). So are dragging the edges of the panels and
+Boxelino needs a pointer: a mouse, a finger or a pen ([touch and pen](./touch.md)). Drawing and picking
+in the 3D view are done with it, though sizes and points can be [typed](./basics.md#typing-values).
+So are dragging the edges of the panels and
 the assistant pane, clicking the faces, edges and corners of the view cube, dragging or
 double-clicking Outliner rows, and double-clicking labels in the view.
 
