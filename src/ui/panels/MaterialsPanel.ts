@@ -21,6 +21,11 @@ export interface MaterialsHost {
   update(id: string, patch: MaterialPatch): string | null;
   /** Makes current the model's material for a library texture, adding one (one undo step) when there is none. */
   chooseTexture(pattern: string): void;
+  /**
+   * Asks for an image file and adds it as a texture material, current, as one undo step. Resolves to the
+   * new material's id, or null when cancelled or the file was refused (a message says why).
+   */
+  importImage(): Promise<string | null>;
   /** Formats a length (mm) in the display unit, and reads one typed in it (null for text that is not a length). */
   format(mm: number): string;
   parse(text: string): number | null;

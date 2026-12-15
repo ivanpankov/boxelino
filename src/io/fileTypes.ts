@@ -43,6 +43,10 @@ export const IMPORT_FILTERS: FileFilter[] = [
   { description: 'AutoCAD drawings (cannot be read: export as DXF)', extensions: ['.dwg'] },
 ];
 export const MTL_FILTERS: FileFilter[] = [{ description: 'Material libraries', extensions: ['.mtl'] }];
+/** What Import Image… in the Materials panel offers: the images a texture can be made from. */
+export const IMAGE_FILTERS: FileFilter[] = [
+  { description: 'Images (PNG, JPEG, WebP)', extensions: ['.png', '.jpg', '.jpeg', '.webp'] },
+];
 
 /** The file's name without its extension, for the new group. */
 export function baseName(fileName: string): string {

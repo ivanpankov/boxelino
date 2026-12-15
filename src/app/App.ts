@@ -25,6 +25,7 @@ import { UpdateSettings } from './UpdateSettings';
 import { Updates } from './Updates';
 import { PaintState } from './PaintState';
 import { deselect } from './deselect';
+import { createImageCodec } from '../render/imageCodec';
 import { materialsHost } from './materialsHost';
 import { ModifierBarVisibility } from './ModifierBarVisibility';
 import {
@@ -1157,7 +1158,13 @@ export class App {
       assign: (id) => update(selectedNodes(), 'Set Tag', { tag: id }),
       canAssign: () => this.selection.groups.size + this.selection.instances.size > 0,
     });
-    const materials = new MaterialsPanel(materialsHost(this.model, this.history, this.paint, this.units));
+    const materials = new MaterialsPanel(
+      materialsHost(this.model, this.history, this.paint, this.units, {
+        platform: this.platform,
+        codec: createImageCodec(),
+        message: messageDialog,
+      }),
+    );
     const styles = new StylesPanel({
       view: () => describeStyles(this.modelRenderer.style),
       choosePreset: (name) => {

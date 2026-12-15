@@ -140,10 +140,19 @@ describe('textured faces: meshes', () => {
     expect((kind(w, 'texFaces')!.material as Material).transparent).toBe(true);
   });
 
-  it('an image texture and an unknown pattern are drawn as plain colours', () => {
+  it('an image texture is drawn as a texture, and an image that is an address as a plain colour', () => {
     const w = new World();
     const face = square(w);
     const photo = addMaterial(w, 'Photo', { image: 'data:image/png;base64,AAAA', width: 100, height: 100 });
+    w.history.run('Paint', (e) => e.setFaceMaterials(e.faces.get(face.id)!, photo, photo));
+    expect(kinds(w)).toEqual(['texFaces']);
+    expect(kind(w, 'texFaces')!.geometry.getAttribute('slots')).toBeDefined();
+  });
+
+  it('an address in place of an image and an unknown pattern are drawn as plain colours', () => {
+    const w = new World();
+    const face = square(w);
+    const photo = addMaterial(w, 'Photo', { image: 'https://example.com/a.png', width: 100, height: 100 });
     const unknown = addMaterial(w, 'Newer', { pattern: 'herringbone-oak', width: 100, height: 100 });
     for (const id of [photo, unknown]) {
       w.history.run('Paint', (e) => e.setFaceMaterials(e.faces.get(face.id)!, id, id));

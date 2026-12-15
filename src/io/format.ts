@@ -318,8 +318,12 @@ function loadModel(data: Data, model: Model): { id: number; name: string; entiti
       const texture = object(material.texture, at);
       if ('pattern' in texture) {
         if (typeof texture.pattern !== 'string' || !texture.pattern) fail(`${at}.pattern`, 'expected a texture id');
-        if (texture.turned !== undefined && texture.turned !== true) fail(`${at}.turned`, 'expected true');
-      } else if (typeof texture.image !== 'string') fail(`${at}.image`, 'expected an image');
+      } else {
+        if (typeof texture.image !== 'string') fail(`${at}.image`, 'expected an image');
+        if (texture.average !== undefined && (typeof texture.average !== 'string' || !/^#[0-9a-f]{6}$/i.test(texture.average)))
+          fail(`${at}.average`, 'expected a #rrggbb colour');
+      }
+      if (texture.turned !== undefined && texture.turned !== true) fail(`${at}.turned`, 'expected true');
       if (num(texture.width, `${at}.width`) <= 0 || num(texture.height, `${at}.height`) <= 0)
         fail(at, 'expected a positive size');
     }

@@ -13,13 +13,17 @@ export interface PatternTexture {
   turned?: true;
 }
 
-/** A texture from an image: kept and saved, but not drawn yet. */
+/** A texture from an image the person imported: kept in the model and saved with it. */
 export interface ImageTexture {
   /** The image as a data URL, so it travels inside the file. */
   image: string;
   /** Real-world size of one repeat of the image (mm). */
   width: number;
   height: number;
+  /** A quarter turn of the image on every face. */
+  turned?: true;
+  /** The image's average colour, `#rrggbb`: its swatch before it is read, and its colour in export. */
+  average?: string;
 }
 
 export type Texture = PatternTexture | ImageTexture;

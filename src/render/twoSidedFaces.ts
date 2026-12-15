@@ -88,7 +88,7 @@ varying float vSides;${textured ? `\nuniform float plainSlot;\n${TEXTURE_FRAGMEN
         ? `
 		// The side's texture, or for a side with no material of its own the one its painted group gives it.
 		float slot = floor( ( plain > 0.5 ? plainSlot : ( gl_FrontFacing ? vSlots.x : vSlots.y ) ) + 0.5 );
-		vec3 texel = boxelinoTexel( slot );
+		vec3 texel = boxelinoTexel( slot, gl_FrontFacing ? 1.0 : -1.0 );
 		if ( slot > 0.5 && solid < 0.5 ) diffuseColor.rgb *= texel;`
         : ''
     }
@@ -100,7 +100,9 @@ varying float vSides;${textured ? `\nuniform float plainSlot;\n${TEXTURE_FRAGMEN
 /**
  * What the textured variants add. A texture is placed in the fragment shader from the object-space
  * position and normal, so there is no uv attribute: a floor takes (x, y); any other face takes u along
- * the face (always the same direction for one plane, whichever way the face is wound) and v up it.
+ * the face (always the same direction for one plane, whichever way the face is wound) and v up it. An
+ * image instead takes u to the right of v as seen from the side being drawn (`side`: +1 the front, -1 the
+ * back), so it reads the same way round from whichever side it is painted on.
  * `slots` holds each side's slot (see `TextureLibrary`); an absent attribute reads as 0, no texture.
  */
 const TEXTURE_VERTEX_PARS = `attribute vec4 slots;
@@ -113,7 +115,7 @@ uniform sampler2D slotTable;
 varying vec4 vSlots;
 varying vec3 vTexPosition;
 varying vec3 vTexNormal;
-vec3 boxelinoTexel( float slot ) {
+vec3 boxelinoTexel( float slot, float side ) {
 	vec4 entry = texelFetch( slotTable, ivec2( int( slot ), 0 ), 0 );
 	vec3 n = normalize( vTexNormal );
 	vec3 u = vec3( 1.0, 0.0, 0.0 );
@@ -123,8 +125,11 @@ vec3 boxelinoTexel( float slot ) {
 		if ( u.x < 0.0 || ( u.x == 0.0 && u.y < 0.0 ) ) u = -u;
 		v = normalize( vec3( 0.0, 0.0, 1.0 ) - n * n.z );
 	}
+	// Flags: bit 0 a quarter turn, bit 1 an image. An image is never mirrored on the side it is seen from.
+	bool isImage = entry.w > 1.5;
+	if ( isImage ) u = cross( v, n * side );
 	vec2 uv = vec2( dot( vTexPosition, u ), dot( vTexPosition, v ) ) / entry.yz;
-	if ( entry.w > 0.5 ) uv = vec2( uv.y, -uv.x );
+	if ( mod( entry.w, 2.0 ) > 0.5 ) uv = vec2( uv.y, -uv.x );
 	return texture( textureArray, vec3( uv, entry.x ) ).rgb;
 }`;
 
@@ -182,7 +187,7 @@ export function patchTexturedSide(shader: PatchableShader, textures: TextureUnif
         `#include <color_fragment>
 	{
 		float slot = floor( vSlots.${back ? 'y' : 'x'} + 0.5 );
-		vec3 texel = boxelinoTexel( slot );
+		vec3 texel = boxelinoTexel( slot, ${back ? '-1.0' : '1.0'} );
 		if ( slot > 0.5 ) diffuseColor.rgb *= texel;
 	}`,
       ],

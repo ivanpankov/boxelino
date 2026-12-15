@@ -1,13 +1,59 @@
 import { describe, expect, it } from 'vitest';
 import { History } from '../src/commands/History';
 import { Model } from '../src/core/Model';
-import { ensureTextureMaterial, findTextureMaterial, materialEditError } from '../src/core/ops/textureMaterial';
+import {
+  addImageMaterial,
+  ensureTextureMaterial,
+  findTextureMaterial,
+  materialEditError,
+} from '../src/core/ops/textureMaterial';
 import { textureInfo } from '../src/textures/catalogue';
 
 const setup = () => {
   const model = new Model();
   return { model, history: new History(model) };
 };
+
+describe('image materials', () => {
+  const SPEC = { name: 'cladding', image: 'data:image/jpeg;base64,AAAA', width: 1000, height: 666.67, average: '#aa5533' };
+
+  it('adds one white, opaque material with the image, and one undo removes it', () => {
+    const { model, history } = setup();
+    const count = model.registry.materials.size;
+    let id = '';
+    history.run('Import Texture', (e) => {
+      id = addImageMaterial(e, SPEC);
+    });
+    expect(model.registry.materials.size).toBe(count + 1);
+    expect(model.registry.materials.get(id)).toEqual({
+      id,
+      name: 'cladding',
+      color: '#ffffff',
+      opacity: 1,
+      texture: { image: SPEC.image, width: 1000, height: 666.67, average: '#aa5533' },
+    });
+    history.undo();
+    expect(model.registry.materials.size).toBe(count);
+    expect(model.registry.materials.has(id)).toBe(false);
+    history.redo();
+    expect(model.registry.materials.get(id)?.name).toBe('cladding');
+  });
+
+  it('leaves out the average colour when it is not known', () => {
+    const { model, history } = setup();
+    let id = '';
+    history.run('Import Texture', (e) => {
+      id = addImageMaterial(e, { ...SPEC, average: undefined });
+    });
+    expect(model.registry.materials.get(id)!.texture).toEqual({ image: SPEC.image, width: 1000, height: 666.67 });
+  });
+
+  it('is never taken for a library texture material', () => {
+    const { model, history } = setup();
+    history.run('Import Texture', (e) => void addImageMaterial(e, SPEC));
+    expect(findTextureMaterial(model.registry.materials, 'oak')).toBeUndefined();
+  });
+});
 
 describe('texture materials', () => {
   it('adds a material named after the texture on first use, and reuses it on the second', () => {

@@ -4,6 +4,7 @@ import { ensureTextureMaterial, findTextureMaterial, materialEditError } from '.
 import type { MaterialsHost } from '../ui/panels/MaterialsPanel';
 import { listMaterials } from '../ui/panels/viewModels';
 import type { UnitSettings } from '../units/UnitSettings';
+import { type ImageImportDeps, importImageTexture } from './imageImport';
 import type { PaintState } from './PaintState';
 
 /**
@@ -15,6 +16,7 @@ export function materialsHost(
   history: History,
   paint: PaintState,
   units: Pick<UnitSettings, 'format' | 'parse'>,
+  images: ImageImportDeps,
 ): MaterialsHost {
   return {
     format: (mm) => units.format(mm),
@@ -61,5 +63,6 @@ export function materialsHost(
       });
       if (created) paint.current = created;
     },
+    importImage: () => importImageTexture(model, history, paint, images),
   };
 }

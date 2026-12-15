@@ -21,7 +21,8 @@ import {
 import type { EditPreview, PreviewSpec } from './EditPreview';
 import { DEFAULT_STYLE, type Style, cloneStyle, sameStyle } from './Style';
 import { SectionCuts } from './SectionCuts';
-import { TextureLibrary } from './TextureLibrary';
+import { LAYER_SIZE, TextureLibrary } from './TextureLibrary';
+import { createImageCodec } from './imageCodec';
 import { setEdgeColors } from './edgePalette';
 import type { Edge } from '../core/Edge';
 import { LIGHT, type ViewportPalette } from './theme';
@@ -86,7 +87,11 @@ export class ModelRenderer {
   fillSectionPlanes = true;
 
   /** The textures faces are drawn with, shared by every container and material set. */
-  private readonly textures = new TextureLibrary();
+  private readonly textures = new TextureLibrary(LAYER_SIZE, {
+    images: createImageCodec(),
+    // An image layer is filled once the image has been read: nothing is rebuilt, the view only draws again.
+    onUpdate: () => this.requestRender(),
+  });
   private readonly materialSets = new Map<string, MaterialSet>();
   /** The colour a painted group or instance gives each material set's unpainted faces, for a theme change. */
   private readonly inheritedOf = new WeakMap<MaterialSet, FaceMaterial>();

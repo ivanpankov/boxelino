@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Entities } from '../src/core/Entities';
 import { Document } from '../src/app/Document';
 import { History } from '../src/commands/History';
+import type { ImageTexture } from '../src/core/Material';
 import { Model } from '../src/core/Model';
 import { addEdge } from '../src/core/ops/addEdge';
 import { addPolyline } from '../src/core/ops/addPolyline';
@@ -431,6 +432,49 @@ describe('file format: textures', () => {
     expect(copy.registry.materials.get(floor)!.texture).toEqual(PATTERN);
     expect(copy.registry.materials.get(photo)!.texture).toEqual(IMAGE);
     expect(write(copy, VIEW)).toBe(text);
+  });
+
+  it('round-trips an imported image with its size, turn and average colour, as the same text', () => {
+    const model = new Model();
+    const photo = model.root.addMaterial('Panel', '#ffffff');
+    const texture = { image: 'data:image/jpeg;base64,AAAA', width: 2400, height: 1200, turned: true as const, average: '#8a4b2c' };
+    model.root.updateMaterial(photo.id, { texture: { ...texture } });
+    const text = write(model, VIEW);
+    const copy = read(text).model;
+    expect(copy.registry.materials.get(photo.id)!.texture).toEqual(texture);
+    expect(write(copy, VIEW)).toBe(text);
+  });
+
+  it('opens an image with only the image and a size, unturned, and writes it back without the new fields', () => {
+    const { model, photo } = withTextures();
+    const text = write(model, VIEW);
+    const copy = read(text).model;
+    const texture = copy.registry.materials.get(photo)!.texture as ImageTexture;
+    expect(texture.turned).toBeUndefined();
+    expect(texture.average).toBeUndefined();
+    const written = JSON.parse(write(copy, VIEW)) as { materials: { id: string; texture?: object }[] };
+    expect(Object.keys(written.materials.find((m) => m.id === photo)!.texture!).sort()).toEqual([
+      'height',
+      'image',
+      'width',
+    ]);
+  });
+
+  it('refuses an image whose average is not #rrggbb or whose turn is not true', () => {
+    const data = JSON.parse(write(withTextures().model, VIEW)) as Record<string, any>;
+    const index = data.materials.findIndex((m: any) => m.texture && 'image' in m.texture);
+    const break_ = (change: (texture: any) => void) => {
+      const copy = structuredClone(data);
+      change(copy.materials[index].texture);
+      return messageOf(copy);
+    };
+    const at = new RegExp(`materials\\[${index}\\]\\.texture`);
+    expect(break_((t) => (t.average = 'brown'))).toMatch(at);
+    expect(break_((t) => (t.average = 'brown'))).toMatch(/#rrggbb/);
+    expect(break_((t) => (t.average = 7))).toMatch(/#rrggbb/);
+    expect(break_((t) => (t.average = '#abc'))).toMatch(/#rrggbb/);
+    expect(break_((t) => (t.turned = false))).toMatch(/texture\.turned.*true/);
+    expect(break_((t) => (t.average = '#A0b1C2'))).toBe('opens');
   });
 
   it('says which material has a bad texture', () => {

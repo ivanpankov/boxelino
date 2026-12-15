@@ -1,6 +1,6 @@
 import { textureInfo } from '../../textures/catalogue';
 import type { Entities } from '../Entities';
-import { type Material, isPatternTexture } from '../Material';
+import { type ImageTexture, type Material, isPatternTexture } from '../Material';
 
 /** The colour of a material made for a library texture: white leaves the texture as it is. */
 export const TEXTURE_TINT = '#ffffff';
@@ -39,6 +39,31 @@ export function ensureTextureMaterial(entities: Entities, pattern: string): stri
   if (existing) return existing.id;
   const material = entities.addMaterial(info.name, TEXTURE_TINT);
   entities.updateMaterial(material.id, { texture: { pattern, width: info.width, height: info.height } });
+  return material.id;
+}
+
+/** What an imported image gives the model: its name, the stored picture and its first real-world size. */
+export interface ImageMaterialSpec {
+  name: string;
+  /** The image as a data URL. */
+  image: string;
+  /** Size of one repeat (mm). */
+  width: number;
+  height: number;
+  /** The image's average colour, `#rrggbb`. */
+  average?: string;
+}
+
+/**
+ * Adds a white, opaque material whose texture is an imported image, and returns its id. Adding is the
+ * only change, so inside one `history.run` it is one undo step. The caller picks the name (see
+ * `freeName`), so two imports of one file stay apart.
+ */
+export function addImageMaterial(entities: Entities, spec: ImageMaterialSpec): string {
+  const material = entities.addMaterial(spec.name, TEXTURE_TINT);
+  const texture: ImageTexture = { image: spec.image, width: spec.width, height: spec.height };
+  if (spec.average !== undefined) texture.average = spec.average;
+  entities.updateMaterial(material.id, { texture });
   return material.id;
 }
 

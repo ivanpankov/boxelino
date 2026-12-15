@@ -3,16 +3,124 @@ import { materialsHost } from '../src/app/materialsHost';
 import { PaintState } from '../src/app/PaintState';
 import { History } from '../src/commands/History';
 import { Model } from '../src/core/Model';
+import { MemoryPlatform } from '../src/io/platform/MemoryPlatform';
+import type { DecodedImage, ImageCodec } from '../src/render/imageCodec';
 import { textureInfo } from '../src/textures/catalogue';
 import { UnitSettings } from '../src/units/UnitSettings';
 import { materialTabStop } from '../src/ui/panels/viewModels';
+
+/** A codec that decodes anything to a 4 x 2 px reddish picture, as if the file was 4000 x 2000 (scaled down). */
+const fakeCodec = (): ImageCodec & { decoded: number } => {
+  const codec = {
+    decoded: 0,
+    async decode(): Promise<DecodedImage> {
+      codec.decoded++;
+      return { width: 1024, height: 512, pixels: new Uint8ClampedArray(8 * 4).fill(100) };
+    },
+    encodeJpeg: () => 'data:image/jpeg;base64,/9j/AAAA',
+    decodeDataUrl: async () => null,
+  };
+  return codec;
+};
 
 const setup = () => {
   const model = new Model();
   const history = new History(model);
   const paint = new PaintState();
-  return { model, history, paint, host: materialsHost(model, history, paint, new UnitSettings()) };
+  const platform = new MemoryPlatform();
+  const codec = fakeCodec();
+  const messages: string[] = [];
+  const host = materialsHost(model, history, paint, new UnitSettings(), {
+    platform,
+    codec,
+    message: async (text) => void messages.push(text),
+  });
+  return { model, history, paint, platform, codec, messages, host };
 };
+
+/** The first bytes of a PNG that says it is 4000 x 2000 px. */
+const PNG_4000_2000 = Uint8Array.from([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 0x0f, 0xa0, 0, 0, 0x07, 0xd0,
+  8, 6, 0, 0, 0,
+]);
+
+describe('Materials panel host: importing an image', () => {
+  it('cancelling changes nothing', async () => {
+    const { model, history, paint, platform, codec, host } = setup();
+    const count = model.registry.materials.size;
+    platform.willOpen(null);
+    expect(await host.importImage()).toBeNull();
+    expect(model.registry.materials.size).toBe(count);
+    expect(history.canUndo).toBe(false);
+    expect(paint.current).toBeUndefined();
+    expect(codec.decoded).toBe(0);
+  });
+
+  it('a refused file gives a message and leaves the model and history as they were', async () => {
+    const { model, history, platform, codec, messages, host } = setup();
+    const count = model.registry.materials.size;
+    platform.willOpen(platform.addFile('notes.png', 'just some text, not a picture at all'));
+    expect(await host.importImage()).toBeNull();
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toMatch(/notes\.png.*could not be read as an image/);
+    expect(model.registry.materials.size).toBe(count);
+    expect(history.canUndo).toBe(false);
+    expect(codec.decoded).toBe(0);
+  });
+
+  it('a file the browser cannot decode gives a message and adds nothing', async () => {
+    const { model, history, platform, codec, messages, host } = setup();
+    codec.decode = async () => {
+      throw new Error('damaged');
+    };
+    const count = model.registry.materials.size;
+    platform.willOpen(platform.addFile('torn.png', PNG_4000_2000));
+    expect(await host.importImage()).toBeNull();
+    expect(messages[0]).toMatch(/torn\.png/);
+    expect(model.registry.materials.size).toBe(count);
+    expect(history.canUndo).toBe(false);
+  });
+
+  it('asks for images only, without remembering the file as a recent one', async () => {
+    const { platform, host } = setup();
+    platform.willOpen(null);
+    await host.importImage();
+    expect((platform.openAsked ?? []).flatMap((f) => f.extensions).sort()).toEqual(['.jpeg', '.jpg', '.png', '.webp']);
+  });
+
+  it('a good file adds one material named after it, current, as one undo step', async () => {
+    const { model, history, paint, platform, codec, messages, host } = setup();
+    const count = model.registry.materials.size;
+    platform.willOpen(platform.addFile('cladding.png', PNG_4000_2000));
+    const id = await host.importImage();
+    expect(id).toBeTruthy();
+    expect(messages).toEqual([]);
+    expect(codec.decoded).toBe(1);
+    expect(model.registry.materials.size).toBe(count + 1);
+    expect(paint.current).toBe(id);
+    expect(model.registry.materials.get(id!)).toEqual({
+      id,
+      name: 'cladding',
+      color: '#ffffff',
+      opacity: 1,
+      texture: { image: 'data:image/jpeg;base64,/9j/AAAA', width: 1000, height: 500, average: '#646464' },
+    });
+    history.undo();
+    expect(model.registry.materials.size).toBe(count);
+    expect(history.canUndo).toBe(false);
+  });
+
+  it('importing the same file again names the second one with the lowest free number', async () => {
+    const { model, platform, host } = setup();
+    const file = platform.addFile('cladding.png', PNG_4000_2000);
+    platform.willOpen(file);
+    const first = await host.importImage();
+    platform.willOpen(file);
+    const second = await host.importImage();
+    expect(model.registry.materials.get(first!)!.name).toBe('cladding');
+    expect(model.registry.materials.get(second!)!.name).toBe('cladding 2');
+  });
+});
 
 describe('Materials panel host: textures', () => {
   it('chooseTexture makes the texture material current, adding it once, as one undo step', () => {
