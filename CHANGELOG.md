@@ -4,7 +4,7 @@ Boxelino follows [Semantic Versioning](https://semver.org/): a major version for
 saved `.boxe` files or how people work, a minor version for new features, a patch version for fixes.
 The version lives in `package.json` and is shown in Help → About. Newest first.
 
-## 1.6.0 - Unreleased
+## 1.6.0 - 2026-12-15
 
 Drawing and moving the view with your fingers or a pen on a touchscreen or tablet, and using the web app
 offline. The deprecated tool name `follow_me` is removed, as 1.5.0 announced.
