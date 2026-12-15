@@ -97,7 +97,9 @@ export async function nameChecks({ browser, check, checkNames, axTree, menu }) {
   const atLast = await evaluate(moveStates);
   check(
     'On the first scene Move left is inactive (aria-disabled) and does nothing, on the last Move right is (Scene strip buttons)',
-    JSON.stringify(atFirst) === '[true,false]' && JSON.stringify(atLast) === '[false,true]' && orderAfter === orderBefore,
+    JSON.stringify(atFirst) === '[true,false]' &&
+      JSON.stringify(atLast) === '[false,true]' &&
+      orderAfter === orderBefore,
     `first ${JSON.stringify(atFirst)}, last ${JSON.stringify(atLast)}; ${orderBefore} → ${orderAfter}`,
   );
   // A lone scene has no Move buttons: delete down to one scene, look, then undo the deletions.
@@ -133,12 +135,19 @@ export async function nameChecks({ browser, check, checkNames, axTree, menu }) {
     `${named(tree, 'listbox').join(', ')}; expanded=${state('button', 'Textures', 'expanded')}`,
   );
   await clickButton('Textures');
-  await evaluate(
-    `document.querySelector('.swatch.current').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`,
-  );
+  await clickButton('Properties');
   await settle(browser);
-  await checkNames(browser, 'With the material editor open');
-  await clickButton('Done');
+  tree = await nodes();
+  const shownState = String(state('button', 'Properties', 'expanded'));
+  await checkNames(browser, 'With the material properties open');
+  await clickButton('Properties');
+  await settle(browser);
+  tree = await nodes();
+  check(
+    'The Properties button says whether the material properties are shown (Show and hide)',
+    shownState === 'true' && String(state('button', 'Properties', 'expanded')) === 'false',
+    `open: expanded=${shownState}; closed: expanded=${state('button', 'Properties', 'expanded')}`,
+  );
   await evaluate(`document.querySelectorAll('.outline-row [data-part="Rename"]')[0].click()`);
   await settle(browser);
   await checkNames(browser, 'While renaming in the Outliner');

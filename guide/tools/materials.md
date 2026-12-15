@@ -26,8 +26,10 @@ With the Paint Bucket:
 The panel (**View → Materials**) shows the materials as swatches.
 
 - Click a swatch to choose it for painting.
-- Double-click it to edit its **Name**, **Colour** and **Opacity**. A material that is not fully
-  opaque lets you see through.
+- **Properties**, under the swatches, shows and hides the chosen material's **Name**, **Colour** and
+  **Opacity**. While they show, choosing another swatch shows its properties. Double-clicking a
+  swatch chooses it and shows its properties in one go. A material that is not fully opaque lets you
+  see through.
 - **New** and **Copy** add a material. **Delete** removes the chosen one, and takes it off
   everything that used it (undo brings it back).
 - **In model** shows only the materials in use.
@@ -40,8 +42,8 @@ or move with the arrow keys (`Home` and `End` go to the ends) and press `Enter`,
 painting. The model gets a material named after the texture, or reuses the one it already has. Then
 paint with it as with any material. Choosing is one undo step.
 
-- A textured material's swatch shows the texture. Double-click it to edit its **Width** and
-  **Height**, the size of one repeat in your display unit, and **Turn 90°**. A size must be above zero.
+- A textured material's swatch shows the texture. Its **Properties** add **Width** and **Height**,
+  the size of one repeat in your display unit, and **Turn 90°**. A size must be above zero.
 - The material's **Colour** tints the texture: white shows it as it is, another colour darkens or
   colours it. **Opacity** works as for any material.
 - The pattern is laid out on the model, not on each face: faces in one plane line up, a floor

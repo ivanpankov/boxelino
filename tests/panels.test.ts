@@ -29,6 +29,7 @@ import {
   withKey,
   describeScenes,
   materialTabStop,
+  materialProperties,
   outlineItems,
   outlineKey,
   outlineParent,
@@ -783,5 +784,26 @@ describe('what the keyboard moves over', () => {
     expect(materialTabStop(list, null)).toBe(list[0]!.id);
     expect(materialTabStop(listMaterials(model, second, false), null)).toBe(second);
     expect(materialTabStop(listMaterials(model, second, false), list[2]!.id)).toBe(list[2]!.id);
+  });
+});
+
+describe('Materials panel properties', () => {
+  const model = new Model();
+  const ids = listMaterials(model, undefined, false).map((m) => m.id);
+
+  it('shows nothing while closed, and the current material while open', () => {
+    const list = listMaterials(model, ids[1], false);
+    expect(materialProperties(list, false)).toEqual({ shown: null, available: true });
+    expect(materialProperties(list, true)).toMatchObject({ shown: { id: ids[1] }, available: true });
+  });
+
+  it('is unavailable and shows nothing without a current material, even while open', () => {
+    const list = listMaterials(model, undefined, false);
+    expect(materialProperties(list, true)).toEqual({ shown: null, available: false });
+  });
+
+  it('follows the current material while open', () => {
+    expect(materialProperties(listMaterials(model, ids[2], false), true).shown?.id).toBe(ids[2]);
+    expect(materialProperties(listMaterials(model, ids[3], false), true).shown?.id).toBe(ids[3]);
   });
 });

@@ -394,11 +394,37 @@ export async function keyboardChecks({ browser, check }) {
   await press(browser, 'Enter');
   await settle(browser);
   await press(browser, 'Tab');
+  const toggle = await at();
+  await press(browser, 'Tab');
   const field = await at();
   check(
-    'Materials: arrows move, Enter chooses, Enter again opens the editor, Tab goes into it (Edit a material without a pointer)',
-    beside.name !== swatch.name && current.name === beside.name && current.selected === 'true' && field.tag === 'INPUT',
-    [swatch, beside, current, field].map(describe).join(' → '),
+    'Materials: arrows move, Enter chooses, Enter again opens the properties, Tab passes Properties (expanded) and goes into them (Edit a material without a pointer)',
+    beside.name !== swatch.name &&
+      current.name === beside.name &&
+      current.selected === 'true' &&
+      toggle.name === 'Properties' &&
+      toggle.expanded === 'true' &&
+      field.tag === 'INPUT',
+    [swatch, beside, current, toggle, field].map(describe).join(' → '),
+  );
+  await press(browser, 'Tab', { shift: true });
+  await press(browser, 'Enter');
+  await settle(browser);
+  const closed = await at();
+  const fieldsAfterClose = await evaluate(`document.querySelectorAll('.material-editor').length`);
+  await press(browser, 'Enter');
+  await settle(browser);
+  const reopened = await at();
+  const fieldsAfterOpen = await evaluate(`document.querySelectorAll('.material-editor').length`);
+  check(
+    'Materials: Enter on Properties hides the properties and Enter again shows them, the focus staying on the button (Show and hide)',
+    closed.name === 'Properties' &&
+      closed.expanded === 'false' &&
+      fieldsAfterClose === 0 &&
+      reopened.name === 'Properties' &&
+      reopened.expanded === 'true' &&
+      fieldsAfterOpen === 1,
+    `${describe(closed)} expanded=${closed.expanded}, ${fieldsAfterClose} editors; ${describe(reopened)} expanded=${reopened.expanded}, ${fieldsAfterOpen} editors`,
   );
 
   // ------------------------------------------------ the texture library
@@ -519,10 +545,20 @@ export async function mouseChecks({ browser, check }) {
     await focusTag(),
   );
 
+  // Hidden first, so that the double-click has something to open.
+  const propertiesButton = `document.querySelector('.panel-disclosure[aria-label="Properties"]')`;
+  if (await evaluate(`${propertiesButton}.getAttribute('aria-expanded') === 'true'`)) await click(propertiesButton);
+  await waitFor(browser, `!document.querySelector('.material-editor')`, { timeout: 2000 });
   await doubleClick(`document.querySelectorAll('.swatch')[2]`);
   await waitFor(browser, `!!document.querySelector('.material-editor input[type=text]')?.value`, { timeout: 2000 });
   const editor = await evaluate(`document.querySelector('.material-editor input[type=text]')?.value ?? ''`);
-  check('With the mouse: a double-click on a swatch opens its editor', editor !== '', editor);
+  const third = await evaluate(`document.querySelectorAll('.swatch')[2].getAttribute('aria-label')`);
+  const expanded = await evaluate(`${propertiesButton}.getAttribute('aria-expanded')`);
+  check(
+    'With the mouse: a double-click on a swatch makes it current and shows its properties (Double-click opens them)',
+    editor === third && expanded === 'true',
+    `${editor} (swatch ${third}), expanded=${expanded}`,
+  );
 
   await doubleClick(`document.querySelector('.outline-row[aria-label="House"] .outline-name')`);
   await waitFor(browser, `document.querySelector('.outline-row.active')?.getAttribute('aria-label') === 'House'`, {

@@ -259,6 +259,18 @@ export function materialTabStop(materials: readonly MaterialInfo[], focused: str
   );
 }
 
+/**
+ * The Materials panel's Properties disclosure: the material whose properties show (the current one,
+ * while open) and whether the button can be used (only while a material is current).
+ */
+export function materialProperties(
+  materials: readonly MaterialInfo[],
+  open: boolean,
+): { shown: MaterialInfo | null; available: boolean } {
+  const current = materials.find((m) => m.current) ?? null;
+  return { shown: open ? current : null, available: current !== null };
+}
+
 /** The groups, instances and section planes selected in the container being edited, by id. */
 export interface SelectedNodes {
   readonly groups: ReadonlySet<number>;

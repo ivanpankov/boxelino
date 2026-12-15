@@ -4,8 +4,11 @@ Boxelino follows [Semantic Versioning](https://semver.org/): a major version for
 saved `.boxe` files or how people work, a minor version for new features, a patch version for fixes.
 The version lives in `package.json` and is shown in Help → About. Newest first.
 
-## 1.6.1 - Unreleased
+## 1.7.0 - Unreleased
 
+- The Materials panel has a **Properties** button under the swatches that shows and hides the chosen
+  material's name, colour, opacity and texture size. While they show, choosing another material shows
+  its properties. Double-clicking a swatch still opens them; the **Done** button is gone.
 - With a mouse or trackpad as the main pointer, the modifier bar no longer repeats the view bar's Undo
   and Redo buttons. On a touchscreen the bar keeps them, within reach of your thumbs, and they appear
   or go as the pointer changes.

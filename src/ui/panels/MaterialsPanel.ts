@@ -4,7 +4,7 @@ import { releaseFocus } from '../focus';
 import { onRovingKeys, rovingAction, tabStop } from '../rovingFocus';
 import { thumbnailUrl } from '../textureThumbnails';
 import { Panel } from './Panel';
-import { type MaterialInfo, materialTabStop } from './viewModels';
+import { type MaterialInfo, materialProperties, materialTabStop } from './viewModels';
 
 export interface MaterialsHost {
   /** `inModelOnly`: only materials something uses. */
@@ -35,16 +35,22 @@ export interface MaterialPatch {
 }
 
 /**
- * Materials: a grid of swatches with the current one marked. Click picks the material to paint with;
- * double-click edits its name, colour and opacity. New, duplicate and delete are undoable. "In model"
- * shows only the materials in use. By keyboard the list is one Tab stop: the arrows move, Enter or
- * Space choose, and on the current material open its editor. Under the grid, the texture library:
- * a disclosure with a group selector and a grid of thumbnails, which works the same way; choosing
- * one makes the model's material for it current. A textured material's editor adds its size and turn.
+ * Materials: a grid of swatches with the current one marked. Click picks the material to paint with.
+ * Under the grid, the Properties disclosure shows and hides the current material's name, colour and
+ * opacity (a double-click on a swatch picks it and opens them); while open they follow the current
+ * material. New, duplicate and delete are undoable. "In model" shows only the materials in use. By
+ * keyboard the list is one Tab stop: the arrows move, Enter or Space choose, and on the current
+ * material open its properties. Last, the texture library: a disclosure with a group selector and a
+ * grid of thumbnails, which works the same way; choosing one makes the model's material for it
+ * current. A textured material's properties add its size and turn.
  */
+/** The properties' element, which the Properties button controls. There is one Materials panel. */
+const EDITOR_ID = 'material-properties';
+
 export class MaterialsPanel extends Panel {
   private inModelOnly = false;
-  private editing: string | null = null;
+  /** Whether the Properties disclosure is open; it shows the current material. */
+  private propertiesOpen = false;
   /** The swatch the keyboard is on, or was last on. */
   private focused: string | null = null;
   private libraryOpen = false;
@@ -117,17 +123,45 @@ export class MaterialsPanel extends Panel {
     for (const m of materials) grid.appendChild(this.swatch(m, m.id === stop));
     this.body.appendChild(grid);
 
-    // The editor sits right under the swatches it edits; the library, which is long, goes last.
-    const editing = materials.find((m) => m.id === this.editing);
-    if (editing) this.body.appendChild(this.editor(editing));
-    else this.editing = null;
+    // The properties sit right under the swatches they edit; the library, which is long, goes last.
+    const properties = materialProperties(materials, this.propertiesOpen);
+    const section = document.createElement('div');
+    section.className = 'panel-section';
+    section.appendChild(this.propertiesToggle(properties.available, properties.shown !== null));
+    if (properties.shown) section.appendChild(this.editor(properties.shown));
+    this.body.appendChild(section);
     this.body.appendChild(this.library(current));
+  }
+
+  /** Shows and hides the current material's properties; unavailable while no material is current. */
+  private propertiesToggle(available: boolean, shown: boolean): HTMLElement {
+    const toggle = this.button(
+      'Properties',
+      shown ? "Hide the material's properties" : "Show the material's properties",
+      () => {
+        this.propertiesOpen = !this.propertiesOpen;
+        this.refresh();
+      },
+      undefined,
+      'Properties', // the name holds the words on the button
+    );
+    toggle.classList.add('panel-disclosure');
+    toggle.dataset.focusKey = 'material properties';
+    toggle.disabled = !available;
+    toggle.setAttribute('aria-expanded', String(shown));
+    if (shown) toggle.setAttribute('aria-controls', EDITOR_ID);
+    return toggle;
+  }
+
+  private openProperties(): void {
+    this.propertiesOpen = true;
+    this.refresh();
   }
 
   /** The texture library: a disclosure, and when open a group selector and the thumbnails of the group. */
   private library(current: MaterialInfo | undefined): HTMLElement {
     const section = document.createElement('div');
-    section.className = 'texture-library';
+    section.className = 'panel-section';
     const toggle = this.button(
       'Textures',
       this.libraryOpen ? 'Hide the texture library' : 'Show the texture library',
@@ -139,7 +173,7 @@ export class MaterialsPanel extends Panel {
       'Textures', // the name holds the words on the button
     );
     toggle.setAttribute('aria-expanded', String(this.libraryOpen));
-    toggle.classList.add('texture-toggle');
+    toggle.classList.add('panel-disclosure');
     toggle.dataset.focusKey = 'texture library';
     section.appendChild(toggle);
     if (!this.libraryOpen) return section;
@@ -229,7 +263,7 @@ export class MaterialsPanel extends Panel {
     b.setAttribute('role', 'option');
     b.setAttribute('aria-selected', String(m.current));
     b.classList.toggle('current', m.current);
-    b.title = `${m.name}${m.texture ? `, ${m.texture.name}` : ''}${m.opacity < 1 ? ` (${Math.round(m.opacity * 100)}% opaque)` : ''} — double-click to edit`;
+    b.title = `${m.name}${m.texture ? `, ${m.texture.name}` : ''}${m.opacity < 1 ? ` (${Math.round(m.opacity * 100)}% opaque)` : ''}`;
     b.setAttribute('aria-label', m.name);
     const fill = document.createElement('span');
     fill.className = 'swatch-fill';
@@ -244,17 +278,14 @@ export class MaterialsPanel extends Panel {
     b.appendChild(fill);
     b.addEventListener('click', (event) => {
       releaseFocus(b);
-      // A click from the keyboard has no count. On the current material it opens the editor,
-      // which the mouse opens with a double-click.
-      if (event.detail === 0 && m.current) {
-        this.editing = m.id;
-        this.refresh();
-      } else this.host.select(m.id);
+      // A click from the keyboard has no count. On the current material it opens the properties,
+      // which the mouse opens with a double-click or the Properties button.
+      if (event.detail === 0 && m.current) this.openProperties();
+      else this.host.select(m.id);
     });
     b.addEventListener('dblclick', () => {
       this.host.select(m.id);
-      this.editing = m.id;
-      this.refresh();
+      this.openProperties();
     });
     return b;
   }
@@ -262,6 +293,7 @@ export class MaterialsPanel extends Panel {
   private editor(m: MaterialInfo): HTMLElement {
     const box = document.createElement('div');
     box.className = 'material-editor';
+    box.id = EDITOR_ID;
     box.setAttribute('role', 'group');
     box.setAttribute('aria-label', `Edit ${m.name}`);
 
@@ -295,13 +327,8 @@ export class MaterialsPanel extends Panel {
     opacity.value = String(Math.round(m.opacity * 100));
     opacity.addEventListener('change', () => this.host.update(m.id, { opacity: Number(opacity.value) / 100 }));
 
-    const done = this.button('Done', 'Close the editor', () => {
-      this.editing = null;
-      this.refresh();
-    });
     box.append(row('Name', name), row('Colour', color), row('Opacity', opacity));
     if (m.texture) box.append(...this.textureFields(m, m.texture, row));
-    box.append(done);
     return box;
   }
 

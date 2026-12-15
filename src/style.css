@@ -1232,22 +1232,23 @@ button {
   background-blend-mode: multiply;
   image-rendering: auto;
 }
-.texture-library {
+/* A disclosure and what it opens, set off from what is above (Materials: Properties, Textures). */
+.panel-section {
   margin-top: 8px;
   padding-top: 8px;
   border-top: 1px solid var(--border);
 }
-.texture-toggle {
+.panel-disclosure {
   width: 100%;
   text-align: left;
 }
 /* The disclosure arrow, drawn by the page so that it follows the state the button reports. */
-.texture-toggle::before {
+.panel-disclosure::before {
   content: '\25B8';
   display: inline-block;
   width: 1.2em;
 }
-.texture-toggle[aria-expanded='true']::before {
+.panel-disclosure[aria-expanded='true']::before {
   content: '\25BE';
 }
 .texture-swatch {
@@ -1263,11 +1264,6 @@ button {
 .panel-error {
   margin: 4px 0 0;
   color: var(--danger);
-}
-.material-editor {
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--border);
 }
 .material-editor .panel-field span {
   min-width: 5em;
