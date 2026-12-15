@@ -70,6 +70,13 @@ describe('textured faces: meshes', () => {
     expect(kinds(w)).toEqual(['texFaces']);
     const mesh = kind(w, 'texFaces')!;
     expect(slotsOf(mesh)).toEqual([1, 0, 0, 0]);
+    // Each corner carries where the pattern lies: a floor takes (x, y).
+    const coords = mesh.geometry.getAttribute('texCoord') as BufferAttribute;
+    expect(coords.itemSize).toBe(3);
+    expect(coords.count).toBe(4);
+    expect(coords.getX(2)).toBeCloseTo(mesh.geometry.getAttribute('position').getX(2), 3);
+    expect(coords.getY(2)).toBeCloseTo(mesh.geometry.getAttribute('position').getY(2), 3);
+    expect(coords.getZ(2)).toBe(1);
     expect((mesh.material as Material).customProgramCacheKey()).toBe('boxelino-two-sided-faces-textured');
   });
 
@@ -217,6 +224,8 @@ describe('textured faces: groups, instances and previews', () => {
     expect(slot(ma!)).toBe(1);
     expect(slot(mb!)).toBe(2);
     expect(slot(mc!)).toBeUndefined(); // c is not painted: the plain face material
+    // The geometry they share carries the placement for the painted ones.
+    expect(ma!.geometry.getAttribute('texCoord')).toBeDefined();
     expect(ma!.material).not.toBe(mb!.material);
     expect((ma!.material as Material).customProgramCacheKey()).toBe('boxelino-two-sided-faces-textured');
     expect((mc!.material as Material).customProgramCacheKey()).toBe('boxelino-two-sided-faces');
@@ -243,6 +252,10 @@ describe('textured faces: groups, instances and previews', () => {
     const mesh = meshes[0]!;
     expect((twoSidedUniforms(mesh.material as Material)!.plainSlot as { value: number }).value).toBe(2);
     expect(slotsOf(mesh, 0)).toEqual([1, 0, 0, 0]); // the carpet face (slots go in the order materials are first drawn)
+    // The faces without a material of their own are placed too: every corner has its coordinates.
+    const coords = mesh.geometry.getAttribute('texCoord') as BufferAttribute;
+    expect(coords.count).toBe(8);
+    expect(coords.getX(6)).toBeCloseTo(mesh.geometry.getAttribute('position').getX(6), 3);
     // A group with only plain faces keeps the plain mesh, drawn with the textured variant of the set.
     const only = new World();
     const g2 = only.model.root.addGroup(new Matrix4());
@@ -253,6 +266,11 @@ describe('textured faces: groups, instances and previews', () => {
     expect(m2!.userData.kind).toBe('faces');
     expect(m2!.geometry.getAttribute('slots')).toBeUndefined();
     expect((m2!.material as Material).customProgramCacheKey()).toBe('boxelino-two-sided-faces-textured');
+    // The group's texture is laid on its faces: the corners carry coordinates (u, v, hand), not zeros.
+    const placed = m2!.geometry.getAttribute('texCoord') as BufferAttribute;
+    expect(placed.count).toBe(4);
+    expect(placed.getX(2)).toBeCloseTo(m2!.geometry.getAttribute('position').getX(2), 3);
+    expect(placed.getZ(2)).toBe(1);
     // Removing the group's paint puts the plain set back.
     only.history.run('Unpaint', (e) => e.updateGroup(g2.id, { material: undefined }));
     expect((nestedMeshes(only)[0]!.material as Material).customProgramCacheKey()).toBe('boxelino-two-sided-faces');

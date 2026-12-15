@@ -27,6 +27,7 @@ import { hasSoftEdge, smoothNormal } from '../core/ops/smooth';
 import { triangulateIndexed } from '../core/ops/triangulate';
 import { SIDE_FLAGS, texturedSideMaterial, twoSidedFaceMaterial, twoSidedUniforms } from './twoSidedFaces';
 import { TextureLibrary, type TextureUniforms } from './TextureLibrary';
+import { TexturePlacer } from './textureCoords';
 import { EDGE_COLOR_INDEX, EDGE_PALETTE, type EdgeColor, backEdgeLineMaterial, edgeLineMaterial } from './edgePalette';
 import { type Material as FaceMaterial, parseColor } from '../core/Material';
 import { LIGHT, type Tint, UNTINTED, type ViewportPalette } from './theme';
@@ -181,8 +182,12 @@ export function buildMaterialSet(
     profile: profileMaterial(dimmed, look.edges && look.profiles, planes, resolution),
   };
   colorMaterialSet(set, palette, look, inherited);
+  if (textures.inheritedSlot > 0) set.faces.userData.inheritsTexture = true;
   return set;
 }
+
+/** Whether the set's `faces` draw the texture a painted group or instance gives its unpainted faces, which then need `texCoord`. */
+const inheritsTexture = (set: MaterialSet): boolean => set.faces.userData.inheritsTexture === true;
 
 /**
  * Puts a theme's colours on a material set, in place: the front and back of faces with no material,
@@ -235,8 +240,20 @@ export function disposeMaterialSet(set: MaterialSet): void {
 export function applyMaterials(root: Group, materials: MaterialSet): void {
   root.traverse((object) => {
     const kind = object.userData.kind as MeshKind | undefined;
-    if (kind) (object as Mesh).material = materials[kind];
+    if (!kind) return;
+    (object as Mesh).material = materials[kind];
+    if (kind === 'faces' && inheritsTexture(materials)) ensureTexCoords((object as Mesh).geometry);
   });
+}
+
+/**
+ * Gives the opaque faces of a chunk the `texCoord` attribute, made on first use: a painted group's
+ * texture reaches faces that have none of their own, in a set chosen after the chunk was built (and
+ * by copies of the chunk that other groups paint), so the chunk cannot know in advance.
+ */
+function ensureTexCoords(geometry: BufferGeometry): void {
+  const make = geometry.userData.texCoords as (() => BufferAttribute) | undefined;
+  if (make && !geometry.getAttribute('texCoord')) geometry.setAttribute('texCoord', make());
 }
 
 interface FaceChunk {
@@ -694,6 +711,17 @@ export class ContainerGeometry {
       }
       slots = new BufferAttribute(bytes, 4, false);
     }
+    // Where each face's pattern lies: (u, v, hand) per corner. Made when a mesh that draws textures needs it.
+    let coordsMade: BufferAttribute | null = null;
+    const texCoords = (): BufferAttribute => {
+      if (!coordsMade) {
+        const coords = new Float32Array(vertexCount * 3);
+        const placer = new TexturePlacer();
+        for (let f = 0; f < faces.length; f++) placer.write(faces[f]!, coords, faceStart[f]! * 3);
+        coordsMade = new BufferAttribute(coords, 3);
+      }
+      return coordsMade;
+    };
 
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', position);
@@ -721,6 +749,7 @@ export class ContainerGeometry {
       part.setAttribute('position', position);
       part.setAttribute('normal', normal);
       part.setIndex(index);
+      if (kind === 'faces' && inheritsTexture(this.materials)) ensureTexCoords(part);
       const mesh = new Mesh(part, this.materials[kind]);
       mesh.userData.kind = kind;
       mesh.frustumCulled = false;
@@ -741,7 +770,10 @@ export class ContainerGeometry {
       part.setAttribute('colorFront', colors.front);
       part.setAttribute('colorBack', colors.back);
       part.setAttribute('sides', sides);
-      if (opaqueTextured && slots) part.setAttribute('slots', slots);
+      if (opaqueTextured && slots) {
+        part.setAttribute('slots', slots);
+        part.setAttribute('texCoord', texCoords());
+      } else part.userData.texCoords = texCoords; // for a painted group's texture, should one be given later
       addMesh(
         opaqueTextured ? 'texFaces' : 'faces',
         part,
@@ -758,7 +790,10 @@ export class ContainerGeometry {
         if (!count) continue;
         const part = new BufferGeometry();
         part.setAttribute('color', colors[side]);
-        if (isTextured && slots) part.setAttribute('slots', slots);
+        if (isTextured && slots) {
+          part.setAttribute('slots', slots);
+          part.setAttribute('texCoord', texCoords());
+        }
         addMesh(
           kind,
           part,

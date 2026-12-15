@@ -982,7 +982,8 @@ describe('double-sided face shader', () => {
     for (const basic of [false, true]) {
       const { shader, material } = patched(basic, true);
       expect(shader.vertexShader).toContain('attribute vec4 slots;');
-      expect(shader.vertexShader).toContain('vTexPosition = position;');
+      expect(shader.vertexShader).toContain('attribute vec3 texCoord;');
+      expect(shader.vertexShader).toContain('vTexCoord = texCoord;');
       expect(shader.fragmentShader).toContain('uniform sampler2DArray textureArray;');
       expect(shader.fragmentShader).toContain('texelFetch( slotTable');
       expect(shader.fragmentShader).toContain('uniform float plainSlot;');

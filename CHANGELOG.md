@@ -14,6 +14,10 @@ The version lives in `package.json` and is shown in Help → About. Newest first
   file, scaled to at most 1024 pixels and saved as JPEG (transparent parts become white and metadata
   such as where a photo was taken is dropped). Export gives a picture's average colour; Claude's
   materials list shows it as `image`. Files saved with picture textures still open in 1.6.
+- Textures now run unbroken round a rounded edge. On a fillet, or any rounded surface, the pattern used
+  to swirl and stretch, and more so the further the model was from the origin; now each rounded
+  surface is laid out flat as one piece, so bricks, boards and pictures follow the curve. Flat faces
+  are placed as before.
 - The Materials panel has a **Properties** button under the swatches that shows and hides the chosen
   material's name, colour, opacity and texture size. While they show, choosing another material shows
   its properties. Double-clicking a swatch still opens them; the **Done** button is gone.
