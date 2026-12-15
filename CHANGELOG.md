@@ -9,6 +9,8 @@ The version lives in `package.json` and is shown in Help → About. Newest first
 - With a mouse or trackpad as the main pointer, the modifier bar no longer repeats the view bar's Undo
   and Redo buttons. On a touchscreen the bar keeps them, within reach of your thumbs, and they appear
   or go as the pointer changes.
+- The scene strip no longer offers to move a scene left or right when there is only one scene, and
+  greys out Move left on the first scene and Move right on the last.
 
 ## 1.6.0 - 2026-12-15
 

@@ -77,6 +77,50 @@ export async function nameChecks({ browser, check, checkNames, axTree, menu }) {
       sceneIconText.every((text) => text === ''),
     JSON.stringify(sceneIconText),
   );
+  // At either end of the strip one Move button is inactive: announced as such, and clicking it moves nothing.
+  const showScene = (index) =>
+    evaluate(`(() => { const t = [...document.querySelectorAll('.scene-tab')].at(${index});
+      if (!t.classList.contains('active')) t.click(); })()`);
+  const moveStates = `['Move scene left', 'Move scene right'].map((n) => document.querySelector('.scene-tabs [aria-label="' + n + '"]')?.getAttribute('aria-disabled') === 'true')`;
+  const sceneOrder = `[...document.querySelectorAll('.scene-tab')].map((t) => t.textContent).join('|')`;
+  await showScene(0);
+  await waitFor(browser, `document.querySelector('.scene-tab').classList.contains('active')`, { timeout: 2000 });
+  const atFirst = await evaluate(moveStates);
+  const orderBefore = await evaluate(sceneOrder);
+  await clickButton('Move scene left');
+  await settle(browser);
+  const orderAfter = await evaluate(sceneOrder);
+  await showScene(-1);
+  await waitFor(browser, `[...document.querySelectorAll('.scene-tab')].at(-1).classList.contains('active')`, {
+    timeout: 2000,
+  });
+  const atLast = await evaluate(moveStates);
+  check(
+    'On the first scene Move left is inactive (aria-disabled) and does nothing, on the last Move right is (Scene strip buttons)',
+    JSON.stringify(atFirst) === '[true,false]' && JSON.stringify(atLast) === '[false,true]' && orderAfter === orderBefore,
+    `first ${JSON.stringify(atFirst)}, last ${JSON.stringify(atLast)}; ${orderBefore} → ${orderAfter}`,
+  );
+  // A lone scene has no Move buttons: delete down to one scene, look, then undo the deletions.
+  const moveButtons = `['Move scene left', 'Move scene right'].filter((n) => document.querySelector('.scene-tabs [aria-label="' + n + '"]')).length`;
+  const sceneCount = `document.querySelectorAll('.scene-tab').length`;
+  const movesWithMany = await evaluate(moveButtons);
+  const scenesBefore = await evaluate(sceneCount);
+  for (let n = scenesBefore; n > 1; n--) {
+    await evaluate(`document.querySelector('.scene-tab.active') || document.querySelector('.scene-tab').click()`);
+    await clickButton('Delete scene');
+    await waitFor(browser, `${sceneCount} === ${n - 1}`, { timeout: 2000 });
+  }
+  await evaluate(`document.querySelector('.scene-tab.active') || document.querySelector('.scene-tab').click()`);
+  await waitFor(browser, `!!document.querySelector('.scene-tab.active')`, { timeout: 2000 });
+  const movesWithOne = await evaluate(moveButtons);
+  const deleteWithOne = await evaluate(`!!document.querySelector('.scene-tabs [aria-label="Delete scene"]')`);
+  for (let n = 1; n < scenesBefore; n++) await menu(browser, 'Undo');
+  await waitFor(browser, `${sceneCount} === ${scenesBefore}`, { timeout: 2000 });
+  check(
+    'With several scenes the current one has Move left and Move right buttons; with a single scene they are gone and Delete remains (Scene strip buttons)',
+    scenesBefore > 1 && movesWithMany === 2 && movesWithOne === 0 && deleteWithOne,
+    `${scenesBefore} scenes: ${movesWithMany} move buttons; 1 scene: ${movesWithOne}, delete ${deleteWithOne}`,
+  );
   await clickButton('Textures'); // the texture library
   await waitFor(browser, `document.querySelectorAll('.texture-swatch').length > 0`, { timeout: 3000 });
   tree = await nodes();

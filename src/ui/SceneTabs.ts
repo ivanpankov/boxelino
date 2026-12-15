@@ -90,10 +90,30 @@ export class SceneTabs {
           ICON_UPDATE,
         ),
         this.button('', `Rename “${current.name}”`, () => this.startRename(current), 'Rename scene', ICON_RENAME),
-        this.button('◀', 'Move this scene left', () => this.host.move(current.id, -1), 'Move scene left'),
-        this.button('▶', 'Move this scene right', () => this.host.move(current.id, 1), 'Move scene right'),
-        this.button('✕', `Delete “${current.name}”`, () => this.host.remove(current.id), 'Delete scene'),
       );
+      // A lone scene has nowhere to move to; at either end of the strip, one way is closed.
+      if (tabs.length > 1) {
+        const at = tabs.indexOf(current);
+        items.push(
+          this.button(
+            '◀',
+            'Move this scene left',
+            () => this.host.move(current.id, -1),
+            'Move scene left',
+            undefined,
+            at === 0,
+          ),
+          this.button(
+            '▶',
+            'Move this scene right',
+            () => this.host.move(current.id, 1),
+            'Move scene right',
+            undefined,
+            at === tabs.length - 1,
+          ),
+        );
+      }
+      items.push(this.button('✕', `Delete “${current.name}”`, () => this.host.remove(current.id), 'Delete scene'));
     }
     this.element.replaceChildren(...items);
     this.element.classList.toggle('empty', tabs.length === 0);
@@ -126,8 +146,19 @@ export class SceneTabs {
     input.select();
   }
 
-  /** `name`: for a button whose label is a sign. `icon`: a drawing from icons.ts instead of the label, which needs a `name`. */
-  private button(label: string, title: string, onClick: () => void, name?: string, icon?: string): HTMLButtonElement {
+  /**
+   * `name`: for a button whose label is a sign. `icon`: a drawing from icons.ts instead of the label, which needs a `name`.
+   * `inactive`: shown and announced as unavailable, but it keeps the focus, so that a scene moved to the end
+   * of the strip by keyboard does not lose the keyboard's place.
+   */
+  private button(
+    label: string,
+    title: string,
+    onClick: () => void,
+    name?: string,
+    icon?: string,
+    inactive = false,
+  ): HTMLButtonElement {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = icon ? 'scene-button scene-icon' : 'scene-button';
@@ -135,9 +166,10 @@ export class SceneTabs {
     else b.textContent = label;
     b.title = title;
     if (name) b.setAttribute('aria-label', name);
+    if (inactive) b.setAttribute('aria-disabled', 'true');
     b.addEventListener('click', () => {
       releaseFocus(b); // after a mouse click: keep keyboard shortcuts and the measurements box working
-      onClick();
+      if (!inactive) onClick();
     });
     return b;
   }
