@@ -4,7 +4,7 @@ import { releaseFocus } from '../focus';
 import { onRovingKeys, rovingAction, tabStop } from '../rovingFocus';
 import { imageThumbnail, thumbnailUrl, tintedAverage } from '../textureThumbnails';
 import { Panel } from './Panel';
-import { type MaterialInfo, materialProperties, materialTabStop } from './viewModels';
+import { type MaterialInfo, type SavedTextureInfo, materialProperties, materialTabStop } from './viewModels';
 
 export interface MaterialsHost {
   /** `inModelOnly`: only materials something uses. */
@@ -26,6 +26,19 @@ export interface MaterialsHost {
    * new material's id, or null when cancelled or the file was refused (a message says why).
    */
   importImage(): Promise<string | null>;
+  /** The textures in My Textures, oldest first, each marked when it looks like the current material. */
+  savedTextures(): SavedTextureInfo[];
+  /** Reads My Textures again from storage, so one saved in another tab shows. The panel draws again when the list changed. */
+  loadSavedTextures(): Promise<void>;
+  /** Makes current the model's material that looks like a saved texture, adding a copy (one undo step) when there is none. */
+  chooseSaved(id: string): void;
+  /**
+   * Saves a copy of the model's material to My Textures as it is now, asking what to do when the name is
+   * taken; says what happened, and does not change the model. Resolves when it is done.
+   */
+  saveMaterial(id: string): Promise<void>;
+  /** Asks which saved textures to remove and removes them after a confirmation, as `removeSavedTextures` does. */
+  removeSaved(): Promise<void>;
   /** Formats a length (mm) in the display unit, and reads one typed in it (null for text that is not a length). */
   format(mm: number): string;
   parse(text: string): number | null;

@@ -1,5 +1,5 @@
 import { textureInfo } from '../../textures/catalogue';
-import { freeName } from '../../textures/imageFile';
+import { freeName, parseImageDataUrl } from '../../textures/imageFile';
 import type { Entities } from '../Entities';
 import { type ImageTexture, type Material, type Texture, isPatternTexture } from '../Material';
 
@@ -66,6 +66,16 @@ export function addImageMaterial(entities: Entities, spec: ImageMaterialSpec): s
   if (spec.average !== undefined) texture.average = spec.average;
   entities.updateMaterial(material.id, { texture });
   return material.id;
+}
+
+/**
+ * Whether a texture can be kept in My Textures: one that can be shown, a library pattern this version
+ * has or a picture held as a PNG, JPEG or WebP data URL that is valid. A plain colour, a pattern this
+ * version lacks and a picture that cannot be read are not.
+ */
+export function canSaveTexture(texture: Texture | undefined): texture is Texture {
+  if (!texture) return false;
+  return isPatternTexture(texture) ? textureInfo(texture.pattern) !== undefined : parseImageDataUrl(texture.image) !== null;
 }
 
 /** What a material looks like: its colour, opacity and texture. The name and id are not part of it. */

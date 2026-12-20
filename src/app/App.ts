@@ -27,6 +27,7 @@ import { PaintState } from './PaintState';
 import { deselect } from './deselect';
 import { createImageCodec } from '../render/imageCodec';
 import { materialsHost } from './materialsHost';
+import { type NameClash, SavedTextures } from './SavedTextures';
 import { ModifierBarVisibility } from './ModifierBarVisibility';
 import {
   componentIds,
@@ -1159,13 +1160,38 @@ export class App {
       assign: (id) => update(selectedNodes(), 'Set Tag', { tag: id }),
       canAssign: () => this.selection.groups.size + this.selection.instances.size > 0,
     });
+    const savedTextures = new SavedTextures(this.platform.savedTextures);
+    savedTextures.onChange(() => this.refreshPanels());
     const materials = new MaterialsPanel(
-      materialsHost(this.model, this.history, this.paint, this.units, {
-        platform: this.platform,
-        codec: createImageCodec(),
-        askImportOptions: (prompt) => importImageDialog(prompt),
-        message: messageDialog,
-      }),
+      materialsHost(
+        this.model,
+        this.history,
+        this.paint,
+        this.units,
+        {
+          platform: this.platform,
+          codec: createImageCodec(),
+          askImportOptions: (prompt) => importImageDialog(prompt),
+          message: messageDialog,
+        },
+        {
+          textures: savedTextures,
+          flash: (message) => this.statusBar.flash(message),
+          message: messageDialog,
+          confirm: (text) => confirmDialog(text),
+          askNameClash: async (name) =>
+            (await choiceDialog<NameClash>(
+              `My Textures already has a different texture named “${name}”. Replace it, or keep both?`,
+              [
+                { label: 'Cancel', value: 'cancel' },
+                { label: 'Replace', value: 'replace' },
+                { label: 'Keep both', value: 'keep', primary: true },
+              ],
+            )) ?? 'cancel',
+          // The checklist to choose from arrives with the Remove Textures… button; until then nothing is chosen.
+          chooseToRemove: async () => null,
+        },
+      ),
     );
     const styles = new StylesPanel({
       view: () => describeStyles(this.modelRenderer.style),

@@ -2,10 +2,16 @@ import type { History } from '../commands/History';
 import type { Model } from '../core/Model';
 import { ensureTextureMaterial, findTextureMaterial, materialEditError } from '../core/ops/textureMaterial';
 import type { MaterialsHost } from '../ui/panels/MaterialsPanel';
-import { listMaterials } from '../ui/panels/viewModels';
+import { listMaterials, listSavedTextures } from '../ui/panels/viewModels';
 import type { UnitSettings } from '../units/UnitSettings';
 import { type ImageImportDeps, importImageTexture } from './imageImport';
 import type { PaintState } from './PaintState';
+import {
+  type SavedTextureDeps,
+  chooseSavedTexture,
+  removeSavedTextures,
+  saveMaterialToMyTextures,
+} from './savedTextureFlows';
 
 /**
  * What the Materials panel does to the model: every change is one undo step, and the material it
@@ -17,6 +23,7 @@ export function materialsHost(
   paint: PaintState,
   units: Pick<UnitSettings, 'format' | 'parse'>,
   images: ImageImportDeps,
+  saved: SavedTextureDeps,
 ): MaterialsHost {
   return {
     format: (mm) => units.format(mm),
@@ -64,5 +71,10 @@ export function materialsHost(
       if (created) paint.current = created;
     },
     importImage: () => importImageTexture(model, history, paint, images),
+    savedTextures: () => listSavedTextures(saved.textures.list(), model.registry.materials.get(paint.current ?? '')),
+    loadSavedTextures: () => saved.textures.load(),
+    chooseSaved: (id) => chooseSavedTexture(history, paint, saved, id),
+    saveMaterial: (id) => saveMaterialToMyTextures(model, id, saved),
+    removeSaved: () => removeSavedTextures(saved),
   };
 }

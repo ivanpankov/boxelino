@@ -3,6 +3,7 @@ import { History } from '../src/commands/History';
 import { Model } from '../src/core/Model';
 import {
   addImageMaterial,
+  canSaveTexture,
   ensureMaterialLike,
   ensureTextureMaterial,
   findTextureMaterial,
@@ -142,6 +143,21 @@ describe('texture materials', () => {
     expect(materialEditError({ texture: { width: Number.NaN, height: 100 } })).toMatch(/above zero/);
     expect(materialEditError({ texture: { width: 100, height: 0.5 } })).toBeNull();
     expect(materialEditError({})).toBeNull();
+  });
+});
+
+describe('what can be saved as a texture', () => {
+  it('a library pattern this version has, and a picture that is a valid data URL', () => {
+    expect(canSaveTexture({ pattern: 'oak', width: 1, height: 1 })).toBe(true);
+    expect(canSaveTexture({ image: 'data:image/jpeg;base64,AAAA', width: 1, height: 1 })).toBe(true);
+    expect(canSaveTexture({ image: 'data:image/png;base64,AAAA', width: 1, height: 1, turned: true })).toBe(true);
+  });
+
+  it('not a plain colour, a pattern this version lacks, or a picture that cannot be read', () => {
+    expect(canSaveTexture(undefined)).toBe(false);
+    expect(canSaveTexture({ pattern: 'herringbone-oak', width: 1, height: 1 })).toBe(false);
+    for (const image of ['https://example.com/a.png', 'data:image/svg+xml;base64,AAAA', 'data:image/png;base64,!!!', ''])
+      expect(canSaveTexture({ image, width: 1, height: 1 })).toBe(false);
   });
 });
 

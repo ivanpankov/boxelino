@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { materialsHost } from '../src/app/materialsHost';
 import { PaintState } from '../src/app/PaintState';
+import { type NameClash, type SavedEntry, SavedTextures } from '../src/app/SavedTextures';
 import { History } from '../src/commands/History';
 import { Model } from '../src/core/Model';
+import { addImageMaterial } from '../src/core/ops/textureMaterial';
 import { MemoryPlatform } from '../src/io/platform/MemoryPlatform';
 import type { DecodedImage, ImageCodec } from '../src/render/imageCodec';
 import { textureInfo } from '../src/textures/catalogue';
@@ -25,20 +27,70 @@ const fakeCodec = (): ImageCodec & { decoded: number } => {
   return codec;
 };
 
-const setup = () => {
+let sessions = 0;
+/** A clock that only moves forward, shared by every session, as the real one is. */
+let clock = 1000;
+const setup = (platform = new MemoryPlatform()) => {
   const model = new Model();
   const history = new History(model);
   const paint = new PaintState();
-  const platform = new MemoryPlatform();
   const codec = fakeCodec();
   const messages: string[] = [];
-  const host = materialsHost(model, history, paint, new UnitSettings(), {
-    platform,
-    codec,
-    askImportOptions: async () => ({ seamless: null }),
-    message: async (text) => void messages.push(text),
+  // My Textures: the real collection over the memory platform, with the questions answered from here.
+  // Ids differ between sessions on one platform, as real (random) ones do.
+  const session = ++sessions;
+  let ids = 0;
+  const textures = new SavedTextures(platform.savedTextures, { now: () => ++clock, newId: () => `s${session}-t${++ids}` });
+  const flashes: string[] = [];
+  const saved = {
+    /** What the person answers: the name clash, the confirmation, and the ids ticked (null: cancelled). */
+    answers: { clash: 'keep' as NameClash, confirm: true, remove: null as string[] | null },
+    /** What was asked, in order. */
+    asked: { clash: [] as string[], confirm: [] as string[], remove: [] as SavedEntry[][] },
+  };
+  const host = materialsHost(
+    model,
+    history,
+    paint,
+    new UnitSettings(),
+    {
+      platform,
+      codec,
+      askImportOptions: async () => ({ seamless: null }),
+      message: async (text) => void messages.push(text),
+    },
+    {
+      textures,
+      flash: (text) => void flashes.push(text),
+      message: async (text) => void messages.push(text),
+      confirm: async (text) => {
+        saved.asked.confirm.push(text);
+        return saved.answers.confirm;
+      },
+      askNameClash: async (name) => {
+        saved.asked.clash.push(name);
+        return saved.answers.clash;
+      },
+      chooseToRemove: async (entries) => {
+        saved.asked.remove.push([...entries]);
+        return saved.answers.remove;
+      },
+    },
+  );
+  return { model, history, paint, platform, codec, messages, flashes, textures, saved, host };
+};
+
+/** A model's material with a picture, as an import makes one (one undo step). */
+const addPicture = (
+  { history }: { history: History },
+  name = 'cladding',
+  width = 1000,
+): string => {
+  let id = '';
+  history.run('Import Texture', (entities) => {
+    id = addImageMaterial(entities, { name, image: 'data:image/jpeg;base64,AAAA', width, height: 500, average: '#646464' });
   });
-  return { model, history, paint, platform, codec, messages, host };
+  return id;
 };
 
 /** The first bytes of a PNG that says it is 4000 x 2000 px. */
@@ -232,5 +284,288 @@ describe('Materials panel host: textures', () => {
     expect(copy.texture).toMatchObject({ pattern: 'oak' });
     expect(model.registry.materials.get(copy.id)!.texture).toEqual(model.registry.materials.get(id)!.texture);
     expect(model.registry.materials.get(copy.id)!.texture).not.toBe(model.registry.materials.get(id)!.texture);
+  });
+});
+
+describe('Materials panel host: My Textures', () => {
+  const PICTURE = 'data:image/jpeg;base64,AAAA';
+
+  describe('saving', () => {
+    it('stores the size just edited, and leaves the model, the undo history and the unsaved marker alone', async () => {
+      const world = setup();
+      const { model, history, host, textures, flashes, platform } = world;
+      const id = addPicture(world);
+      expect(host.update(id, { texture: { image: PICTURE, width: 2400, height: 1200, average: '#646464' } })).toBeNull();
+      const before = {
+        position: history.position,
+        undo: history.undoLabel,
+        canRedo: history.canRedo,
+        count: model.registry.materials.size,
+        material: structuredClone(model.registry.materials.get(id)),
+      };
+
+      await host.saveMaterial(id);
+
+      expect(textures.list().map((e) => e.material)).toEqual([
+        { name: 'cladding', color: '#ffffff', opacity: 1, texture: { image: PICTURE, width: 2400, height: 1200, average: '#646464' } },
+      ]);
+      expect(platform.textures.size).toBe(1);
+      expect(flashes).toEqual(['Saved “cladding” to My Textures.']);
+      expect(history.position).toBe(before.position); // the document's unsaved marker follows this
+      expect(history.undoLabel).toBe(before.undo);
+      expect(history.canRedo).toBe(before.canRedo);
+      expect(model.registry.materials.size).toBe(before.count);
+      expect(model.registry.materials.get(id)).toEqual(before.material);
+    });
+
+    it('keeps the width it was saved with when the material is edited afterwards', async () => {
+      const world = setup();
+      const id = addPicture(world, 'cladding', 1000);
+      await world.host.saveMaterial(id);
+      world.host.update(id, { texture: { image: PICTURE, width: 5000, height: 500 } });
+      expect(world.textures.list()[0]!.material.texture).toMatchObject({ width: 1000 });
+    });
+
+    it('says a texture is already there when the same one is saved again', async () => {
+      const world = setup();
+      const id = addPicture(world);
+      await world.host.saveMaterial(id);
+      await world.host.saveMaterial(id);
+      expect(world.textures.list()).toHaveLength(1);
+      expect(world.platform.textures.size).toBe(1);
+      expect(world.flashes).toEqual(['Saved “cladding” to My Textures.', '“cladding” is already in My Textures.']);
+      expect(world.saved.asked.clash).toEqual([]);
+    });
+
+    it('saves a library texture with its colour, opacity and turn', async () => {
+      const { host, textures } = setup();
+      host.chooseTexture('oak');
+      const oak = host.materials(false).find((m) => m.name === 'Oak')!;
+      host.update(oak.id, { color: '#553311', opacity: 0.8 });
+      host.update(oak.id, { texture: { pattern: 'oak', width: 1400, height: 1000, turned: true } });
+      await host.saveMaterial(oak.id);
+      expect(textures.list().map((e) => e.material)).toEqual([
+        { name: 'Oak', color: '#553311', opacity: 0.8, texture: { pattern: 'oak', width: 1400, height: 1000, turned: true } },
+      ]);
+    });
+
+    it('does nothing for a plain colour, a pattern this version lacks, or a picture that cannot be read', async () => {
+      const world = setup();
+      const { model, history, host, flashes, messages, platform } = world;
+      let future = '';
+      let broken = '';
+      history.run('Add', (e) => {
+        future = e.addMaterial('Future', '#ffffff').id;
+        e.updateMaterial(future, { texture: { pattern: 'herringbone-oak', width: 1, height: 1 } });
+        broken = e.addMaterial('Broken', '#ffffff').id;
+        e.updateMaterial(broken, { texture: { image: 'https://example.com/a.png', width: 1, height: 1 } });
+      });
+      const plain = [...model.registry.materials.values()].find((m) => !m.texture)!.id;
+      for (const id of [plain, future, broken, 'm999']) await host.saveMaterial(id);
+      expect(platform.textures.size).toBe(0);
+      expect(flashes).toEqual([]);
+      expect(messages).toEqual([]);
+    });
+
+    it('asks what to do when another saved texture has the name: Replace puts the new one in its place', async () => {
+      const world = setup();
+      const { host, textures, saved, flashes } = world;
+      await host.saveMaterial(addPicture(world, 'bricks', 1000));
+      await host.saveMaterial(addPicture(world, 'stone', 1000));
+      saved.answers.clash = 'replace';
+      await host.saveMaterial(addPicture(world, 'bricks', 2000));
+      expect(saved.asked.clash).toEqual(['bricks']);
+      expect(textures.list().map((e) => e.material.name)).toEqual(['bricks', 'stone']);
+      expect(textures.list()[0]!.material.texture).toMatchObject({ width: 2000 });
+      expect(flashes.at(-1)).toBe('Replaced “bricks” in My Textures.');
+    });
+
+    it('Keep both saves under a free number and leaves the material in the model named as it was', async () => {
+      const world = setup();
+      const { model, host, textures, saved, flashes } = world;
+      await host.saveMaterial(addPicture(world, 'bricks', 1000));
+      saved.answers.clash = 'keep';
+      const second = addPicture(world, 'bricks', 2000);
+      await host.saveMaterial(second);
+      expect(textures.list().map((e) => e.material.name)).toEqual(['bricks', 'bricks 2']);
+      expect(flashes.at(-1)).toBe('Saved “bricks 2” to My Textures.');
+      expect(model.registry.materials.get(second)!.name).toBe('bricks');
+    });
+
+    it('Cancel saves nothing and says nothing', async () => {
+      const world = setup();
+      const { host, textures, saved, flashes } = world;
+      await host.saveMaterial(addPicture(world, 'bricks', 1000));
+      saved.answers.clash = 'cancel';
+      await host.saveMaterial(addPicture(world, 'bricks', 2000));
+      expect(textures.list()).toHaveLength(1);
+      expect(flashes).toEqual(['Saved “bricks” to My Textures.']);
+    });
+
+    it('tells the person when storage refuses, and keeps nothing and changes nothing', async () => {
+      const world = setup();
+      const { model, history, host, platform, textures, flashes, messages } = world;
+      const id = addPicture(world);
+      const position = history.position;
+      platform.willFailTexture('write');
+      await host.saveMaterial(id);
+      expect(messages).toHaveLength(1);
+      expect(messages[0]).toMatch(/“cladding” could not be saved to My Textures/);
+      expect(textures.list()).toEqual([]);
+      expect(platform.textures.size).toBe(0);
+      expect(flashes).toEqual([]);
+      expect(history.position).toBe(position);
+      expect(model.registry.materials.get(id)!.name).toBe('cladding');
+    });
+  });
+
+  describe('choosing', () => {
+    /** A picture saved at 2.4 m in one session, and a new model in the next, with the list read. */
+    const nextSession = async () => {
+      const first = setup();
+      const id = addPicture(first);
+      first.host.update(id, { texture: { image: PICTURE, width: 2400, height: 1200, average: '#646464' } });
+      await first.host.saveMaterial(id);
+      const second = setup(first.platform);
+      expect(second.host.savedTextures()).toEqual([]); // not read yet
+      await second.host.loadSavedTextures();
+      return second;
+    };
+
+    it('adds the material to a new model as one undo step, makes it current, and reuses it the second time', async () => {
+      const { model, history, paint, host } = await nextSession();
+      const [listed] = host.savedTextures();
+      expect(listed).toMatchObject({ name: 'cladding', color: '#ffffff', opacity: 1, current: false });
+      expect(listed!.texture).toMatchObject({ kind: 'image', known: true, width: 2400, height: 1200 });
+      const count = model.registry.materials.size;
+
+      host.chooseSaved(listed!.id);
+      expect(model.registry.materials.size).toBe(count + 1);
+      const made = model.registry.materials.get(paint.current!)!;
+      expect(made).toMatchObject({ name: 'cladding', color: '#ffffff', opacity: 1 });
+      expect(made.texture).toEqual({ image: PICTURE, width: 2400, height: 1200, average: '#646464' });
+      expect(history.undoLabel).toBe('Add Texture Material');
+      expect(host.savedTextures()[0]!.current).toBe(true);
+
+      host.chooseSaved(listed!.id); // again: nothing is added
+      expect(model.registry.materials.size).toBe(count + 1);
+      expect(paint.current).toBe(made.id);
+      history.undo(); // so the one step is the add
+      expect(model.registry.materials.size).toBe(count);
+      expect(history.canUndo).toBe(false);
+    });
+
+    it('gives a name the model already has a number, and then finds that material again', async () => {
+      const world = await nextSession();
+      const { model, history, paint, host } = world;
+      history.run('Add', (e) => void e.addMaterial('cladding', '#112233')); // another material with the name
+      const id = host.savedTextures()[0]!.id;
+      host.chooseSaved(id);
+      expect(model.registry.materials.get(paint.current!)!.name).toBe('cladding 2');
+      const count = model.registry.materials.size;
+      host.chooseSaved(id);
+      expect(model.registry.materials.size).toBe(count);
+    });
+
+    it('says so, and changes nothing, when the texture has gone since the list was read', async () => {
+      const { model, history, paint, host, flashes } = await nextSession();
+      const count = model.registry.materials.size;
+      host.chooseSaved('gone');
+      expect(flashes).toEqual(['That texture is no longer in My Textures.']);
+      expect(model.registry.materials.size).toBe(count);
+      expect(history.canUndo).toBe(false);
+      expect(paint.current).toBeUndefined();
+    });
+
+    it('lists what is saved in the order it was saved', async () => {
+      const world = setup();
+      for (const name of ['c', 'a', 'b']) await world.host.saveMaterial(addPicture(world, name));
+      expect(world.host.savedTextures().map((t) => t.name)).toEqual(['c', 'a', 'b']);
+    });
+  });
+
+  describe('removing', () => {
+    /** Two textures saved, and the model that uses both. */
+    const withTwoSaved = async () => {
+      const world = setup();
+      const a = addPicture(world, 'a');
+      const b = addPicture(world, 'b');
+      await world.host.saveMaterial(a);
+      await world.host.saveMaterial(b);
+      world.flashes.length = 0;
+      return { ...world, a, b, ids: world.textures.list().map((e) => e.id) };
+    };
+
+    it('removes the ticked ones after a confirmation naming how many, and leaves the model alone', async () => {
+      const { model, history, host, saved, textures, platform, flashes, ids, a, b } = await withTwoSaved();
+      const before = { position: history.position, count: model.registry.materials.size, a: structuredClone(model.registry.materials.get(a)), b: structuredClone(model.registry.materials.get(b)) };
+      saved.answers.remove = [ids[0]!];
+      await host.removeSaved();
+      expect(saved.asked.remove[0]!.map((e) => e.material.name)).toEqual(['a', 'b']); // what the person chooses from
+      expect(saved.asked.confirm).toEqual(['Remove 1 texture from My Textures? Models that use it keep their own copy.']);
+      expect(textures.list().map((e) => e.material.name)).toEqual(['b']);
+      expect([...platform.textures.keys()]).toEqual([ids[1]]);
+      expect(flashes).toEqual(['Removed 1 texture from My Textures.']);
+      expect(history.position).toBe(before.position);
+      expect(model.registry.materials.size).toBe(before.count);
+      expect(model.registry.materials.get(a)).toEqual(before.a);
+      expect(model.registry.materials.get(b)).toEqual(before.b);
+    });
+
+    it('says how many for several', async () => {
+      const { host, saved, textures, flashes, ids } = await withTwoSaved();
+      saved.answers.remove = ids;
+      await host.removeSaved();
+      expect(saved.asked.confirm).toEqual(['Remove 2 textures from My Textures? Models that use them keep their own copy.']);
+      expect(textures.list()).toEqual([]);
+      expect(flashes).toEqual(['Removed 2 textures from My Textures.']);
+    });
+
+    it('removes nothing when the person answers No', async () => {
+      const { host, saved, textures, flashes, ids } = await withTwoSaved();
+      saved.answers.remove = ids;
+      saved.answers.confirm = false;
+      await host.removeSaved();
+      expect(saved.asked.confirm).toHaveLength(1);
+      expect(textures.list()).toHaveLength(2);
+      expect(flashes).toEqual([]);
+    });
+
+    it('asks nothing more when the list is cancelled or nothing is ticked', async () => {
+      const { host, saved, textures, ids } = await withTwoSaved();
+      saved.answers.remove = null;
+      await host.removeSaved();
+      saved.answers.remove = [];
+      await host.removeSaved();
+      saved.answers.remove = ['not-in-the-list']; // an id the person was never offered
+      await host.removeSaved();
+      expect(saved.asked.confirm).toEqual([]);
+      expect(textures.list().map((e) => e.id)).toEqual(ids);
+    });
+
+    it('does not open the list when nothing is saved', async () => {
+      const { host, saved } = setup();
+      await host.removeSaved();
+      expect(saved.asked.remove).toEqual([]);
+    });
+
+    it('reads storage first, so a texture saved in another tab can be chosen too', async () => {
+      const { host, saved, platform } = await withTwoSaved();
+      const other = setup(platform);
+      await other.host.saveMaterial(addPicture(other, 'from another tab'));
+      saved.answers.remove = null;
+      await host.removeSaved();
+      expect(saved.asked.remove[0]!.map((e) => e.material.name)).toEqual(['a', 'b', 'from another tab']);
+    });
+
+    it('keeps one that cannot be removed, removes the rest, and says how many stayed', async () => {
+      const { host, saved, textures, platform, flashes, messages, ids } = await withTwoSaved();
+      saved.answers.remove = ids;
+      platform.willFailTexture('remove'); // the first one
+      await host.removeSaved();
+      expect(textures.list().map((e) => e.id)).toEqual([ids[0]]);
+      expect(flashes).toEqual(['Removed 1 texture from My Textures.']);
+      expect(messages).toEqual(['1 texture could not be removed from My Textures. Nothing else was changed.']);
+    });
   });
 });

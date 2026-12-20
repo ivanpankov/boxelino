@@ -3,8 +3,10 @@ import { ISSUES_URL, SUPPORT_EMAIL, WEBSITE_URL } from '../../app/contact';
 import type { EntitySet } from '../../app/EntitySet';
 import type { Entities } from '../../core/Entities';
 import type { Model } from '../../core/Model';
-import { type Texture, isPatternTexture } from '../../core/Material';
+import { type Material, type Texture, isPatternTexture } from '../../core/Material';
 import { faceArea } from '../../core/ops/query';
+import { sameLook } from '../../core/ops/textureMaterial';
+import type { SavedMaterial } from '../../io/savedTextureFormat';
 import { STYLE_KEYS, STYLE_LABELS, STYLE_PRESETS, type Style, presetOf } from '../../render/Style';
 import { type Sun, sunAngles } from '../../render/sun';
 import { textureInfo } from '../../textures/catalogue';
@@ -458,6 +460,32 @@ export interface MaterialInfo {
   uses: number;
   current: boolean;
   texture?: MaterialTextureInfo;
+}
+
+/** A texture in My Textures, as the panel's swatches show it. */
+export interface SavedTextureInfo {
+  id: string;
+  name: string;
+  color: string;
+  opacity: number;
+  texture: MaterialTextureInfo;
+  /** It looks like the current material: the same texture, size, turn, colour and opacity. */
+  current: boolean;
+}
+
+/** The saved textures, in the order given, each marked when it looks like the current material. */
+export function listSavedTextures(
+  entries: readonly { id: string; material: SavedMaterial }[],
+  current: Material | undefined,
+): SavedTextureInfo[] {
+  return entries.map(({ id, material }) => ({
+    id,
+    name: material.name,
+    color: material.color,
+    opacity: material.opacity,
+    texture: describeTexture(material.texture),
+    current: current?.texture !== undefined && sameLook(material, current),
+  }));
 }
 
 /** The texture of a material, described for the panel. */
