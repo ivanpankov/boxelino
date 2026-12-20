@@ -163,6 +163,33 @@ function object(value: unknown, path: string): Data {
   return value as Data;
 }
 
+/**
+ * Checks what a material is apart from its id: name, colour, opacity and, when it has one, its
+ * texture. Throws a `FormatError` that says where (`at` is the material's path, such as
+ * `materials[3]`) and why. A `.boxe` file's materials and a saved texture are held to these rules alike.
+ */
+export function checkMaterial(material: Record<string, unknown>, at: string): void {
+  if (typeof material.name !== 'string') fail(`${at}.name`, 'expected text');
+  if (typeof material.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(material.color))
+    fail(`${at}.color`, 'expected a colour like #aabbcc');
+  const opacity = num(material.opacity, `${at}.opacity`);
+  if (opacity <= 0 || opacity > 1) fail(`${at}.opacity`, 'expected a number above 0 and up to 1');
+  if (material.texture !== undefined) {
+    const textureAt = `${at}.texture`;
+    const texture = object(material.texture, textureAt);
+    if ('pattern' in texture) {
+      if (typeof texture.pattern !== 'string' || !texture.pattern) fail(`${textureAt}.pattern`, 'expected a texture id');
+    } else {
+      if (typeof texture.image !== 'string') fail(`${textureAt}.image`, 'expected an image');
+      if (texture.average !== undefined && (typeof texture.average !== 'string' || !/^#[0-9a-f]{6}$/i.test(texture.average)))
+        fail(`${textureAt}.average`, 'expected a #rrggbb colour');
+    }
+    if (texture.turned !== undefined && texture.turned !== true) fail(`${textureAt}.turned`, 'expected true');
+    if (num(texture.width, `${textureAt}.width`) <= 0 || num(texture.height, `${textureAt}.height`) <= 0)
+      fail(textureAt, 'expected a positive size');
+  }
+}
+
 function array(value: unknown, path: string, optional = false): unknown[] {
   if (value === undefined && optional) return [];
   if (!Array.isArray(value)) return fail(path, 'expected a list');
@@ -308,25 +335,7 @@ function loadModel(data: Data, model: Model): { id: number; name: string; entiti
     if (typeof material.id !== 'string' || !material.id) fail(`materials[${i}].id`, 'expected an id');
     if (materialIds.has(material.id)) fail(`materials[${i}].id`, `duplicate id ${material.id}`);
     materialIds.add(material.id);
-    if (typeof material.name !== 'string') fail(`materials[${i}].name`, 'expected text');
-    if (typeof material.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(material.color))
-      fail(`materials[${i}].color`, 'expected a colour like #aabbcc');
-    const opacity = num(material.opacity, `materials[${i}].opacity`);
-    if (opacity <= 0 || opacity > 1) fail(`materials[${i}].opacity`, 'expected a number above 0 and up to 1');
-    if (material.texture !== undefined) {
-      const at = `materials[${i}].texture`;
-      const texture = object(material.texture, at);
-      if ('pattern' in texture) {
-        if (typeof texture.pattern !== 'string' || !texture.pattern) fail(`${at}.pattern`, 'expected a texture id');
-      } else {
-        if (typeof texture.image !== 'string') fail(`${at}.image`, 'expected an image');
-        if (texture.average !== undefined && (typeof texture.average !== 'string' || !/^#[0-9a-f]{6}$/i.test(texture.average)))
-          fail(`${at}.average`, 'expected a #rrggbb colour');
-      }
-      if (texture.turned !== undefined && texture.turned !== true) fail(`${at}.turned`, 'expected true');
-      if (num(texture.width, `${at}.width`) <= 0 || num(texture.height, `${at}.height`) <= 0)
-        fail(at, 'expected a positive size');
-    }
+    checkMaterial(material, `materials[${i}]`);
   }
 
   // Which definitions each container uses, to reject components that contain themselves.

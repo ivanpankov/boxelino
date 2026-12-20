@@ -1,6 +1,7 @@
 import { textureInfo } from '../../textures/catalogue';
+import { freeName } from '../../textures/imageFile';
 import type { Entities } from '../Entities';
-import { type ImageTexture, type Material, isPatternTexture } from '../Material';
+import { type ImageTexture, type Material, type Texture, isPatternTexture } from '../Material';
 
 /** The colour of a material made for a library texture: white leaves the texture as it is. */
 export const TEXTURE_TINT = '#ffffff';
@@ -64,6 +65,42 @@ export function addImageMaterial(entities: Entities, spec: ImageMaterialSpec): s
   const texture: ImageTexture = { image: spec.image, width: spec.width, height: spec.height };
   if (spec.average !== undefined) texture.average = spec.average;
   entities.updateMaterial(material.id, { texture });
+  return material.id;
+}
+
+/** What a material looks like: its colour, opacity and texture. The name and id are not part of it. */
+export type MaterialLook = Pick<Material, 'color' | 'opacity'> & { texture?: Texture };
+
+function sameTexture(a: Texture | undefined, b: Texture | undefined): boolean {
+  if (!a || !b) return a === b;
+  if (a.width !== b.width || a.height !== b.height || (a.turned === true) !== (b.turned === true)) return false;
+  if (isPatternTexture(a) || isPatternTexture(b)) return isPatternTexture(a) && isPatternTexture(b) && a.pattern === b.pattern;
+  // The average colour follows from the picture, so it is not compared; the cheap test of length first.
+  return a.image.length === b.image.length && a.image === b.image;
+}
+
+/**
+ * Whether two materials look the same: the same texture (pattern or picture, size and turn), colour
+ * (case aside) and opacity. The name is left out, so a copy added under another name is still found.
+ */
+export function sameLook(a: MaterialLook, b: MaterialLook): boolean {
+  return a.opacity === b.opacity && a.color.toLowerCase() === b.color.toLowerCase() && sameTexture(a.texture, b.texture);
+}
+
+/** A material to be added to a model: its name and look. */
+export type MaterialSpec = MaterialLook & { name: string };
+
+/**
+ * The id of the model's material that looks like `spec`, whatever it is named, adding one when there is
+ * none: named as `spec` is, or when the model has that name, with the lowest free number after it. The
+ * texture is copied, so the model and `spec` share no object. Adding is the only change, so inside one
+ * `history.run` it is one undo step.
+ */
+export function ensureMaterialLike(entities: Entities, spec: MaterialSpec): string {
+  const materials = entities.registry.materials;
+  for (const material of materials.values()) if (sameLook(material, spec)) return material.id;
+  const material = entities.addMaterial(freeName(spec.name, [...materials.values()].map((m) => m.name)), spec.color, spec.opacity);
+  if (spec.texture) entities.updateMaterial(material.id, { texture: structuredClone(spec.texture) });
   return material.id;
 }
 

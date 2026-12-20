@@ -3,9 +3,11 @@ import { History } from '../src/commands/History';
 import { Model } from '../src/core/Model';
 import {
   addImageMaterial,
+  ensureMaterialLike,
   ensureTextureMaterial,
   findTextureMaterial,
   materialEditError,
+  sameLook,
 } from '../src/core/ops/textureMaterial';
 import { textureInfo } from '../src/textures/catalogue';
 
@@ -140,5 +142,146 @@ describe('texture materials', () => {
     expect(materialEditError({ texture: { width: Number.NaN, height: 100 } })).toMatch(/above zero/);
     expect(materialEditError({ texture: { width: 100, height: 0.5 } })).toBeNull();
     expect(materialEditError({})).toBeNull();
+  });
+});
+
+describe('materials that look alike', () => {
+  const PICTURE = { image: 'data:image/jpeg;base64,AAAA', width: 2400, height: 1200, average: '#aa5533' };
+  const SPEC = { name: 'cladding', color: '#ffffff', opacity: 1, texture: PICTURE };
+
+  it('compares colour, opacity and the whole texture, but not the name or the average colour', () => {
+    const look = { color: '#FFFFFF', opacity: 1, texture: PICTURE };
+    expect(sameLook(look, SPEC)).toBe(true); // colour case does not matter
+    expect(sameLook({ ...look, texture: { ...PICTURE, average: undefined } }, SPEC)).toBe(true);
+    expect(sameLook({ ...look, color: '#fffffe' }, SPEC)).toBe(false);
+    expect(sameLook({ ...look, opacity: 0.5 }, SPEC)).toBe(false);
+    expect(sameLook({ ...look, texture: { ...PICTURE, width: 2401 } }, SPEC)).toBe(false);
+    expect(sameLook({ ...look, texture: { ...PICTURE, height: 1 } }, SPEC)).toBe(false);
+    expect(sameLook({ ...look, texture: { ...PICTURE, turned: true } }, SPEC)).toBe(false);
+    expect(sameLook({ ...look, texture: { ...PICTURE, image: 'data:image/jpeg;base64,AAAB' } }, SPEC)).toBe(false);
+    expect(sameLook({ ...look, texture: { ...PICTURE, image: 'data:image/jpeg;base64,AAAAAAAA' } }, SPEC)).toBe(false);
+    expect(sameLook({ ...look, texture: undefined }, SPEC)).toBe(false);
+    expect(sameLook({ ...look, texture: undefined }, { ...SPEC, texture: undefined })).toBe(true);
+  });
+
+  it('never takes a pattern for a picture', () => {
+    const pattern = { color: '#ffffff', opacity: 1, texture: { pattern: 'oak', width: 2400, height: 1200 } };
+    expect(sameLook(pattern, SPEC)).toBe(false);
+    expect(sameLook(SPEC, pattern)).toBe(false);
+    expect(sameLook(pattern, { ...pattern, texture: { pattern: 'walnut', width: 2400, height: 1200 } })).toBe(false);
+  });
+
+  it('adds the material in one undo step, as it was saved, and reuses it the second time', () => {
+    const { model, history } = setup();
+    const count = model.registry.materials.size;
+    let id = '';
+    history.run('Choose', (e) => {
+      id = ensureMaterialLike(e, SPEC);
+    });
+    expect(model.registry.materials.get(id)).toEqual({ id, name: 'cladding', color: '#ffffff', opacity: 1, texture: PICTURE });
+    expect(model.registry.materials.size).toBe(count + 1);
+    let again = '';
+    history.run('Choose', (e) => {
+      again = ensureMaterialLike(e, SPEC);
+    });
+    expect(again).toBe(id);
+    expect(model.registry.materials.size).toBe(count + 1);
+    history.undo(); // the second run changed nothing, so this undoes the add
+    expect(model.registry.materials.size).toBe(count);
+  });
+
+  it('reuses a material that looks the same under another name, and one with no average colour', () => {
+    const { model, history } = setup();
+    let first = '';
+    history.run('Import', (e) => {
+      first = addImageMaterial(e, { name: 'my photo', image: PICTURE.image, width: 2400, height: 1200 });
+    });
+    const count = model.registry.materials.size;
+    let id = '';
+    history.run('Choose', (e) => {
+      id = ensureMaterialLike(e, SPEC);
+    });
+    expect(id).toBe(first);
+    expect(model.registry.materials.size).toBe(count);
+  });
+
+  it('does not reuse one with another size, turn, colour or opacity', () => {
+    const { history } = setup();
+    let first = '';
+    history.run('Choose', (e) => {
+      first = ensureMaterialLike(e, SPEC);
+    });
+    const others = [
+      { ...SPEC, texture: { ...PICTURE, width: 1200 } },
+      { ...SPEC, texture: { ...PICTURE, turned: true as const } },
+      { ...SPEC, color: '#553311' },
+      { ...SPEC, opacity: 0.5 },
+    ];
+    for (const other of others) {
+      let id = '';
+      history.run('Choose', (e) => {
+        id = ensureMaterialLike(e, other);
+      });
+      expect(id).not.toBe(first);
+    }
+  });
+
+  it('gives a name the model already has the lowest free number, and then finds that one again', () => {
+    const { model, history } = setup();
+    let taken = '';
+    history.run('Add', (e) => {
+      taken = e.addMaterial('cladding', '#112233').id; // a different material with the name
+    });
+    let first = '';
+    history.run('Choose', (e) => {
+      first = ensureMaterialLike(e, SPEC);
+    });
+    expect(first).not.toBe(taken);
+    expect(model.registry.materials.get(first)!.name).toBe('cladding 2');
+    expect(model.registry.materials.get(taken)!.name).toBe('cladding');
+    const count = model.registry.materials.size;
+    let second = '';
+    history.run('Choose', (e) => {
+      second = ensureMaterialLike(e, SPEC);
+    });
+    expect(second).toBe(first);
+    expect(model.registry.materials.size).toBe(count);
+    // Another look with the same name gets the next number.
+    let third = '';
+    history.run('Choose', (e) => {
+      third = ensureMaterialLike(e, { ...SPEC, color: '#445566' });
+    });
+    expect(model.registry.materials.get(third)!.name).toBe('cladding 3');
+  });
+
+  it('adds a plain colour too, and a pattern this version does not have', () => {
+    const { model, history } = setup();
+    let red = '';
+    let future = '';
+    history.run('Choose', (e) => {
+      red = ensureMaterialLike(e, { name: 'Signal', color: '#cc0000', opacity: 1 });
+      future = ensureMaterialLike(e, {
+        name: 'Herringbone',
+        color: '#ffffff',
+        opacity: 1,
+        texture: { pattern: 'herringbone-oak', width: 600, height: 600 },
+      });
+    });
+    expect(model.registry.materials.get(red)!.texture).toBeUndefined();
+    expect(model.registry.materials.get(future)!.texture).toEqual({ pattern: 'herringbone-oak', width: 600, height: 600 });
+  });
+
+  it('copies the texture, so editing the model leaves the source as it was', () => {
+    const { model, history } = setup();
+    const source = { name: 'cladding', color: '#ffffff', opacity: 1, texture: { ...PICTURE } };
+    let id = '';
+    history.run('Choose', (e) => {
+      id = ensureMaterialLike(e, source);
+    });
+    const held = model.registry.materials.get(id)!.texture!;
+    expect(held).not.toBe(source.texture);
+    held.width = 1; // an edit made straight on the model's object
+    history.run('Edit', (e) => e.updateMaterial(id, { texture: { ...held, height: 2 } }));
+    expect(source.texture).toEqual(PICTURE);
   });
 });
