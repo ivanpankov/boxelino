@@ -34,6 +34,10 @@ The panel (**View → Materials**) shows the materials as swatches.
   **Opacity**. While they show, choosing another swatch shows its properties. Double-clicking a
   swatch chooses it and shows its properties in one go. A material that is not fully opaque lets you
   see through.
+- Choosing a colour shows it at once, on the swatch and on everything painted with the material, while
+  the colour picker is open. Closing the picker keeps the last colour as one undo step, however many
+  you tried. `Esc` brings back the colour you started with and adds no step. A swatch shows a new
+  colour, name or opacity as soon as it is set.
 - **New** and **Copy** add a material. **Delete** removes the chosen one, and takes it off
   everything that used it (undo brings it back).
 - **In model** shows only the materials in use.
@@ -48,8 +52,10 @@ paint with it as with any material. Choosing is one undo step.
 
 - A textured material's swatch shows the texture. Its **Properties** add **Width** and **Height**,
   the size of one repeat in your display unit, and **Turn 90°**. A size must be above zero.
-- The material's **Colour** tints the texture: white shows it as it is, another colour darkens or
-  colours it. **Opacity** works as for any material.
+- The material's colour tints the texture, so its field is named **Tint**: white shows the texture as
+  it is, and another colour darkens or colours it. A tint can only darken or shift the texture, never
+  lighten it, so blue on an orange wood gives a grey. The model follows the colour picker while you
+  choose. **Opacity** works as for any material.
 - The pattern is laid out on the model, not on each face: faces in one plane line up, a floor
   follows the red and green axes, and on a wall or a roof the pattern runs along the face with its
   up direction pointing up the slope. A group you move or copy takes its pattern with it.
@@ -78,7 +84,7 @@ file Boxelino cannot read or that is too large is refused with a message.
   side and saved as a JPEG: expect about 100 to 300 KB for a photograph. A photo that was taken
   sideways is turned upright, and everything else the file held, such as where it was taken, is
   dropped.
-- Transparent parts of a picture become white, so the material's **Colour** shows through them: a
+- Transparent parts of a picture become white, so the material's **Tint** shows through them: a
   black logo on a transparent background, on a blue material, shows black on blue. Faces do not
   become see-through because of a picture; only **Opacity** does that.
 - The top of the picture points up the wall or up the slope of a roof, and towards green on a floor.

@@ -6,6 +6,12 @@ The version lives in `package.json` and is shown in Help → About. Newest first
 
 ## 1.7.0 - Unreleased
 
+- **A colour you choose now shows while the picker is open.** In a material's **Properties**, the model
+  and the swatch follow the colour as you move through the colour picker, for plain and textured
+  materials. Closing the picker keeps the last colour as one undo step, and `Esc` brings back the old
+  colour and adds no step. The field for a textured material is now named **Tint**, since the colour
+  multiplies the texture: white leaves it as it is, and a tint can darken or shift it but not lighten
+  it. Fixed: a swatch kept its old colour after you changed the colour, the opacity or the name.
 - **My Textures** keeps textures of your choice for use in any model, in the browser and in the desktop
   app. A textured material's **Properties** have **Save to My Textures**, which keeps a copy with its
   size, turn, colour and opacity; nothing is kept unless you press it. In the texture library, a **My
