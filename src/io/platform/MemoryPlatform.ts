@@ -7,6 +7,9 @@ import {
   type OpenOptions,
   type Platform,
   type Prefs,
+  type SavedTextureEntry,
+  type SavedTextureStore,
+  isSavedTextureId,
   pushRecent,
   toBytes,
 } from './Platform';
@@ -52,6 +55,36 @@ export class MemoryPlatform implements Platform {
       this.autosaved.delete(id);
     },
   };
+
+  /** Saved textures by id (a replaced one keeps its place). */
+  readonly textures = new Map<string, string>();
+  private textureFailures: ('write' | 'remove')[] = [];
+
+  /** The next `savedTextures.write` or `.remove` (as named) rejects, leaving what was stored as it was. */
+  willFailTexture(operation: 'write' | 'remove'): void {
+    this.textureFailures.push(operation);
+  }
+
+  readonly savedTextures: SavedTextureStore = {
+    list: async (): Promise<SavedTextureEntry[]> => [...this.textures].map(([id, text]) => ({ id, text })),
+    write: async (id, text) => {
+      this.checkTexture('write', id);
+      this.textures.set(id, text);
+    },
+    remove: async (id) => {
+      this.checkTexture('remove', id);
+      this.textures.delete(id);
+    },
+  };
+
+  private checkTexture(operation: 'write' | 'remove', id: string): void {
+    if (!isSavedTextureId(id)) throw new Error(`Not a texture id: ${id}`);
+    const at = this.textureFailures.indexOf(operation);
+    if (at >= 0) {
+      this.textureFailures.splice(at, 1);
+      throw new Error(`The texture could not be ${operation === 'write' ? 'saved' : 'removed'}.`);
+    }
+  }
 
   /** Creates a file and returns its ref, as if it was already on disk. */
   addFile(name: string, data: string | Uint8Array): FileRef {

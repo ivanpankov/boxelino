@@ -11,6 +11,7 @@ import {
   pushRecent,
   toBytes,
 } from './Platform';
+import { WebTextureStore } from './WebTextureStore';
 
 /** The parts of the File System Access API this file uses (they are not in the standard DOM typings). */
 interface FsaWritable {
@@ -67,13 +68,16 @@ export const localStoragePrefs: Prefs = {
 /**
  * The browser platform. Uses the File System Access API where there is one (so Save writes
  * back to the same file), and an `<input type=file>` and a download link where there is not.
- * File handles and the autosave live in IndexedDB, preferences in `localStorage`. Every
- * storage call tolerates being unavailable (private windows, blocked site data).
+ * File handles and the autosave live in IndexedDB, preferences in `localStorage`, and saved textures in
+ * an IndexedDB database of their own. Every storage call tolerates being unavailable (private windows,
+ * blocked site data); only a saved texture's write and removal report it.
  */
 export class WebPlatform implements Platform {
   private dbPromise: Promise<IDBDatabase> | null = null;
 
   readonly prefs: Prefs = localStoragePrefs;
+
+  readonly savedTextures = new WebTextureStore();
 
   readonly autosave = {
     list: async (): Promise<AutosaveEntry[]> => {

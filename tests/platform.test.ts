@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { MemoryPlatform } from '../src/io/platform/MemoryPlatform';
 import { createPlatform, inDesktop } from '../src/io/platform/select';
 import { WebPlatform } from '../src/io/platform/WebPlatform';
-import { MAX_RECENT, pushRecent, toBytes, toText } from '../src/io/platform/Platform';
+import { MAX_RECENT, isSavedTextureId, pushRecent, toBytes, toText } from '../src/io/platform/Platform';
 import { UnitSettings } from '../src/units/UnitSettings';
 import { Keymap, commandsFor } from '../src/input/Keymap';
 import { createTools } from '../src/tools/catalog';
@@ -72,6 +72,39 @@ describe('MemoryPlatform', () => {
     platform.willOpen(mesh);
     expect((await platform.openFile(FILTERS, { remember: false }))?.ref.name).toBe('chair.stl');
     expect((await platform.recentFiles()).map((r) => r.name)).toEqual(['house.boxe']);
+  });
+
+  it('keeps saved textures: lists, writes, replaces and removes them, and rejects what cannot be done', async () => {
+    const platform = new MemoryPlatform();
+    const store = platform.savedTextures;
+    expect(await store.list()).toEqual([]);
+    await store.write('a', 'one');
+    await store.write('b', 'two');
+    await store.write('a', 'one again'); // replaces its own text
+    expect(await store.list()).toEqual([
+      { id: 'a', text: 'one again' },
+      { id: 'b', text: 'two' },
+    ]);
+    await store.remove('a');
+    await store.remove('gone'); // nothing to remove: no error
+    expect(await store.list()).toEqual([{ id: 'b', text: 'two' }]);
+
+    // A write or removal that fails rejects, leaves what was stored, and fails only that once.
+    platform.willFailTexture('write');
+    await expect(store.write('b', 'changed')).rejects.toThrow(/could not be saved/);
+    expect(await store.list()).toEqual([{ id: 'b', text: 'two' }]);
+    await store.write('b', 'changed');
+    platform.willFailTexture('remove');
+    await expect(store.remove('b')).rejects.toThrow(/could not be removed/);
+    expect(await store.list()).toEqual([{ id: 'b', text: 'changed' }]);
+    await store.remove('b');
+    expect(await store.list()).toEqual([]);
+
+    // An id that is not safe as a file name is refused by every platform.
+    for (const id of ['', '../x', 'a/b', 'a b', 'a.json'])
+      await expect(store.write(id, 'x')).rejects.toThrow(/Not a texture id/);
+    expect(isSavedTextureId('0b0c7c7e-5d1e-4d0a-9c1a-2d7f3e4a5b6c')).toBe(true);
+    expect(isSavedTextureId('a_b-C9')).toBe(true);
   });
 
   it('stores an autosave, preferences, titles, exports and the close guard', async () => {

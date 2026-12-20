@@ -12,6 +12,9 @@ import {
   type OpenOptions,
   type Platform,
   type Prefs,
+  type SavedTextureEntry,
+  type SavedTextureStore,
+  isSavedTextureId,
   pushRecent,
   toBytes,
   toText,
@@ -21,14 +24,15 @@ import type { UpdateService } from './updates';
 
 const RECENT_FILE = 'recent.json';
 const AUTOSAVE_DIR = 'autosave';
+const TEXTURES_DIR = 'textures';
 const TEMP = '.tmp';
 /** How long the native menu waits after a change before it rebuilds, so a burst of changes rebuilds it once. */
 export const MENU_REBUILD_MS = 50;
 
 /**
  * The desktop platform. A `FileRef.id` is the file's absolute path, so Save writes back to it with no
- * dialog. The recent list and one autosave file per session live in the app data folder; preferences
- * stay in the webview's `localStorage`. Everything goes through a `DesktopHost`, the real one in
+ * dialog. The recent list, one autosave file per session and one file per saved texture live in the app
+ * data folder; preferences stay in the webview's `localStorage`. Everything goes through a `DesktopHost`, the real one in
  * `electronHost.ts`.
  */
 export class DesktopPlatform implements Platform {
@@ -166,6 +170,56 @@ export class DesktopPlatform implements Platform {
       }
     },
   };
+
+  // ----------------------------------------------------------- saved textures
+
+  /**
+   * One `textures/<id>.json` per texture, so a save rewrites one file and a damaged one costs only
+   * itself. Written as a temporary file and renamed, as the autosave is: an interrupted save leaves the
+   * old file whole. Unlike the autosave, a failure rejects.
+   */
+  readonly savedTextures: SavedTextureStore = {
+    list: async (): Promise<SavedTextureEntry[]> => {
+      try {
+        const dir = await this.dataPath(TEXTURES_DIR);
+        if (!(await this.host.exists(dir))) return [];
+        const entries: SavedTextureEntry[] = [];
+        for (const name of await this.host.readDir(dir)) {
+          if (!name.endsWith('.json')) continue; // a leftover temporary file from a crash mid-write
+          const id = name.slice(0, -'.json'.length);
+          if (!isSavedTextureId(id)) continue; // not one of ours, and `remove` would refuse it
+          try {
+            entries.push({ id, text: toText(await this.host.readFile(await this.host.join(dir, name))) });
+          } catch {
+            /* unreadable: skip it */
+          }
+        }
+        return entries;
+      } catch {
+        return [];
+      }
+    },
+    write: async (id, text) => {
+      const path = await this.texturePath(id);
+      await this.host.mkdir(await this.host.join(await this.appData(), TEXTURES_DIR));
+      try {
+        await this.host.writeFile(path + TEMP, toBytes(text));
+        await this.host.rename(path + TEMP, path);
+      } catch (error) {
+        await this.host.remove(path + TEMP).catch(() => {}); // the old file, if any, is untouched
+        throw error;
+      }
+    },
+    remove: async (id) => {
+      const path = await this.texturePath(id);
+      if (await this.host.exists(path)) await this.host.remove(path);
+    },
+  };
+
+  private async texturePath(id: string): Promise<string> {
+    if (!isSavedTextureId(id)) throw new Error(`Not a texture id: ${id}`);
+    return this.host.join(await this.appData(), TEXTURES_DIR, `${id}.json`);
+  }
 
   // ------------------------------------------------------------------- window
 

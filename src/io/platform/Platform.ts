@@ -55,6 +55,30 @@ export interface AutosaveEntry {
   file?: AutosaveFile;
 }
 
+/** One saved texture as the platform keeps it: an opaque text under an id. What the text holds is the app's business. */
+export interface SavedTextureEntry {
+  id: string;
+  text: string;
+}
+
+/**
+ * The textures a person has saved (My Textures), kept between sessions. Unlike the autosave, which tries
+ * again at the next change, a failed `write` or `remove` rejects, so the person can be told.
+ */
+export interface SavedTextureStore {
+  /** Every entry that can be read, in no particular order; empty when storage is unavailable. */
+  list(): Promise<SavedTextureEntry[]>;
+  /** Keeps `text` under `id`, replacing an earlier text. Rejects when it cannot, leaving the earlier text as it was. */
+  write(id: string, text: string): Promise<void>;
+  /** Removes `id`; nothing happens when there is no such entry. Rejects when it cannot. */
+  remove(id: string): Promise<void>;
+}
+
+/** What a saved texture's id may be: letters, digits, `_` and `-`, so it is safe as a file name. */
+export function isSavedTextureId(id: string): boolean {
+  return /^[A-Za-z0-9_-]+$/.test(id);
+}
+
 /** Small named strings that persist between sessions (the last-used unit, for example). Synchronous, because the app needs them at start-up. */
 export interface Prefs {
   get(key: string): string | null;
@@ -99,6 +123,8 @@ export interface Platform {
     write(entry: AutosaveEntry): Promise<void>;
     clear(id: string): Promise<void>;
   };
+  /** The textures the person saved to My Textures. */
+  savedTextures: SavedTextureStore;
   prefs: Prefs;
 
   setTitle(title: string): void;

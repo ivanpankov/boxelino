@@ -457,3 +457,83 @@ describe('DesktopPlatform theme', () => {
     expect(calls).toEqual(['light']);
   });
 });
+
+describe('DesktopPlatform saved textures', () => {
+  const path = (id: string) => `${DATA}/textures/${id}.json`;
+
+  it('keeps one file per texture in the app data folder, and replaces and removes them', async () => {
+    const { host, platform } = setup();
+    expect(await platform.savedTextures.list()).toEqual([]); // no folder yet
+    await platform.savedTextures.write('a', '{"n":1}');
+    await platform.savedTextures.write('b', '{"n":2}');
+    expect(host.text(path('a'))).toBe('{"n":1}');
+    expect([...host.files.keys()].filter((f) => f.includes('/textures/')).sort()).toEqual([path('a'), path('b')]);
+    expect((await platform.savedTextures.list()).sort((x, y) => x.id.localeCompare(y.id))).toEqual([
+      { id: 'a', text: '{"n":1}' },
+      { id: 'b', text: '{"n":2}' },
+    ]);
+
+    await platform.savedTextures.write('a', '{"n":3}'); // replaces its own file
+    expect(host.text(path('a'))).toBe('{"n":3}');
+    expect([...host.files.keys()].some((f) => f.endsWith('.tmp'))).toBe(false); // no temporary file stays
+
+    await platform.savedTextures.remove('a');
+    await platform.savedTextures.remove('gone'); // nothing to remove: no error
+    expect(host.files.has(path('a'))).toBe(false);
+    expect(await platform.savedTextures.list()).toEqual([{ id: 'b', text: '{"n":2}' }]);
+  });
+
+  it('skips a leftover temporary file, an unreadable file and a name that is not an id', async () => {
+    const { host, platform } = setup();
+    await platform.savedTextures.write('good', 'ok');
+    host.put(`${path('half')}.tmp`, 'cut o'); // a crash in the middle of a write
+    host.put(`${DATA}/textures/not an id.json`, 'x');
+    host.put(`${DATA}/textures/notes.txt`, 'x');
+    host.put(path('locked'), 'x');
+    const read = host.readFile.bind(host);
+    host.readFile = async (p) => {
+      if (p === path('locked')) throw new Error('not allowed');
+      return read(p);
+    };
+    expect(await platform.savedTextures.list()).toEqual([{ id: 'good', text: 'ok' }]);
+  });
+
+  it('rejects a write the host refuses, and leaves the earlier text and no temporary file', async () => {
+    const { host, platform } = setup();
+    await platform.savedTextures.write('a', 'old');
+    host.readOnly.add(`${path('a')}.tmp`);
+    await expect(platform.savedTextures.write('a', 'new')).rejects.toThrow(/not allowed/);
+    expect(host.text(path('a'))).toBe('old');
+    expect([...host.files.keys()].some((f) => f.endsWith('.tmp'))).toBe(false);
+  });
+
+  it('removes the temporary file when the rename fails, and keeps the earlier text', async () => {
+    const { host, platform } = setup();
+    await platform.savedTextures.write('a', 'old');
+    host.rename = async () => {
+      throw new Error('disk full');
+    };
+    await expect(platform.savedTextures.write('a', 'new')).rejects.toThrow(/disk full/);
+    expect(host.text(path('a'))).toBe('old');
+    expect([...host.files.keys()].some((f) => f.endsWith('.tmp'))).toBe(false);
+  });
+
+  it('rejects a removal the host refuses, and keeps the texture', async () => {
+    const { host, platform } = setup();
+    await platform.savedTextures.write('a', 'text');
+    host.remove = async () => {
+      throw new Error('not allowed');
+    };
+    await expect(platform.savedTextures.remove('a')).rejects.toThrow(/not allowed/);
+    expect(await platform.savedTextures.list()).toEqual([{ id: 'a', text: 'text' }]);
+  });
+
+  it('refuses an id that could leave the folder', async () => {
+    const { host, platform } = setup();
+    for (const id of ['', '../x', 'a/b', 'a\\b', 'a.json']) {
+      await expect(platform.savedTextures.write(id, 'x')).rejects.toThrow(/Not a texture id/);
+      await expect(platform.savedTextures.remove(id)).rejects.toThrow(/Not a texture id/);
+    }
+    expect([...host.files.keys()].filter((f) => f.includes('/textures/'))).toEqual([]);
+  });
+});
