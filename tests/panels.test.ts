@@ -24,6 +24,7 @@ import {
   aboutLines,
   aboutLinks,
   findNode,
+  colourFieldLabel,
   describeTexture,
   listMaterials,
   libraryView,
@@ -828,6 +829,23 @@ describe('Materials panel: image textures', () => {
       pattern: 'oak',
       known: true,
     });
+  });
+});
+
+describe('Materials panel: the colour field name', () => {
+  const IMAGE = 'data:image/jpeg;base64,/9j/AAAA';
+
+  it('is Tint for a library texture and an image that can be read, which the colour multiplies', () => {
+    expect(colourFieldLabel(describeTexture({ pattern: 'oak', width: 600, height: 900 }))).toBe('Tint');
+    expect(colourFieldLabel(describeTexture({ image: IMAGE, width: 300, height: 200 }))).toBe('Tint');
+  });
+
+  it('is Colour for no texture, a pattern this version lacks, and an image that is not a stored picture', () => {
+    expect(colourFieldLabel(undefined)).toBe('Colour');
+    expect(colourFieldLabel(describeTexture({ pattern: 'from-the-future', width: 100, height: 100 }))).toBe('Colour');
+    expect(colourFieldLabel(describeTexture({ image: 'https://example.com/a.png', width: 100, height: 100 }))).toBe(
+      'Colour',
+    );
   });
 });
 

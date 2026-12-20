@@ -1204,6 +1204,7 @@ export class App {
               })),
             }),
         },
+        (id, color) => this.modelRenderer.previewMaterialColor(id, color),
       ),
     );
     const styles = new StylesPanel({

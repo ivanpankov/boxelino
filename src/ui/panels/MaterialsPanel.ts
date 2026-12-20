@@ -1,6 +1,7 @@
 import type { Texture } from '../../core/Material';
 import { TEXTURES, TEXTURE_GROUPS, type TextureGroup, type TextureInfo } from '../../textures/catalogue';
 import { releaseFocus } from '../focus';
+import { ColourPick, type PickAction, type PickEvent } from './colourPick';
 import { onRovingKeys, rovingAction, tabStop } from '../rovingFocus';
 import { paintSwatchFill, thumbnailUrl } from '../textureThumbnails';
 import { Panel } from './Panel';
@@ -8,6 +9,7 @@ import {
   MY_TEXTURES,
   type MaterialInfo,
   type SavedTextureInfo,
+  colourFieldLabel,
   libraryView,
   materialProperties,
   materialTabStop,
@@ -27,6 +29,11 @@ export interface MaterialsHost {
    * less), in which case nothing changed, or null.
    */
   update(id: string, patch: MaterialPatch): string | null;
+  /**
+   * Shows a colour being tried on a material (null: its own again) on the model, without changing the
+   * model: no undo step, nothing saved. Keeping a colour is `update`.
+   */
+  previewColor(id: string, color: string | null): void;
   /** Makes current the model's material for a library texture, adding one (one undo step) when there is none. */
   chooseTexture(pattern: string): void;
   /**
@@ -70,6 +77,11 @@ export interface MaterialPatch {
  * grid of thumbnails, which works the same way; choosing one makes the model's material for it
  * current. A textured material's properties add its size and turn.
  */
+/** A swatch's tooltip: the name, the texture and an opacity below full. */
+function swatchTitle(m: MaterialInfo): string {
+  return `${m.name}${m.texture ? `, ${m.texture.name}` : ''}${m.opacity < 1 ? ` (${Math.round(m.opacity * 100)}% opaque)` : ''}`;
+}
+
 /** The properties' element, which the Properties button controls. There is one Materials panel. */
 const EDITOR_ID = 'material-properties';
 
@@ -93,6 +105,13 @@ export class MaterialsPanel extends Panel {
   private loadingSaved = false;
   /** The panel was asked to draw while a button was held down, and waits for the release. */
   private waitingForRelease = false;
+  /** The materials as the swatches show them now, by id: what a preview paints a swatch from. */
+  private infos = new Map<string, MaterialInfo>();
+  /** The colour field of the open properties, and the pick it is in. */
+  private picking: { id: string; pick: ColourPick; field: HTMLInputElement } | null = null;
+  /** The colour waiting for the next frame to be shown on the model. */
+  private waitingColour: { id: string; color: string } | null = null;
+  private colourFrame = 0;
 
   constructor(private readonly host: MaterialsHost) {
     super('Materials');
@@ -138,13 +157,86 @@ export class MaterialsPanel extends Panel {
     }
     // Do not rebuild while a field is being edited: it would drop the focus and the half-typed text.
     const active = document.activeElement;
-    if (active instanceof HTMLInputElement && active.type !== 'checkbox' && this.body.contains(active)) return;
+    if (active instanceof HTMLInputElement && active.type !== 'checkbox' && this.body.contains(active)) {
+      // Not rebuilt, but what a change of the model shows (a new colour, a new name) must not wait for the blur.
+      this.updateInPlace();
+      return;
+    }
     this.redraw(() => this.build());
   }
 
+  /**
+   * Brings the swatches and the colour field up to date without replacing anything, so a field that has
+   * the focus (or an open colour picker) keeps it. A colour being tried stays as it is shown.
+   */
+  private updateInPlace(): void {
+    const materials = this.host.materials(this.inModelOnly);
+    this.infos = new Map(materials.map((m) => [m.id, m]));
+    for (const swatch of this.body.querySelectorAll<HTMLElement>('.swatches:not(.texture-grid) > .swatch')) {
+      const info = this.infos.get(swatch.dataset.id ?? '');
+      if (!info) continue;
+      swatch.title = swatchTitle(info);
+      swatch.setAttribute('aria-label', info.name);
+      this.paintSwatch(info.id);
+    }
+    const picking = this.picking;
+    const info = picking ? this.infos.get(picking.id) : undefined;
+    if (picking && info) {
+      picking.pick.own = info.color;
+      if (picking.pick.previewing === null && picking.field.value !== info.color) picking.field.value = info.color;
+    }
+  }
+
+  /** Paints a swatch of a material: in `color` when one is being tried on it, else the colour it has. */
+  private paintSwatch(id: string, color?: string): void {
+    const info = this.infos.get(id);
+    const fill = [...this.body.querySelectorAll<HTMLElement>('.swatches:not(.texture-grid) > .swatch')]
+      .find((swatch) => swatch.dataset.id === id)
+      ?.querySelector<HTMLElement>('.swatch-fill');
+    const trying = this.picking?.id === id ? this.picking.pick.previewing : null;
+    if (info && fill) paintSwatchFill(fill, { ...info, color: color ?? trying ?? info.color }, () => this.refresh());
+  }
+
+  /** Acts on what a colour field reported: shows a colour, shows the own one again, or keeps one. */
+  private pickEvent(event: PickEvent, value = ''): void {
+    const picking = this.picking;
+    if (!picking) return;
+    for (const action of picking.pick.report(event, value)) this.act(picking.id, action);
+  }
+
+  private act(id: string, action: PickAction): void {
+    if (action.do === 'preview') {
+      this.waitingColour = { id, color: action.color };
+      this.paintSwatch(id, action.color);
+      this.colourFrame ||= requestAnimationFrame(() => this.showWaitingColour());
+    } else if (action.do === 'end') {
+      cancelAnimationFrame(this.colourFrame);
+      this.colourFrame = 0;
+      this.waitingColour = null;
+      this.host.previewColor(id, null);
+      this.paintSwatch(id);
+    } else {
+      const info = this.infos.get(id);
+      if (info) this.infos.set(id, { ...info, color: action.color });
+      if (this.picking?.id === id) this.picking.pick.own = action.color;
+      this.host.update(id, { color: action.color });
+      this.paintSwatch(id);
+    }
+  }
+
+  private showWaitingColour(): void {
+    this.colourFrame = 0;
+    const waiting = this.waitingColour;
+    this.waitingColour = null;
+    if (waiting) this.host.previewColor(waiting.id, waiting.color);
+  }
+
   private build(): void {
+    this.pickEvent('gone'); // the colour field is replaced: a colour being tried goes with it
+    this.picking = null;
     this.body.replaceChildren();
     const materials = this.host.materials(this.inModelOnly);
+    this.infos = new Map(materials.map((m) => [m.id, m]));
     const current = materials.find((m) => m.current);
 
     const bar = document.createElement('div');
@@ -466,7 +558,7 @@ export class MaterialsPanel extends Panel {
     b.setAttribute('role', 'option');
     b.setAttribute('aria-selected', String(m.current));
     b.classList.toggle('current', m.current);
-    b.title = `${m.name}${m.texture ? `, ${m.texture.name}` : ''}${m.opacity < 1 ? ` (${Math.round(m.opacity * 100)}% opaque)` : ''}`;
+    b.title = swatchTitle(m);
     b.setAttribute('aria-label', m.name);
     const fill = document.createElement('span');
     fill.className = 'swatch-fill';
@@ -515,8 +607,12 @@ export class MaterialsPanel extends Panel {
     const color = document.createElement('input');
     color.type = 'color';
     color.value = m.color;
-    // `change` fires when the picker closes, so one edit is one undo step.
-    color.addEventListener('change', () => this.host.update(m.id, { color: color.value }));
+    // `input` comes with each colour tried, and `change` when the picker closes with one kept (see
+    // `ColourPick`): the colours tried are only shown, and keeping one is one undo step.
+    this.picking = { id: m.id, pick: new ColourPick(m.color), field: color };
+    color.addEventListener('input', () => this.pickEvent('input', color.value));
+    color.addEventListener('change', () => this.pickEvent('change', color.value));
+    color.addEventListener('blur', () => this.pickEvent('blur'));
 
     const opacity = document.createElement('input');
     opacity.type = 'range';
@@ -525,7 +621,7 @@ export class MaterialsPanel extends Panel {
     opacity.value = String(Math.round(m.opacity * 100));
     opacity.addEventListener('change', () => this.host.update(m.id, { opacity: Number(opacity.value) / 100 }));
 
-    box.append(row('Name', name), row('Colour', color), row('Opacity', opacity));
+    box.append(row('Name', name), row(colourFieldLabel(m.texture), color), row('Opacity', opacity));
     if (m.texture) box.append(...this.textureFields(m, m.texture, row));
     return box;
   }

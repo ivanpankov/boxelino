@@ -467,6 +467,15 @@ export interface MaterialInfo {
   canSave: boolean;
 }
 
+/**
+ * What the colour field of a material's properties is called. The colour of a material whose texture is
+ * drawn multiplies the texture (white leaves it as it is), so it is a tint; of any other material it is
+ * the colour its faces show.
+ */
+export function colourFieldLabel(texture: MaterialTextureInfo | undefined): 'Tint' | 'Colour' {
+  return texture?.known ? 'Tint' : 'Colour';
+}
+
 /** A texture in My Textures, as the panel's swatches show it. */
 export interface SavedTextureInfo {
   id: string;

@@ -317,6 +317,7 @@ export async function nameChecks({ browser, check, checkNames, axTree, menu }) {
   tree = await nodes();
   const shownState = String(state('button', 'Properties', 'expanded'));
   await checkNames(browser, 'With the material properties open');
+  await colourFieldNameChecks({ browser, check, axTree, clickButton });
   await clickButton('Properties');
   await settle(browser);
   tree = await nodes();
@@ -462,4 +463,46 @@ async function sectionPlaneChecks({ browser, check, checkNames, axTree }) {
   await checkNames(browser, 'With a section plane selected');
   await focusPageStart(browser);
   await press(browser, 'Escape'); // nothing stays selected for the checks that follow
+}
+
+/**
+ * The colour field of the material properties is named Colour for a plain material and Tint for one
+ * with a texture (the colour multiplies it). Expects the Materials panel with the properties open; adds
+ * one texture material and undoes it.
+ */
+export async function colourFieldNameChecks({ browser, check, axTree, clickButton }) {
+  const { evaluate } = browser;
+  const colourWell = async () => {
+    const tree = await axTree(browser);
+    const well = tree.find((n) => /^color ?well$/i.test(String(n.role?.value ?? '')));
+    return { role: well?.role?.value, name: String(well?.name?.value ?? '') };
+  };
+  const swatchesOf = `[aria-label="Materials"] > .swatch`;
+  // A plain material.
+  await evaluate(`[...document.querySelectorAll('${swatchesOf}')].find((s) => s.getAttribute('aria-label') === 'Red').click()`);
+  await waitFor(browser, `document.querySelector('.material-editor')?.getAttribute('aria-label') === 'Edit Red'`, { timeout: 3000 });
+  const plain = await colourWell();
+  check(
+    'The colour field of a plain material is named Colour',
+    plain.name === 'Colour',
+    `${plain.role} "${plain.name}"`,
+  );
+  // A material with a texture: choosing one in the library makes its material current.
+  const libraryWasOpen = await evaluate(`document.querySelectorAll('.texture-swatch').length > 0`);
+  if (!libraryWasOpen) await clickButton('Textures');
+  await waitFor(browser, `document.querySelectorAll('.texture-grid .texture-swatch').length > 0`, { timeout: 3000 });
+  await evaluate(`document.querySelector('.texture-grid .texture-swatch').click()`);
+  await waitFor(browser, `/Texture: /.test(document.querySelector('.material-editor')?.textContent ?? '')`, { timeout: 3000 });
+  await settle(browser);
+  const textured = await colourWell();
+  check(
+    'The colour field of a material with a texture is named Tint',
+    textured.name === 'Tint',
+    `${textured.role} "${textured.name}"`,
+  );
+  // Leave nothing behind: the texture material it added, and the library as it was.
+  await evaluate(`[...document.querySelectorAll('button')].find((b) => /^Undo Add Texture Material/.test(b.title))?.click()`);
+  await settle(browser);
+  if (!libraryWasOpen) await clickButton('Textures');
+  await settle(browser);
 }

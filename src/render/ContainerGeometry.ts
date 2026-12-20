@@ -390,6 +390,8 @@ export class ContainerGeometry {
   private readonly isLoose: (edge: Edge) => boolean;
   /** Where face materials' textures get their slots; none in a container built without one, which then draws plain colours. */
   private readonly textures: TextureLibrary | null;
+  /** The colour a face material is drawn in: its own, unless a preview draws it in another (`recolorMaterial`). */
+  private readonly colorOf: (material: FaceMaterial) => string;
 
   constructor(
     readonly entities: Entities,
@@ -401,6 +403,7 @@ export class ContainerGeometry {
       palette?: Readonly<ViewportPalette>;
       isLoose?: (edge: Edge) => boolean;
       textures?: TextureLibrary;
+      colorOf?: (material: FaceMaterial) => string;
     } = {},
   ) {
     this.materials = materials;
@@ -409,6 +412,7 @@ export class ContainerGeometry {
     this.palette = options.palette ?? LIGHT;
     this.isLoose = options.isLoose ?? ((edge) => edge.faces.size === 0);
     this.textures = options.textures ?? null;
+    this.colorOf = options.colorOf ?? ((material) => material.color);
     this.rebuild();
   }
 
@@ -434,6 +438,42 @@ export class ContainerGeometry {
     this.palette = palette;
     for (const id of [...this.tintedFaces]) this.paintFace(id);
     this.repaintProfiles();
+  }
+
+  /**
+   * Draws the face sides that have material `id` in the colour `colorOf` now gives it, without
+   * rebuilding anything: only the colour buffers are rewritten and uploaded. A side keeps its
+   * opacity, the selection and hover tint, and its texture. Styles that draw no material colours
+   * have nothing to change.
+   */
+  recolorMaterial(id: string): void {
+    if (this.look.plain) return;
+    const material = this.entities.registry.materials.get(id);
+    if (!material) return;
+    const [r, g, b] = parseColor(this.colorOf(material));
+    for (const chunk of this.faceChunks.values()) {
+      let touched = false;
+      for (let f = 0; f < chunk.faceIds.length; f++) {
+        const face = this.entities.faces.get(chunk.faceIds[f]!);
+        if (!face) continue;
+        let changed = false;
+        for (const side of ['front', 'back'] as const) {
+          if ((side === 'front' ? face.frontMaterial : face.backMaterial) !== id) continue;
+          const base = chunk.base[side];
+          if (!base) continue;
+          base[f * 4] = r;
+          base[f * 4 + 1] = g;
+          base[f * 4 + 2] = b;
+          changed = true;
+        }
+        if (!changed) continue;
+        this.writeFace(chunk, f);
+        touched = true;
+      }
+      if (!touched) continue;
+      markAll(chunk.colors.front);
+      markAll(chunk.colors.back);
+    }
   }
 
   private repaintProfiles(): void {
@@ -690,7 +730,7 @@ export class ContainerGeometry {
           texturedTriangles[side] += slotId ? count : 0;
         } else if (slotId) opaqueTextured = true;
         const colours = (base[side] ??= new Float32Array(faces.length * 4).fill(1));
-        const [r, g, b] = parseColor(material.color);
+        const [r, g, b] = parseColor(this.colorOf(material));
         colours.set([r, g, b, material.opacity], f * 4);
       }
       if (!translucent.front[f] || !translucent.back[f]) opaqueTriangles += count;

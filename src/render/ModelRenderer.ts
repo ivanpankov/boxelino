@@ -95,6 +95,11 @@ export class ModelRenderer {
   private readonly materialSets = new Map<string, MaterialSet>();
   /** The colour a painted group or instance gives each material set's unpainted faces, for a theme change. */
   private readonly inheritedOf = new WeakMap<MaterialSet, FaceMaterial>();
+  /**
+   * A colour a person is trying on one material (`previewMaterialColor`): drawn, never written to the
+   * model. Every place that reads a material's colour for drawing goes through `drawnColor`.
+   */
+  private colourPreview: { id: string; color: string } | null = null;
   private palette: Readonly<ViewportPalette> = LIGHT;
   private readonly geometries = new Map<Entities, ContainerGeometry>();
   private readonly rootGeometry: ContainerGeometry;
@@ -191,7 +196,7 @@ export class ModelRenderer {
     this.palette = palette;
     this.colorLines();
     for (const set of this.materialSets.values())
-      colorMaterialSet(set, palette, this.look(), this.inheritedOf.get(set));
+      colorMaterialSet(set, palette, this.look(), this.drawnInherited(this.inheritedOf.get(set)));
     for (const geometry of this.geometries.values()) geometry.setTheme(palette);
     for (const part of this.live?.parts ?? []) part.geometry.setTheme(palette);
     this.requestRender();
@@ -364,6 +369,12 @@ export class ModelRenderer {
 
   private onModelChange(changes: ChangeSet): void {
     this.dropStalePreview();
+    const trying = this.colourPreview;
+    if (
+      trying &&
+      (changes.reset || changes.changedMaterials.has(trying.id) || !this.model.registry.materials.has(trying.id))
+    )
+      this.previewMaterialColor(trying.id, null);
     const container = changes.container ?? this.model.root;
     const geometry = this.geometries.get(container) ?? (container === this.model.root ? this.rootGeometry : null);
     geometry?.update(changes);
@@ -412,7 +423,7 @@ export class ModelRenderer {
         this.materialSet(false),
         (edge) => this.isShown(edge),
         this.chunkLook(),
-        { palette: this.palette, textures: this.textures },
+        { palette: this.palette, textures: this.textures, colorOf: this.drawnColor },
       );
       this.geometries.set(entities, geometry);
     }
@@ -430,11 +441,11 @@ export class ModelRenderer {
     const clip = planes.map((p) => `${p.normal.toArray().join(',')},${p.constant}`).join(';');
     // A textured material gives its set the textured variant of the face material (its size and turn are in the library's table, not here).
     const inheritedSlot = inherited ? this.textures.slotFor(inherited) : 0;
-    const key = `${dimmed ? 'd' : 'n'}|${inherited ? `${inherited.color}|${inherited.opacity}${inheritedSlot ? `|t${inheritedSlot}` : ''}` : ''}|${clip}`;
+    const key = `${dimmed ? 'd' : 'n'}|${inherited ? `${inherited.id}|${inherited.color}|${inherited.opacity}${inheritedSlot ? `|t${inheritedSlot}` : ''}` : ''}|${clip}`;
     this.usedSets.add(key);
     let set = this.materialSets.get(key);
     if (!set) {
-      set = buildMaterialSet(dimmed, inherited, planes, this.look(), this.resolution, this.palette, {
+      set = buildMaterialSet(dimmed, this.drawnInherited(inherited), planes, this.look(), this.resolution, this.palette, {
         uniforms: this.textures.uniforms,
         inheritedSlot,
       });
@@ -442,6 +453,43 @@ export class ModelRenderer {
       this.materialSets.set(key, set);
     }
     return set;
+  }
+
+  /** The colour a material is drawn in: the one being tried on it, else its own. */
+  private readonly drawnColor = (material: FaceMaterial): string =>
+    this.colourPreview?.id === material.id ? this.colourPreview.color : material.color;
+
+  /** A painted group's material as its unpainted faces are drawn now. */
+  private drawnInherited(material: FaceMaterial | undefined): FaceMaterial | undefined {
+    return material && this.colourPreview?.id === material.id
+      ? { ...material, color: this.colourPreview.color }
+      : material;
+  }
+
+  /**
+   * Draws material `id` in `color` while a person tries colours on it, or in its own colour again
+   * with null. Only the colours of the faces that use it are rewritten (and the sets of the groups and
+   * instances painted with it): no geometry is rebuilt, and the model, its revision and the undo
+   * history are not touched, so nothing saved or exported has the colour. One material at a time; it
+   * ends by itself when the material is gone or the model is reset.
+   */
+  previewMaterialColor(id: string, color: string | null): void {
+    const next = color !== null && this.model.registry.materials.has(id) ? { id, color } : null;
+    const was = this.colourPreview;
+    if (was?.id === next?.id && was?.color === next?.color) return;
+    this.colourPreview = next;
+    const ids = new Set([was?.id, next?.id]);
+    ids.delete(undefined);
+    for (const touched of ids as Set<string>) {
+      for (const geometry of this.geometries.values()) geometry.recolorMaterial(touched);
+      for (const part of this.live?.parts ?? []) part.geometry.recolorMaterial(touched);
+      for (const set of this.materialSets.values()) {
+        const inherited = this.inheritedOf.get(set);
+        if (inherited?.id === touched)
+          colorMaterialSet(set, this.palette, this.look(), this.drawnInherited(inherited));
+      }
+    }
+    this.requestRender();
   }
 
   private isEditable(path: readonly number[]): boolean {
@@ -663,6 +711,7 @@ export class ModelRenderer {
         palette: this.palette,
         isLoose: (edge) => this.isLooseInModel(edge),
         textures: this.textures,
+        colorOf: this.drawnColor,
       },
     );
     geometry.paint(this.selection, this.hover);

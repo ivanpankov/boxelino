@@ -24,6 +24,8 @@ export function materialsHost(
   units: Pick<UnitSettings, 'format' | 'parse'>,
   images: ImageImportDeps,
   saved: SavedTextureDeps,
+  /** Draws a material in a colour being tried on it, or in its own with null (`ModelRenderer.previewMaterialColor`). */
+  drawColor: (id: string, color: string | null) => void,
 ): MaterialsHost {
   return {
     format: (mm) => units.format(mm),
@@ -58,6 +60,7 @@ export function materialsHost(
       history.run('Edit Material', (entities) => entities.updateMaterial(id, patch));
       return null;
     },
+    previewColor: (id, color) => drawColor(id, color),
     chooseTexture: (pattern) => {
       const existing = findTextureMaterial(model.registry.materials, pattern);
       if (existing) {

@@ -42,6 +42,8 @@ const setup = (platform = new MemoryPlatform()) => {
   let ids = 0;
   const textures = new SavedTextures(platform.savedTextures, { now: () => ++clock, newId: () => `s${session}-t${++ids}` });
   const flashes: string[] = [];
+  /** What the host asked to be drawn: a material's id and a colour, or null. */
+  const drawn: [string, string | null][] = [];
   const saved = {
     /** What the person answers: the name clash, the confirmation, and the ids ticked (null: cancelled). */
     answers: { clash: 'keep' as NameClash, confirm: true, remove: null as string[] | null },
@@ -76,8 +78,9 @@ const setup = (platform = new MemoryPlatform()) => {
         return saved.answers.remove;
       },
     },
+    (id, color) => void drawn.push([id, color]),
   );
-  return { model, history, paint, platform, codec, messages, flashes, textures, saved, host };
+  return { model, history, paint, platform, codec, messages, flashes, textures, saved, host, drawn };
 };
 
 /** A model's material with a picture, as an import makes one (one undo step). */
@@ -567,5 +570,41 @@ describe('Materials panel host: My Textures', () => {
       expect(flashes).toEqual(['Removed 1 texture from My Textures.']);
       expect(messages).toEqual(['1 texture could not be removed from My Textures. Nothing else was changed.']);
     });
+  });
+});
+
+describe('Materials panel host: trying a colour', () => {
+  const redOf = (model: Model) => [...model.registry.materials.values()].find((m) => m.name === 'Red')!;
+
+  it('a preview is handed on to be drawn, and adds no undo step and leaves the material as it was', () => {
+    const { model, history, host, drawn } = setup();
+    const red = redOf(model);
+    const own = red.color;
+    const undo = history.undoLabel;
+    host.previewColor(red.id, '#20d040');
+    host.previewColor(red.id, '#2040d0');
+    host.previewColor(red.id, null);
+    expect(drawn).toEqual([
+      [red.id, '#20d040'],
+      [red.id, '#2040d0'],
+      [red.id, null],
+    ]);
+    expect(model.registry.materials.get(red.id)!.color).toBe(own);
+    expect(history.undoLabel).toBe(undo);
+  });
+
+  it('keeping a colour after trying some is one step, which one undo reverts', () => {
+    const { model, history, host } = setup();
+    const red = redOf(model);
+    const own = red.color;
+    const before = history.undoLabel;
+    host.previewColor(red.id, '#20d040');
+    host.previewColor(red.id, '#2040d0');
+    host.previewColor(red.id, null);
+    expect(host.update(red.id, { color: '#2040d0' })).toBeNull();
+    expect(model.registry.materials.get(red.id)!.color).toBe('#2040d0');
+    history.undo();
+    expect(model.registry.materials.get(red.id)!.color).toBe(own);
+    expect(history.undoLabel).toBe(before);
   });
 });
