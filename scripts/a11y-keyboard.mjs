@@ -484,8 +484,63 @@ export async function keyboardChecks({ browser, check }) {
     const materials = `document.querySelectorAll('.swatches[aria-label="Materials"] .swatch').length`;
     const before = await evaluate(materials);
     const button = await tabTo((x) => x.tag === 'BUTTON' && x.name === 'Import Image', 'the Import Image button');
-    const restore = await standInImagePicker(browser);
+    // A picture large enough to be made seamless, with detail to blend.
+    const restore = await standInImagePicker(browser, 'a11y-bricks.png', { width: 160, height: 120, textured: true });
+    const dialogOpen = `!!document.querySelector('dialog.import-dialog[open]')`;
+    const dialogGone = `!document.querySelector('dialog.import-dialog')`;
+    /** What has the focus in the Import Image dialog, by its label or its own text; "outside" for anything else. */
+    const inDialog = () =>
+      evaluate(`(() => {
+        const e = document.activeElement;
+        return e?.closest('dialog.import-dialog') ? e.labels?.[0]?.textContent.trim() || e.getAttribute('aria-label') || e.textContent.trim() : 'outside';
+      })()`);
+    /** Presses Tab until the dialog's control `name` has the focus; the browser's own controls may come between. */
+    const tabToControl = async (name) => {
+      for (let i = 0; i < 6; i++) {
+        await press(browser, 'Tab');
+        if ((await inDialog()) === name) return;
+      }
+      throw new Error(`Tab never reached ${name} in the Import Image dialog`);
+    };
+    /** The control of the dialog that Tab (or Shift+Tab) goes to next, passing the browser's own. */
+    const nextControl = async (shift = false) => {
+      for (let i = 0; i < 4; i++) {
+        await press(browser, 'Tab', { shift });
+        const name = await inDialog();
+        if (name !== 'outside') return name;
+      }
+      return 'outside';
+    };
+
+    // Enter on the button opens the Import Image dialog, with the focus on Import.
     await press(browser, 'Enter');
+    await waitFor(browser, dialogOpen, { timeout: 5000 });
+    const opened = await inDialog();
+    // The settings under Make seamless are skipped by Tab until it is checked, and then reached.
+    await tabToControl('Make seamless');
+    const skipped = await nextControl();
+    const back = await nextControl(true);
+    await press(browser, ' ');
+    const checked = await evaluate(`document.querySelector('dialog.import-dialog input[type="checkbox"]').checked`);
+    const settings = [await nextControl(), await nextControl()];
+    for (let n = 0; n < 8; n++) await press(browser, 'ArrowRight');
+    const width = await evaluate(`document.querySelector('dialog.import-dialog output').textContent`);
+    const rest = [await nextControl(), await nextControl()];
+    check(
+      'Import Image: the dialog opens with the focus on Import; Tab skips the settings until Make seamless is checked with Space, then visits Even out lighting, Seam width, Cancel and Import (Import Image dialog by keyboard)',
+      opened === 'Import' &&
+        skipped === 'Cancel' &&
+        back === 'Make seamless' &&
+        checked &&
+        settings.join() === 'Even out lighting,Seam width' &&
+        width === '20 %' &&
+        rest.join() === 'Cancel,Import',
+      JSON.stringify({ opened, skipped, back, checked, settings, width, rest }),
+    );
+    // Enter on Make seamless imports, as Import does.
+    await tabToControl('Make seamless');
+    await press(browser, 'Enter');
+    await waitFor(browser, dialogGone, { timeout: 5000 });
     await waitFor(browser, `document.activeElement?.getAttribute('aria-label') === 'Texture width'`, { timeout: 5000 });
     const onWidth = await at();
     const afterEnter = { picks: await evaluate('window.__picks'), added: (await evaluate(materials)) - before };
@@ -511,14 +566,23 @@ export async function keyboardChecks({ browser, check }) {
       typed[1] > 0 && typed[0] === 2 * typed[1],
       `width ${typed[0]}, height ${typed[1]}`,
     );
-    // Space does the same as a click; here the dialog is asked again and the image added once more.
+    // Space does the same as a click; here the dialog is asked again, starts over from its defaults and
+    // Enter imports the image as it is.
     await evaluate(`document.querySelector('[data-focus-key="import image"]').focus()`);
     await press(browser, ' ');
     await waitFor(browser, `window.__picks === 2`, { timeout: 5000 });
+    await waitFor(browser, dialogOpen, { timeout: 5000 });
+    const again = await evaluate(`(() => {
+      const d = document.querySelector('dialog.import-dialog');
+      const boxes = d.querySelectorAll('input[type="checkbox"]');
+      return { seamless: boxes[0].checked, lighting: boxes[1].checked, width: d.querySelector('output').textContent, settingsOff: d.querySelector('fieldset').disabled };
+    })()`);
+    await press(browser, 'Enter');
+    await waitFor(browser, dialogGone, { timeout: 5000 });
     await waitFor(browser, `document.activeElement?.getAttribute('aria-label') === 'Texture width'`, { timeout: 5000 });
     const afterSpace = { picks: await evaluate('window.__picks'), added: (await evaluate(materials)) - before };
     check(
-      'Import Image: Tab reaches the button after the Textures button, Enter and Space open the file dialog, and after an image is added the focus is on its texture width (Import an image texture)',
+      'Import Image: Tab reaches the button after the Textures button, Enter and Space open the file dialog and then the Import Image dialog, and after an image is added the focus is on its texture width (Import an image texture)',
       button.tag === 'BUTTON' &&
         afterEnter.picks === 1 &&
         afterEnter.added === 1 &&
@@ -527,13 +591,41 @@ export async function keyboardChecks({ browser, check }) {
         afterSpace.added === 2,
       `${describe(button)}; Enter: ${JSON.stringify(afterEnter)} → ${describe(onWidth)}; Space: ${JSON.stringify(afterSpace)}`,
     );
-    // Each import is one undo step.
+    check(
+      'Import Image: a dialog opened after one with Seam width 20 % starts over with Make seamless off, Even out lighting on and Seam width 12 % (Settings start over)',
+      !again.seamless && again.lighting && again.width === '12 %' && again.settingsOff,
+      JSON.stringify(again),
+    );
+    // Esc closes the dialog, adds nothing and puts the focus back on the button.
+    await evaluate(`document.querySelector('[data-focus-key="import image"]').focus()`);
+    await press(browser, 'Enter');
+    await waitFor(browser, dialogOpen, { timeout: 5000 });
+    await press(browser, 'Escape');
+    await waitFor(browser, dialogGone, { timeout: 5000 });
+    await waitFor(browser, `document.activeElement?.dataset.focusKey === 'import image'`, { timeout: 5000 });
+    const afterEsc = await at();
+    check(
+      'Import Image: Esc in the dialog adds nothing and puts the focus back on Import Image… (Cancelling the Import Image dialog)',
+      afterEsc.tag === 'BUTTON' && afterEsc.name === 'Import Image' && (await evaluate(materials)) - before === 2,
+      `${describe(afterEsc)}; ${(await evaluate(materials)) - before} added`,
+    );
+    // Each import is one undo step: the last one, and then the typed width and height and the first
+    // import, which are three steps more.
     await focusPageStart(browser);
-    for (let n = 0; n < 2; n++) {
+    const undo = async () => {
       await press(browser, 'z', { ctrl: true });
       await settle(browser);
-    }
-    check('Import Image: each import is one undo step', (await evaluate(materials)) === before, `${await evaluate(materials)} materials, ${before} before`);
+      return evaluate(materials);
+    };
+    const afterOne = (await undo()) - before;
+    await undo();
+    await undo();
+    const afterAll = (await undo()) - before;
+    check(
+      'Import Image: each import is one undo step (the last one removes one material, and three steps more bring back the start)',
+      afterOne === 1 && afterAll === 0,
+      `after one undo ${afterOne} added, after four ${afterAll}`,
+    );
     await restore();
   }
 

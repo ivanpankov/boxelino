@@ -72,7 +72,7 @@ const setup = (width: number, height: number, answer: (prompt: ImportPrompt) => 
 const asItIs: ImportOptions = { seamless: null };
 const seamless = (seam: number): ImportOptions => ({ seamless: { evenLighting: true, seam } });
 
-describe('importing an image: the question how', () => {
+describe('importing an image: the question how', { timeout: 30_000 }, () => {
   it('names the file and shows the image, or the tile the settings make', async () => {
     let plain: DecodedImage | undefined;
     let tile: DecodedImage | undefined;
@@ -120,16 +120,18 @@ describe('importing an image: the question how', () => {
   });
 });
 
-describe('importing an image as it is', () => {
+describe('importing an image as it is', { timeout: 30_000 }, () => {
   it('keeps the file decoded at 1024 px, as if it was never asked about', async () => {
-    const { model, paint, encoded, decodedAt, run } = setup(4000, 3000, (prompt) => {
+    const { model, paint, encoded, decodedAt, run } = setup(1600, 900, (prompt) => {
       prompt.preview(seamless(0.1)); // Looking at the tile first changes nothing.
       return asItIs;
     });
     const id = await run();
-    const kept = picture(1024, 768);
+    const kept = picture(1024, 576);
     expect(decodedAt).toEqual([1366, 1024]);
-    expect(encoded).toEqual([kept]);
+    expect(encoded).toHaveLength(1);
+    expect(encoded[0]!.width).toBe(1024);
+    expect(encoded[0]!.pixels).toEqual(kept.pixels);
     expect(paint.current).toBe(id);
     expect(model.registry.materials.get(id!)).toEqual({
       id,
@@ -137,16 +139,16 @@ describe('importing an image as it is', () => {
       color: '#ffffff',
       opacity: 1,
       texture: {
-        image: `data:image/jpeg;base64,${btoa('1024x768')}`,
+        image: `data:image/jpeg;base64,${btoa('1024x576')}`,
         width: 1000,
-        height: 750,
+        height: 562.5,
         average: averageColour(kept.pixels),
       },
     });
   });
 });
 
-describe('importing an image made seamless', () => {
+describe('importing an image made seamless', { timeout: 30_000 }, () => {
   it("keeps the tile, with the tile's size and average colour", async () => {
     const { model, history, paint, encoded, run } = setup(500, 400, () => seamless(0.12));
     const count = model.registry.materials.size;

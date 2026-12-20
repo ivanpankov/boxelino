@@ -56,6 +56,7 @@ import { IMPORT_FILTERS, MTL_FILTERS, baseName, extensionOf } from '../io/fileTy
 import { toText } from '../io/platform/Platform';
 import { progressDialog } from '../ui/ProgressDialog';
 import { exportDialog } from '../ui/ExportDialog';
+import { importImageDialog } from '../ui/ImageImportDialog';
 import { Autosave } from './Autosave';
 import { Document as FileDocument } from './Document';
 import { type PhaseRecorder, read, write, type ViewState } from '../io/format';
@@ -1162,7 +1163,7 @@ export class App {
       materialsHost(this.model, this.history, this.paint, this.units, {
         platform: this.platform,
         codec: createImageCodec(),
-        askImportOptions: async () => ({ seamless: null }),
+        askImportOptions: (prompt) => importImageDialog(prompt),
         message: messageDialog,
       }),
     );

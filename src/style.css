@@ -1289,6 +1289,65 @@ button {
   padding: 2px 0;
 }
 
+.dialog-group:disabled {
+  color: var(--muted);
+}
+
+/* The Import Image dialog: the file, a 3 x 3 preview of the tile and the seamless settings. */
+.import-dialog {
+  max-width: min(calc(92vw / var(--ui-scale)), 560px);
+}
+.import-file {
+  margin-top: -8px;
+  overflow-wrap: anywhere;
+}
+.import-body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  align-items: flex-start;
+  margin-bottom: 14px;
+}
+.import-shown {
+  flex: none;
+  width: 240px;
+  margin: 0 auto;
+}
+.import-choices {
+  flex: 1 1 220px;
+}
+.import-preview {
+  display: block;
+  margin: 0 auto;
+  border: 1px solid var(--border);
+  background: var(--control-bg);
+}
+.import-choices label {
+  display: block;
+  padding: 2px 0;
+}
+.import-choices .import-seam label {
+  display: inline;
+  padding: 0;
+}
+.import-settings {
+  margin: 8px 0 0;
+}
+.import-seam {
+  display: grid;
+  grid-template-columns: auto 1fr 3.2em;
+  gap: 8px;
+  align-items: center;
+  padding: 2px 0;
+}
+.import-seam input {
+  min-width: 0;
+  accent-color: var(--accent);
+}
+.import-seam output {
+  text-align: right;
+}
+
 .dialog-wide {
   max-width: min(calc(92vw / var(--ui-scale)), 560px);
   max-height: calc(86vh / var(--ui-scale));

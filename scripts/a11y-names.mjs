@@ -136,8 +136,87 @@ export async function nameChecks({ browser, check, checkNames, axTree, menu }) {
   );
   // Import Image… is named, and what it adds has a swatch named for the material and named size fields.
   const importNamed = named(tree, 'button').includes('Import Image');
-  const restorePicker = await standInImagePicker(browser, 'a11y-bricks.png');
-  await clickButton('Import Image');
+  const dialogOpen = `!!document.querySelector('dialog.import-dialog[open]')`;
+  const dialogGone = `!document.querySelector('dialog.import-dialog')`;
+  /** What the accessibility tree says of a node: its description and value. */
+  const node = (role, name) => tree.find((n) => n.role?.value === role && n.name?.value === name);
+  const openImportDialog = async () => {
+    await waitFor(browser, `!document.querySelector('[data-focus-key="import image"]')?.disabled`, { timeout: 5000 });
+    await clickButton('Import Image');
+    await waitFor(browser, dialogOpen, { timeout: 5000 });
+    await settle(browser);
+    tree = await nodes();
+  };
+  // A picture too small to make seamless: Make seamless is unavailable, and says why.
+  const restoreTiny = await standInImagePicker(browser, 'a11y-tiny.png');
+  await openImportDialog();
+  const tiny = node('checkbox', 'Make seamless');
+  const tinyReason = String(tiny?.description?.value ?? '');
+  await checkNames(browser, 'In the Import Image dialog for a picture too small to make seamless');
+  check(
+    'For a picture under 64 px the Make seamless checkbox is unavailable and its description says the image is too small (Images too small to make seamless)',
+    String(state('checkbox', 'Make seamless', 'disabled')) === 'true' && /too small to make seamless/i.test(tinyReason),
+    `disabled=${state('checkbox', 'Make seamless', 'disabled')}; description "${tinyReason}"`,
+  );
+  await press(browser, 'Escape');
+  await waitFor(browser, dialogGone, { timeout: 5000 });
+  await restoreTiny();
+  // A picture that can be made seamless.
+  const restorePicker = await standInImagePicker(browser, 'a11y-bricks.png', {
+    width: 160,
+    height: 120,
+    textured: true,
+  });
+  await openImportDialog();
+  await checkNames(browser, 'In the Import Image dialog');
+  const preview = tree.find((n) => String(n.name?.value ?? '').startsWith('Preview:'));
+  const asItIs = {
+    dialog: named(tree, 'dialog').includes('Import Image'),
+    seamless: String(state('checkbox', 'Make seamless', 'checked')),
+    lightingDisabled: String(state('checkbox', 'Even out lighting', 'disabled')),
+    preview: `${preview?.role?.value}: ${preview?.name?.value}`,
+  };
+  await evaluate(`document.querySelector('dialog.import-dialog input[type="checkbox"]').click()`);
+  await waitFor(
+    browser,
+    `document.querySelector('dialog.import-dialog [role="status"]').textContent === 'Preview ready'`,
+    {
+      timeout: 10000,
+    },
+  );
+  await settle(browser);
+  tree = await nodes();
+  const seam = node('slider', 'Seam width');
+  const announced = await evaluate(
+    `(() => { const s = document.querySelector('dialog.import-dialog [role="status"]'); return s.getAttribute('aria-live') + ':' + s.textContent; })()`,
+  );
+  const nowSeamless = {
+    seamless: String(state('checkbox', 'Make seamless', 'checked')),
+    lighting: String(state('checkbox', 'Even out lighting', 'checked')),
+    lightingDisabled: String(state('checkbox', 'Even out lighting', 'disabled')),
+    seam: String(seam?.value?.value),
+    preview: String(tree.find((n) => String(n.name?.value ?? '').startsWith('Preview:'))?.name?.value),
+  };
+  check(
+    'The Import Image dialog is named after its title; Make seamless, Even out lighting and Seam width are named with their states and value, and the preview is an image described as the texture repeated three by three (Named controls)',
+    asItIs.dialog &&
+      asItIs.seamless === 'false' &&
+      asItIs.lightingDisabled === 'true' &&
+      /^(img|image): Preview: the texture repeated three by three, as it is$/.test(asItIs.preview) &&
+      nowSeamless.seamless === 'true' &&
+      nowSeamless.lighting === 'true' &&
+      nowSeamless.lightingDisabled !== 'true' &&
+      /^12( percent)?$/.test(nowSeamless.seam) &&
+      nowSeamless.preview.endsWith('three by three, seamless'),
+    JSON.stringify({ asItIs, nowSeamless }),
+  );
+  check(
+    'The dialog tells a screen reader, in a polite live region, when the preview is ready (Import Image dialog by keyboard and screen reader)',
+    announced === 'polite:Preview ready',
+    announced,
+  );
+  await clickButton('Import');
+  await waitFor(browser, dialogGone, { timeout: 10000 });
   await waitFor(browser, `document.activeElement?.getAttribute('aria-label') === 'Texture width'`, { timeout: 5000 });
   await settle(browser);
   tree = await nodes();

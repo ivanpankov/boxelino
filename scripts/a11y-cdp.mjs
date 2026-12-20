@@ -224,17 +224,27 @@ export async function mouse(browser, x, y, type) {
 
 /**
  * Stands in for the browser's file dialog, which a script cannot operate: `showOpenFilePicker` gives a
- * small PNG named `name` (kept in the page's private file system) and counts its calls in
- * `window.__picks`. Returns what restores the dialog.
+ * PNG named `name` (kept in the page's private file system) and counts its calls in `window.__picks`.
+ * It is a plain 40 × 30 px picture, too small to make seamless, unless `width` and `height` say
+ * otherwise; with `textured` it has detail, so that making it seamless has something to blend.
+ * Returns what restores the dialog.
  */
-export async function standInImagePicker(browser, name = 'a11y-bricks.png') {
+export async function standInImagePicker(
+  browser,
+  name = 'a11y-bricks.png',
+  { width = 40, height = 30, textured = false } = {},
+) {
   await browser.evaluate(`(async () => {
     const canvas = document.createElement('canvas');
-    canvas.width = 40;
-    canvas.height = 30;
+    canvas.width = ${width};
+    canvas.height = ${height};
     const context = canvas.getContext('2d');
     context.fillStyle = '#c04020';
-    context.fillRect(0, 0, 40, 30);
+    context.fillRect(0, 0, ${width}, ${height});
+    for (let i = 0; ${textured} && i < 600; i++) {
+      context.fillStyle = 'hsl(' + ((i * 37) % 40) + ' 60% ' + (25 + ((i * 13) % 40)) + '%)';
+      context.fillRect((i * 7919) % ${width}, (i * 6101) % ${height}, 5, 4);
+    }
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
     const handle = await (await navigator.storage.getDirectory()).getFileHandle(${JSON.stringify(name)}, { create: true });
     const writable = await handle.createWritable();

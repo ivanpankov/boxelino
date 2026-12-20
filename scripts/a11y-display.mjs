@@ -1,7 +1,7 @@
 // The forced-colours and UI-scale checks of `npm run check:a11y`.
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { focusPageStart, mouse, press, settle, steady, waitFor } from './a11y-cdp.mjs';
+import { focusPageStart, mouse, press, settle, standInImagePicker, steady, waitFor } from './a11y-cdp.mjs';
 import { seedRecent } from './a11y-submenu.mjs';
 import { emulate } from './a11y-motion.mjs';
 
@@ -336,6 +336,42 @@ export async function uiScaleChecks({ browser, check, chooseScale, reopen, theme
     await checkReach(browser, check, `in the ${item.replace('…', '')} dialog`, 'dialog');
     await evaluate(`document.querySelector('dialog').dispatchEvent(new Event('cancel', { cancelable: true }))`);
     await waitFor(browser, `!document.querySelector('dialog')`);
+  }
+
+  // The Import Image dialog, with Make seamless checked so that its settings are there to be reached.
+  {
+    const restorePicker = await standInImagePicker(browser, 'a11y-reach.png', {
+      width: 160,
+      height: 120,
+      textured: true,
+    });
+    const libraryOpen = `!!document.querySelector('[data-focus-key="import image"]')`;
+    if (!(await evaluate(libraryOpen)))
+      await evaluate(
+        `[...document.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'Textures').click()`,
+      );
+    await waitFor(browser, libraryOpen, { required: true, what: 'the texture library' });
+    await evaluate(`document.querySelector('[data-focus-key="import image"]').click()`);
+    await waitFor(browser, `!!document.querySelector('dialog.import-dialog[open]')`, {
+      required: true,
+      what: 'the Import Image dialog',
+    });
+    await evaluate(`document.querySelector('dialog.import-dialog input[type="checkbox"]').click()`);
+    await waitFor(
+      browser,
+      `document.querySelector('dialog.import-dialog [role="status"]').textContent === 'Preview ready'`,
+      {
+        required: true,
+        timeout: 10000,
+        what: 'the preview',
+      },
+    );
+    await settle(browser);
+    await shot(browser, `${theme}-scale-200-Import-Image`);
+    await checkReach(browser, check, 'in the Import Image dialog', 'dialog');
+    await evaluate(`document.querySelector('dialog').dispatchEvent(new Event('cancel', { cancelable: true }))`);
+    await waitFor(browser, `!document.querySelector('dialog')`);
+    await restorePicker();
   }
 
   // What measures the layout still follows the pointer.
