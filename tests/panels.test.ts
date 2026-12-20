@@ -8,6 +8,7 @@ import { EntitySet } from '../src/app/EntitySet';
 import { deletePlane, renamePlane, selectPlane, setPlaneActive, setPlaneShown } from '../src/app/edits';
 import { History } from '../src/commands/History';
 import type { Entities } from '../src/core/Entities';
+import type { Material } from '../src/core/Material';
 import { Model } from '../src/core/Model';
 import { addEdge } from '../src/core/ops/addEdge';
 import { makeComponent, placeInstance } from '../src/core/ops/component';
@@ -25,8 +26,12 @@ import {
   findNode,
   describeTexture,
   listMaterials,
+  libraryView,
+  listSavedTextures,
   listTags,
+  MY_TEXTURES,
   proposeShortcut,
+  savedSwatchId,
   withKey,
   describeScenes,
   materialTabStop,
@@ -844,5 +849,71 @@ describe('Materials panel properties', () => {
   it('follows the current material while open', () => {
     expect(materialProperties(listMaterials(model, ids[2], false), true).shown?.id).toBe(ids[2]);
     expect(materialProperties(listMaterials(model, ids[3], false), true).shown?.id).toBe(ids[3]);
+  });
+});
+
+describe('Materials panel: Save to My Textures', () => {
+  const PICTURE = 'data:image/jpeg;base64,AAAA';
+
+  /** The Materials panel's list for a model with one material of this texture, current. */
+  function infoFor(texture: Material['texture']) {
+    const model = new Model();
+    const history = new History(model);
+    let id = '';
+    history.run('Add', (e) => {
+      id = e.addMaterial('Test', '#ffffff', 1).id;
+      if (texture) e.updateMaterial(id, { texture });
+    });
+    return listMaterials(model, id, false).find((m) => m.id === id)!;
+  }
+
+  it('is offered for a library texture and for a picture that can be read', () => {
+    expect(infoFor({ pattern: 'oak', width: 600, height: 900 }).canSave).toBe(true);
+    expect(infoFor({ image: PICTURE, width: 2400, height: 1200, turned: true }).canSave).toBe(true);
+  });
+
+  it('is not offered for a plain colour, an unknown texture or a picture that cannot be read', () => {
+    expect(infoFor(undefined).canSave).toBe(false);
+    expect(infoFor({ pattern: 'made-by-a-newer-version', width: 600, height: 600 }).canSave).toBe(false);
+    for (const image of ['https://example.com/a.png', 'data:image/svg+xml;base64,AAAA', 'data:image/png;base64,!!!', ''])
+      expect(infoFor({ image, width: 100, height: 100 }).canSave, image).toBe(false);
+  });
+
+  it('is worked out for the current material only', () => {
+    const model = new Model();
+    const history = new History(model);
+    const ids: string[] = [];
+    history.run('Add', (e) => {
+      for (const name of ['One', 'Two']) {
+        const id = e.addMaterial(name, '#ffffff', 1).id;
+        e.updateMaterial(id, { texture: { pattern: 'oak', width: 600, height: 900 } });
+        ids.push(id);
+      }
+    });
+    const list = listMaterials(model, ids[0], false);
+    expect(list.find((m) => m.id === ids[0])!.canSave).toBe(true);
+    expect(list.find((m) => m.id === ids[1])!.canSave).toBe(false);
+  });
+});
+
+describe('the texture library with My Textures', () => {
+  it('shows My Textures first in All, and alone in its own group', () => {
+    expect(libraryView('All', 2)).toEqual({ showSaved: true, showLibrary: true, empty: false, canRemove: true });
+    expect(libraryView(MY_TEXTURES, 2)).toEqual({ showSaved: true, showLibrary: false, empty: false, canRemove: true });
+  });
+
+  it('shows no saved textures in a library group, and offers no removal there', () => {
+    expect(libraryView('Wood', 2)).toEqual({ showSaved: false, showLibrary: true, empty: false, canRemove: false });
+  });
+
+  it('says how to save one only when My Textures is chosen and holds none', () => {
+    expect(libraryView(MY_TEXTURES, 0).empty).toBe(true);
+    expect(libraryView('All', 0)).toEqual({ showSaved: true, showLibrary: true, empty: false, canRemove: false });
+    expect(libraryView('Wood', 0).empty).toBe(false);
+  });
+
+  it('gives a saved texture a swatch id that no library pattern can have', () => {
+    expect(savedSwatchId('abc')).toBe('saved:abc');
+    expect(listSavedTextures([], undefined)).toEqual([]);
   });
 });

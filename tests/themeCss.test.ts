@@ -116,7 +116,7 @@ describe('theme tokens in style.css', () => {
       body
         .split(';')
         .filter((line) => /#[0-9a-f]{3,8}\b|\brgba?\(|\bhsla?\(/i.test(line))
-        .filter((line) => !/^\s*box-shadow\s*:/.test(line) && !selector.endsWith('.swatch'))
+        .filter((line) => !/^\s*box-shadow\s*:/.test(line) && !/\.(checklist-)?swatch$/.test(selector))
         .filter(() => !selector.endsWith('::backdrop'))
         .map((line) => `${selector}: ${line.trim()}`),
     );

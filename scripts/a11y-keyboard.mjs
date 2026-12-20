@@ -641,6 +641,122 @@ export async function keyboardChecks({ browser, check }) {
     describe(a),
   );
   await press(browser, 'Enter');
+
+  // ------------------------------------------------ My Textures: save, choose and remove by keyboard
+  {
+    const savedCount = `[...document.querySelectorAll('.texture-swatch')].filter((e) => e.getAttribute('aria-label').endsWith(', My Textures')).length`;
+    const focusKey = () => evaluate(`document.activeElement?.dataset?.focusKey ?? ''`);
+    const checklistOpen = `!!document.querySelector('dialog.checklist-dialog[open]')`;
+    const checklistGone = `!document.querySelector('dialog.checklist-dialog')`;
+    const questionOpen = `!!document.querySelector('dialog[open]:not(.checklist-dialog)')`;
+    /** The label of what has the focus in the checklist: its text, or for a button its own. */
+    const inChecklist = () =>
+      evaluate(
+        `document.activeElement?.closest('dialog.checklist-dialog') ? document.activeElement.labels?.[0]?.textContent.trim() ?? document.activeElement.textContent.trim() : 'outside'`,
+      );
+    const library = (x) => x.role === 'option' && x.cls.includes('texture-swatch');
+
+    // A texture of the library is made current with Enter, and its properties opened.
+    await fromStart();
+    await tabTo((x) => x.tag === 'BUTTON' && x.name === 'Textures', 'the texture library button');
+    if (!(await evaluate(`document.querySelectorAll('.texture-swatch').length > 0`))) {
+      await press(browser, 'Enter');
+      await waitFor(browser, `document.querySelectorAll('.texture-swatch').length > 0`, { timeout: 3000 });
+    }
+    const before = await evaluate(savedCount);
+    await tabTo(library, 'a texture of the library');
+    await press(browser, 'Home');
+    const first = await at();
+    await press(browser, 'Enter');
+    await fromStart();
+    const properties = await tabTo((x) => x.tag === 'BUTTON' && x.name === 'Properties', 'the Properties button');
+    if (properties.expanded !== 'true') await press(browser, 'Enter');
+    await tabTo((x) => x.tag === 'BUTTON' && x.name === 'Save to My Textures', 'the Save to My Textures button');
+    await press(browser, 'Enter');
+    await waitFor(browser, `${savedCount} === ${before + 1}`, { timeout: 5000 });
+    const afterSave = await at();
+    check(
+      'Save to My Textures: Tab reaches the button after the texture fields, Enter saves, and the focus stays on it (Save by keyboard)',
+      afterSave.name === 'Save to My Textures' && (await evaluate(savedCount)) === before + 1,
+      `${describe(afterSave)}; ${before} → ${await evaluate(savedCount)} saved`,
+    );
+
+    // The saved texture is in the grid, which is one Tab stop; arrows go on into the library, Enter chooses.
+    // The grid remembers where the keyboard was in it, so Home goes to the first, the saved texture.
+    await tabTo(library, 'a texture of the library');
+    await press(browser, 'Home');
+    const marked = await at();
+    await press(browser, 'ArrowRight');
+    const next = await at();
+    await press(browser, 'ArrowRight');
+    await press(browser, 'Enter');
+    const second = await at();
+    await tabTo((x) => x.tag === 'BUTTON' && x.name === 'Save to My Textures', 'the Save to My Textures button');
+    await press(browser, 'Enter');
+    await waitFor(browser, `${savedCount} === ${before + 2}`, { timeout: 5000 });
+    check(
+      'My Textures: the saved texture is the selected option and named with its group, the arrows go on from it into the library, and a second one is saved the same way (Choose by keyboard)',
+      marked.name === `${first.name.split(',')[0]}, My Textures` &&
+        marked.selected === 'true' &&
+        /^[^,]+, (?!My Textures)/.test(next.name) &&
+        (await evaluate(savedCount)) === before + 2,
+      JSON.stringify({ first: first.name, marked: [marked.name, marked.selected], next: next.name, second: second.name }),
+    );
+
+    // Remove Textures…: Esc leaves everything and returns the focus.
+    await tabTo((x) => x.tag === 'BUTTON' && x.name === 'Remove Textures', 'the Remove Textures button');
+    await press(browser, 'Enter');
+    await waitFor(browser, checklistOpen, { timeout: 5000 });
+    const opened = await inChecklist();
+    await press(browser, 'Escape');
+    await waitFor(browser, checklistGone, { timeout: 5000 });
+    check(
+      'Remove Textures: the dialog opens with the focus on Select all, and Esc closes it, removes nothing and puts the focus back on the button (Keyboard removal)',
+      opened === 'Select all' && (await focusKey()) === 'remove textures' && (await evaluate(savedCount)) === before + 2,
+      `${opened}; focus ${await focusKey()}`,
+    );
+
+    // One of two: Space ticks it, Tab reaches Remove, Enter and Enter on Yes remove it, and the focus is on the button.
+    await press(browser, 'Enter');
+    await waitFor(browser, checklistOpen, { timeout: 5000 });
+    await press(browser, 'Tab');
+    await press(browser, ' ');
+    const order = [];
+    for (let n = 0; n < 3; n++) {
+      await press(browser, 'Tab');
+      order.push(await inChecklist());
+    }
+    await press(browser, 'Enter');
+    await waitFor(browser, questionOpen, { timeout: 5000 });
+    await press(browser, 'Enter'); // the question's Yes has the focus
+    await waitFor(browser, `${savedCount} === ${before + 1}`, { timeout: 5000 });
+    await waitFor(browser, checklistGone, { timeout: 5000 });
+    await waitFor(browser, `document.activeElement?.dataset?.focusKey === 'remove textures'`, { timeout: 5000 });
+    check(
+      'Remove Textures: Tab goes from the second box to Cancel and Remove 1, Enter and Enter on Yes remove the ticked one, and the focus is on Remove Textures… (Keyboard removal)',
+      order[1] === 'Cancel' && order[2] === 'Remove 1' && (await focusKey()) === 'remove textures',
+      JSON.stringify(order),
+    );
+
+    // The last one: Select all with Space, and the focus ends on the Textures button.
+    await press(browser, 'Enter');
+    await waitFor(browser, checklistOpen, { timeout: 5000 });
+    await press(browser, ' '); // Select all
+    for (let n = 0; n < 3; n++) await press(browser, 'Tab');
+    const atRemove = await inChecklist();
+    await press(browser, 'Enter');
+    await waitFor(browser, questionOpen, { timeout: 5000 });
+    await press(browser, 'Enter');
+    await waitFor(browser, `${savedCount} === ${before}`, { timeout: 5000 });
+    await waitFor(browser, `document.activeElement?.dataset?.focusKey === 'texture library'`, { timeout: 5000 });
+    check(
+      'Remove Textures: removing the last one takes the button away and puts the focus on the Textures button (Last one removed)',
+      atRemove === 'Remove 1' &&
+        (await focusKey()) === 'texture library' &&
+        (await evaluate(`!document.querySelector('[data-focus-key="remove textures"]')`)),
+      `${atRemove}; focus ${await focusKey()}`,
+    );
+  }
 }
 
 /** The same widgets still work with the mouse as before. */

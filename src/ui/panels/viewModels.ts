@@ -5,7 +5,7 @@ import type { Entities } from '../../core/Entities';
 import type { Model } from '../../core/Model';
 import { type Material, type Texture, isPatternTexture } from '../../core/Material';
 import { faceArea } from '../../core/ops/query';
-import { sameLook } from '../../core/ops/textureMaterial';
+import { canSaveTexture, sameLook } from '../../core/ops/textureMaterial';
 import type { SavedMaterial } from '../../io/savedTextureFormat';
 import { STYLE_KEYS, STYLE_LABELS, STYLE_PRESETS, type Style, presetOf } from '../../render/Style';
 import { type Sun, sunAngles } from '../../render/sun';
@@ -460,6 +460,11 @@ export interface MaterialInfo {
   uses: number;
   current: boolean;
   texture?: MaterialTextureInfo;
+  /**
+   * Whether Save to My Textures is offered: its texture can be shown (see `canSaveTexture`). Worked out
+   * for the current material only, the one whose properties show, as reading a picture is not free.
+   */
+  canSave: boolean;
 }
 
 /** A texture in My Textures, as the panel's swatches show it. */
@@ -471,6 +476,34 @@ export interface SavedTextureInfo {
   texture: MaterialTextureInfo;
   /** It looks like the current material: the same texture, size, turn, colour and opacity. */
   current: boolean;
+}
+
+/** The group of the texture library that holds the textures the person saved. */
+export const MY_TEXTURES = 'My Textures';
+
+/** The id of a saved texture among the library's swatches: it cannot meet a pattern id. */
+export const savedSwatchId = (id: string): string => `saved:${id}`;
+
+/** What the texture library shows for the group chosen, and what it offers with it. */
+export interface LibraryView {
+  /** The saved textures are in the grid (first), as the group is All or My Textures. */
+  showSaved: boolean;
+  /** The library's own textures are in the grid. */
+  showLibrary: boolean;
+  /** Only My Textures is chosen and nothing is saved: the grid gives way to a line saying how to save one. */
+  empty: boolean;
+  /** Remove Textures… is offered: saved textures are shown and there are some. */
+  canRemove: boolean;
+}
+
+export function libraryView(group: string, savedCount: number): LibraryView {
+  const showSaved = group === 'All' || group === MY_TEXTURES;
+  return {
+    showSaved,
+    showLibrary: group !== MY_TEXTURES,
+    empty: group === MY_TEXTURES && savedCount === 0,
+    canRemove: showSaved && savedCount > 0,
+  };
 }
 
 /** The saved textures, in the order given, each marked when it looks like the current material. */
@@ -538,6 +571,7 @@ export function listMaterials(model: Model, current: string | undefined, inModel
       opacity: m.opacity,
       uses: uses.get(m.id) ?? 0,
       current: m.id === current,
+      canSave: m.id === current && canSaveTexture(m.texture),
       ...(m.texture && { texture: describeTexture(m.texture) }),
     }))
     .filter((m) => !inModelOnly || m.uses > 0 || m.current);

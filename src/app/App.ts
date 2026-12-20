@@ -58,6 +58,7 @@ import { toText } from '../io/platform/Platform';
 import { progressDialog } from '../ui/ProgressDialog';
 import { exportDialog } from '../ui/ExportDialog';
 import { importImageDialog } from '../ui/ImageImportDialog';
+import { textureChecklistDialog } from '../ui/TextureChecklistDialog';
 import { Autosave } from './Autosave';
 import { Document as FileDocument } from './Document';
 import { type PhaseRecorder, read, write, type ViewState } from '../io/format';
@@ -81,6 +82,7 @@ import {
   describeShortcuts,
   describeStyles,
   describeSun,
+  describeTexture,
   describePreferences,
   emptyHint,
   aboutLines,
@@ -1188,8 +1190,19 @@ export class App {
                 { label: 'Keep both', value: 'keep', primary: true },
               ],
             )) ?? 'cancel',
-          // The checklist to choose from arrives with the Remove Textures… button; until then nothing is chosen.
-          chooseToRemove: async () => null,
+          chooseToRemove: (entries) =>
+            textureChecklistDialog({
+              title: 'Remove Textures',
+              note: 'Tick the textures to remove from My Textures. Models that use them keep their own copy.',
+              action: 'Remove',
+              items: entries.map(({ id, material }) => ({
+                id,
+                name: material.name,
+                color: material.color,
+                opacity: material.opacity,
+                texture: describeTexture(material.texture),
+              })),
+            }),
         },
       ),
     );

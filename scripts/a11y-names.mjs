@@ -229,6 +229,85 @@ export async function nameChecks({ browser, check, checkNames, axTree, menu }) {
       named(tree, 'textbox').includes('Texture height'),
     `import button named: ${importNamed}; options: ${named(tree, 'option').slice(-3).join(', ')}; textboxes: ${named(tree, 'textbox').join(', ')}`,
   );
+
+  // ------------------------------------------------ My Textures: save, the library's group and the removal dialog
+  {
+    const checklistOpen = `!!document.querySelector('dialog.checklist-dialog[open]')`;
+    const checklistGone = `!document.querySelector('dialog.checklist-dialog')`;
+    const saveNamed = named(tree, 'button').includes('Save to My Textures');
+    await clickButton('Save to My Textures');
+    await waitFor(browser, `document.querySelector('.statusbar').innerText.includes('Saved')`, { timeout: 5000 });
+    await waitFor(
+      browser,
+      `[...document.querySelectorAll('.texture-swatch')].some((e) => e.getAttribute('aria-label') === 'a11y-bricks, My Textures')`,
+      { timeout: 5000 },
+    );
+    await settle(browser);
+    tree = await nodes();
+    await checkNames(browser, 'With a texture saved to My Textures');
+    const groups = await evaluate(
+      `[...document.querySelector('select[data-focus-key="texture group"]').options].map((o) => o.value).slice(0, 2).join()`,
+    );
+    check(
+      'Save to My Textures is a named button; the library lists the saved texture as an option named for it and its group, My Textures follows All in the Group list, and Remove Textures is a named button (Name a saved texture)',
+      saveNamed &&
+        named(tree, 'option').includes('a11y-bricks, My Textures') &&
+        named(tree, 'combobox').includes('Group') &&
+        groups === 'All,My Textures' &&
+        named(tree, 'button').includes('Remove Textures'),
+      `save button named: ${saveNamed}; groups ${groups}; options: ${named(tree, 'option').slice(0, 2).join(', ')}`,
+    );
+    const saved = node('option', 'a11y-bricks, My Textures');
+    check(
+      'The saved texture is the selected option while the material that looks like it is current (Mark the current texture)',
+      String(saved?.properties?.find((p) => p.name === 'selected')?.value.value) === 'true',
+      JSON.stringify(saved?.properties),
+    );
+
+    await clickButton('Remove Textures');
+    await waitFor(browser, checklistOpen, { timeout: 5000 });
+    await settle(browser);
+    tree = await nodes();
+    await checkNames(browser, 'In the Remove Textures dialog');
+    const untouched = {
+      dialog: named(tree, 'dialog').includes('Remove Textures'),
+      list: named(tree, 'group').includes('Textures'),
+      boxes: named(tree, 'checkbox').filter((n) => n === 'Select all' || n === 'a11y-bricks').sort().join(),
+      remove: `${state('button', 'Remove', 'disabled')}`,
+    };
+    await evaluate(`document.querySelector('dialog.checklist-dialog .checklist-row input').click()`);
+    await settle(browser);
+    tree = await nodes();
+    const ticked = {
+      row: String(state('checkbox', 'a11y-bricks', 'checked')),
+      all: String(state('checkbox', 'Select all', 'checked')),
+      remove: `${state('button', 'Remove 1', 'disabled')}`,
+    };
+    check(
+      'The Remove Textures dialog is named after its title, lists the textures in a group named Textures as checkboxes named for them beside Select all, and Remove is unavailable until one is ticked, then reads Remove 1 (Name the removal dialog)',
+      untouched.dialog &&
+        untouched.list &&
+        untouched.boxes === 'Select all,a11y-bricks' &&
+        untouched.remove === 'true' &&
+        ticked.row === 'true' &&
+        ticked.all === 'true' &&
+        ticked.remove !== 'true',
+      JSON.stringify({ untouched, ticked }),
+    );
+    await press(browser, 'Escape');
+    await waitFor(browser, checklistGone, { timeout: 5000 });
+    // Leave nothing behind: remove the saved texture through the dialog and its question.
+    await clickButton('Remove Textures');
+    await waitFor(browser, checklistOpen, { timeout: 5000 });
+    await evaluate(`document.querySelector('dialog.checklist-dialog .checklist-row input').click()`);
+    await clickButton('Remove 1');
+    await waitFor(browser, `[...document.querySelectorAll('dialog[open] button')].some((b) => b.textContent === 'Yes')`, {
+      timeout: 5000,
+    });
+    await clickButton('Yes');
+    await waitFor(browser, `!document.querySelector('[data-focus-key="remove textures"]')`, { timeout: 5000 });
+    await settle(browser);
+  }
   await menu(browser, 'Undo');
   await settle(browser);
   await restorePicker();

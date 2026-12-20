@@ -1,5 +1,6 @@
 import { type ImageSource, createImageCodec } from '../render/imageCodec';
 import { generate } from '../textures/catalogue';
+import type { MaterialTextureInfo } from './panels/viewModels';
 
 /** The size of a thumbnail, in pixels: one repeat of the pattern, drawn small. */
 export const THUMBNAIL_SIZE = 64;
@@ -83,4 +84,33 @@ export function tintedAverage(color: string, average: string | undefined): strin
   if (!valid(average) || !valid(color)) return color;
   const [r, g, b] = channels(color).map((v, i) => Math.round((v * channels(average)[i]!) / 255));
   return `#${[r, g, b].map((v) => v!.toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** What a swatch of a texture material shows: its colour, opacity and texture. */
+export interface SwatchLook {
+  color: string;
+  opacity: number;
+  texture?: MaterialTextureInfo;
+}
+
+/**
+ * Paints a swatch's fill: a texture the library has, or an image that can be read, as its thumbnail
+ * tinted by the colour; any other texture, or none, as the colour. An image shows its average colour
+ * until its thumbnail is made, and `onReady` is called then so that the swatch can be painted again.
+ */
+export function paintSwatchFill(fill: HTMLElement, look: SwatchLook, onReady: () => void): void {
+  fill.style.background = look.color;
+  const texture = look.texture;
+  const thumbnail = !texture?.known
+    ? null
+    : texture.kind === 'image'
+      ? imageThumbnail(texture.image ?? '', onReady)
+      : texture.pattern
+        ? thumbnailUrl(texture.pattern)
+        : null;
+  if (thumbnail) {
+    fill.classList.add('textured');
+    fill.style.backgroundImage = `url(${thumbnail})`;
+  } else if (texture?.known && texture.kind === 'image') fill.style.background = tintedAverage(look.color, texture.average);
+  fill.style.opacity = String(Math.max(look.opacity, 0.25));
 }

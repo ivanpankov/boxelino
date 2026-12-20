@@ -1293,6 +1293,59 @@ button {
   color: var(--muted);
 }
 
+/* A list of textures to tick (Remove Textures): the list scrolls, so the buttons stay in view. */
+.checklist-dialog {
+  min-width: 300px;
+}
+.checklist-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.checklist-dialog form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: calc(90vh / var(--ui-scale) - 32px);
+}
+.checklist-all {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--border);
+}
+.checklist {
+  flex: 1;
+  min-height: 0;
+  margin: 0 0 14px;
+  overflow-y: auto;
+}
+.checklist-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+.checklist-swatch {
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: conic-gradient(#d0d3d9 25%, #fff 0 50%, #d0d3d9 0 75%, #fff 0) 0 0 / 10px 10px; /* shows through translucent colours */
+}
+.checklist-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dialog-buttons button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* The Import Image dialog: the file, a 3 x 3 preview of the tile and the seamless settings. */
 .import-dialog {
   max-width: min(calc(92vw / var(--ui-scale)), 560px);
@@ -1745,10 +1798,12 @@ button {
   }
   /* A swatch is its colour, and the view cube's axis colours are the 3D view's. */
   .swatch,
+  .checklist-swatch,
   .viewcube {
     forced-color-adjust: none;
   }
-  .swatch {
+  .swatch,
+  .checklist-swatch {
     border: 1px solid ButtonText;
   }
   .tool-button.active,
