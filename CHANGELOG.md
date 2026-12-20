@@ -6,6 +6,15 @@ The version lives in `package.json` and is shown in Help → About. Newest first
 
 ## 1.7.0 - Unreleased
 
+- **Import Image…** now opens an **Import Image** dialog with a preview of the picture repeated three
+  by three, and **Make seamless** to turn a photograph of stone, concrete, plaster, wood, fabric,
+  grass or sand into a tile that repeats without a visible edge. **Even out lighting** removes slow
+  changes of brightness that would show as a band at every repeat, and **Seam width** (5 % to 25 %)
+  sets how much of the picture is used to join the edges. The preview follows each setting, and
+  **Import** adds the material as before. Make seamless is off at first, so a plain import is
+  unchanged; the tile is smaller than the picture by the seam width and is made on your computer, the
+  same every time. **Cancel**, `Esc` and a click outside add nothing. A picture under 64 pixels
+  cannot be made seamless. Files saved with such textures still open in 1.6.
 - **Import Image…** in the Materials panel's texture library makes a texture from your own PNG, JPEG
   or WebP picture (up to 20 MB). It becomes a material named after the file, white so the picture
   shows as it is, with its properties open on the width so you can type its real size. Pictures are

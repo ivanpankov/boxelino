@@ -62,10 +62,12 @@ paint with it as with any material. Choosing is one undo step.
 
 To use a picture of your own, such as a particular brick, a photographed floor or a company's
 cladding, open **Textures** and press **Import Image…**. Choose a PNG, JPEG or WebP file of up to
-20 MB and 16384 pixels on a side. The model gets a material named after the file (with a number
-after it when that name is taken), white so the picture shows as it is, and it becomes the one to
-paint with. Its **Properties** open with the focus on **Width**, so you can type the real size of
-the picture at once. Adding it is one undo step. Cancelling the file dialog changes nothing, and a
+20 MB and 16384 pixels on a side. The **Import Image** dialog opens with the file's name and a
+preview of the picture repeated three by three. Press **Import** (or `Enter`) to add it. The model
+gets a material named after the file (with a number after it when that name is taken), white so the
+picture shows as it is, and it becomes the one to paint with. Its **Properties** open with the focus
+on **Width**, so you can type the real size of the picture at once. Adding it is one undo step.
+**Cancel**, `Esc`, a click outside the dialog and cancelling the file dialog change nothing, and a
 file Boxelino cannot read or that is too large is refused with a message.
 
 - One repeat of the picture starts 1 m long on its longer side, with the other side in proportion.
@@ -82,8 +84,8 @@ file Boxelino cannot read or that is too large is refused with a message.
 - The top of the picture points up the wall or up the slope of a roof, and towards green on a floor.
   Seen from the side it is painted on, it reads the right way round on every wall and on the back of
   a face.
-- A photograph that does not tile shows seams where it repeats. Choose its size so that one repeat
-  covers the surface.
+- A photograph that does not tile shows seams where it repeats. Tick **Make seamless** in the
+  dialog (see below), or choose the picture's size so that one repeat covers the surface.
 - Each picture takes about 1.3 MB of graphics memory while it is drawn, so a model with very many
   pictures can be slow on a small graphics card.
 - A picture is only ever drawn from the model itself: Boxelino never loads one from the web or from
@@ -94,6 +96,39 @@ file Boxelino cannot read or that is too large is refused with a message.
 - Importing through **File → Import**, dragging a file in, and pasting are not supported, and
   neither is changing the picture of an existing material (import it again instead). Claude can list a picture material (as `image`, with its size and turn) and paint with
   it, but cannot import one.
+
+### Making a picture seamless
+
+Ticking **Make seamless** in the Import Image dialog turns the picture into a tile that repeats left
+to right and top to bottom without a visible edge, so a wall or a floor larger than one repeat shows
+no lines and no bands of light and dark. It is off when the dialog opens, and then the picture is
+added as it is. The preview shows the result repeated three by three, and follows each change.
+
+- **Even out lighting** (on) first removes slow changes of brightness across the picture, such as
+  one side lit more than the other, which would show as a band at every repeat. Detail smaller than
+  about a tenth of the picture is kept. Turn it off to keep a brightness change you want.
+- **Seam width** (5 % to 25 %, starting at 12 %) is the share of the picture that is used to join
+  each pair of opposite edges. Boxelino finds the least visible line through that strip and softens
+  it a little. A wider seam hides more, and gives up more of the picture. The preview changes when
+  you let go of the slider, or at each key press when you move it with the arrow keys.
+- The tile is smaller than the picture by the seam in each direction: a 1200 by 800 picture at
+  12 % gives a tile of 1056 by 704 pixels. It is then kept at most 1024 pixels on its longer side,
+  and starts 1 m long on that side like any imported picture, so set **Width** and **Height** as
+  usual.
+- The same picture with the same settings always gives the same tile. It is made on your computer;
+  nothing is sent anywhere.
+- A picture under 64 pixels on its shorter side is too small to make seamless. The checkbox is
+  unavailable and the dialog says why, and **Import** adds the picture as it is.
+- A picture already in the model cannot be made seamless afterwards. Import the original file again
+  with **Make seamless** ticked: it gives a better result than the stored, smaller copy.
+
+Make seamless suits pictures of surfaces with no pattern of their own: stone, concrete, plaster,
+wood grain, fabric, grass and sand. It does not suit:
+
+- regular patterns, such as bricks and tiles, because the joints on the two sides will not line up;
+- a picture with one distinct feature, such as a knot or a stain, which is then repeated in every
+  tile;
+- a photo taken at an angle, whose far side is smaller than its near side.
 
 Claude can use the textures too: see [Claude Code](../claude-code.md) and
 [AI assistant](../ai-assistant.md).
