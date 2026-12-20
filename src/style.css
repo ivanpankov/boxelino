@@ -1098,6 +1098,17 @@ button {
   opacity: 0.35;
   cursor: default;
 }
+/* A button with words that does something (Import Image…, Save to My Textures): drawn as a button, not
+   as a label like the icon and toggle buttons around it. */
+.panel-action {
+  padding: 0 14px;
+  border-color: var(--control-border);
+  background: var(--control-bg);
+}
+.panel-action:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
 .panel-edit input {
   width: 100%;
   font: inherit;

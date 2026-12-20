@@ -324,6 +324,7 @@ export class MaterialsPanel extends Panel {
       'Remove Textures',
     );
     button.dataset.focusKey = 'remove textures';
+    button.classList.add('panel-action');
     field.appendChild(button);
     return field;
   }
@@ -353,6 +354,7 @@ export class MaterialsPanel extends Panel {
       'Import Image',
     );
     button.dataset.focusKey = 'import image';
+    button.classList.add('panel-action');
     button.disabled = this.importing;
     button.setAttribute('aria-busy', String(this.importing));
     field.appendChild(button);
@@ -616,6 +618,7 @@ export class MaterialsPanel extends Panel {
       'Save to My Textures',
     );
     button.dataset.focusKey = 'save texture';
+    button.classList.add('panel-action');
     button.disabled = this.saving;
     button.setAttribute('aria-busy', String(this.saving));
     field.appendChild(button);
