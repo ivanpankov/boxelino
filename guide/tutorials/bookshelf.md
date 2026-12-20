@@ -59,7 +59,8 @@ The Outliner lists seven groups: two sides and five boards.
 
 ## 5. Paint it with wood
 
-1. In the **Materials** panel, open **Textures** and choose **Pine**.
+1. In the **Materials** panel, open **Textures** and choose **Pine**, one of the eight textures
+   Boxelino starts you with.
 2. Press `Ctrl+A` to select everything, then `B` for the Paint Bucket, and click any part of the
    shelf. Everything you selected is painted.
 3. Press `Esc`, then `Space`.

@@ -1,19 +1,19 @@
 import type { Texture } from '../../core/Material';
-import { TEXTURES, TEXTURE_GROUPS, type TextureGroup, type TextureInfo } from '../../textures/catalogue';
+import { MAX_GROUP_LENGTH, normaliseGroup } from '../../core/textureGroups';
 import { releaseFocus } from '../focus';
 import { ColourPick, type PickAction, type PickEvent } from './colourPick';
 import { onRovingKeys, rovingAction, tabStop } from '../rovingFocus';
-import { paintSwatchFill, thumbnailUrl } from '../textureThumbnails';
+import { paintSwatchFill } from '../textureThumbnails';
 import { Panel } from './Panel';
 import {
-  MY_TEXTURES,
+  ALL_GROUPS,
+  type ListedTexture,
   type MaterialInfo,
-  type SavedTextureInfo,
   colourFieldLabel,
-  libraryView,
+  listedTextureName,
   materialProperties,
   materialTabStop,
-  savedSwatchId,
+  texturesView,
 } from './viewModels';
 
 export interface MaterialsHost {
@@ -34,26 +34,30 @@ export interface MaterialsHost {
    * model: no undo step, nothing saved. Keeping a colour is `update`.
    */
   previewColor(id: string, color: string | null): void;
-  /** Makes current the model's material for a library texture, adding one (one undo step) when there is none. */
-  chooseTexture(pattern: string): void;
   /**
    * Asks for an image file and adds it as a texture material, current, as one undo step. Resolves to the
    * new material's id, or null when cancelled or the file was refused (a message says why).
    */
   importImage(): Promise<string | null>;
-  /** The textures in My Textures, oldest first, each marked when it looks like the current material. */
-  savedTextures(): SavedTextureInfo[];
-  /** Reads My Textures again from storage, so one saved in another tab shows. The panel draws again when the list changed. */
-  loadSavedTextures(): Promise<void>;
-  /** Makes current the model's material that looks like a saved texture, adding a copy (one undo step) when there is none. */
-  chooseSaved(id: string): void;
+  /** The textures of the list, oldest first, each marked when it looks like the current material. */
+  textures(): ListedTexture[];
+  /** Reads the list again from storage, so a texture added in another tab shows. The panel draws again when the list changed. */
+  loadTextures(): Promise<void>;
+  /** Makes current the model's material that looks like a texture of the list, adding a copy (one undo step) when there is none. */
+  chooseTexture(id: string): void;
   /**
-   * Saves a copy of the model's material to My Textures as it is now, asking what to do when the name is
+   * Saves a copy of the model's material to Textures as it is now, asking what to do when the name is
    * taken; says what happened, and does not change the model. Resolves when it is done.
    */
   saveMaterial(id: string): Promise<void>;
-  /** Asks which saved textures to remove and removes them after a confirmation, as `removeSavedTextures` does. */
+  /** Asks which textures to remove and removes them after a confirmation, as `removeSavedTextures` does. */
   removeSaved(): Promise<void>;
+  /** Import from .boxe…: asks for a file, offers its textures and adds the ticked ones to the list (`importTexturesFromFile`). */
+  importFromFile(): Promise<void>;
+  /** Get Textures…: shows the public packs, downloads the one chosen and adds the ticked textures (`getPublicTextures`). */
+  getTextures(): Promise<void>;
+  /** The groups the Group field suggests: the known ones, and those in use by the list and the model's materials. */
+  groups(): string[];
   /** Formats a length (mm) in the display unit, and reads one typed in it (null for text that is not a length). */
   format(mm: number): string;
   parse(text: string): number | null;
@@ -65,6 +69,8 @@ export interface MaterialPatch {
   opacity?: number;
   /** The whole texture with its new size or turn; the pattern is never changed from here. */
   texture?: Texture;
+  /** The new group, or undefined with the key present for none. */
+  group?: string | undefined;
 }
 
 /**
@@ -73,9 +79,9 @@ export interface MaterialPatch {
  * opacity (a double-click on a swatch picks it and opens them); while open they follow the current
  * material. New, duplicate and delete are undoable. "In model" shows only the materials in use. By
  * keyboard the list is one Tab stop: the arrows move, Enter or Space choose, and on the current
- * material open its properties. Last, the texture library: a disclosure with a group selector and a
- * grid of thumbnails, which works the same way; choosing one makes the model's material for it
- * current. A textured material's properties add its size and turn.
+ * material open its properties. Last, Textures: a disclosure with its buttons, a group filter and a
+ * grid of thumbnails by group, which works the same way; choosing one makes the model's material for
+ * it current. A textured material's properties add its group, size and turn.
  */
 /** A swatch's tooltip: the name, the texture and an opacity below full. */
 function swatchTitle(m: MaterialInfo): string {
@@ -84,6 +90,8 @@ function swatchTitle(m: MaterialInfo): string {
 
 /** The properties' element, which the Properties button controls. There is one Materials panel. */
 const EDITOR_ID = 'material-properties';
+/** The suggestions of the Group field. There is one Materials panel. */
+const GROUPS_ID = 'material-group-suggestions';
 
 export class MaterialsPanel extends Panel {
   private inModelOnly = false;
@@ -92,17 +100,20 @@ export class MaterialsPanel extends Panel {
   /** The swatch the keyboard is on, or was last on. */
   private focused: string | null = null;
   private libraryOpen = false;
-  private libraryGroup: TextureGroup | typeof MY_TEXTURES | 'All' = 'All';
+  /** The group the Textures filter is on, or All. */
+  private filter: string = ALL_GROUPS;
   /** The texture the keyboard is on, or was last on. */
   private focusedTexture: string | null = null;
   /** Why the last size edit was refused, shown until the next edit. */
   private sizeError = '';
   /** An image is being imported: the button waits for the file dialog and the reading. */
   private importing = false;
-  /** A material is being saved to My Textures: the button waits (a question may be open meanwhile). */
+  /** A material is being saved to Textures: the button waits (a question may be open meanwhile). */
   private saving = false;
-  /** My Textures is being read again from storage, since the library was opened. */
-  private loadingSaved = false;
+  /** Textures is being read again from storage, since the section was opened. */
+  private loadingTextures = false;
+  /** A button that opens a dialog is waiting for it to finish (Get Textures…, Import from .boxe…). */
+  private busy = false;
   /** The panel was asked to draw while a button was held down, and waits for the release. */
   private waitingForRelease = false;
   /** The materials as the swatches show them now, by id: what a preview paints a swatch from. */
@@ -123,7 +134,7 @@ export class MaterialsPanel extends Panel {
   /**
    * A field's edit is made when the click on a button takes the focus from it, and the app draws the
    * panels again a frame later. A person holds the button down for longer than that, so the button
-   * would be replaced under the pointer and the click lost (Save to My Textures after typing a size).
+   * would be replaced under the pointer and the click lost (Save to Textures after typing a size).
    * So while a button is held (`:active`, by mouse, finger, pen or Space) the panel waits, frame by
    * frame, and draws once it is let go: the click has been handled by then.
    */
@@ -149,6 +160,23 @@ export class MaterialsPanel extends Panel {
     if (action?.type === 'focus') swatches.find((s) => s.dataset.id === action.id)?.focus();
     return action !== null;
   }
+
+  /** The frame in which the panel will be drawn again for thumbnails that have been made, or 0. */
+  private thumbnailFrame = 0;
+
+  /**
+   * What each swatch calls when its picture's thumbnail has been made. It is one function, so that the
+   * thumbnails still being made keep one entry for the panel, however often it is drawn meanwhile (a new
+   * function for each swatch and each drawing would be called once for each, and each call draws it
+   * again, which grows with every picture still to read). The panel is drawn once for a frame's worth.
+   */
+  private readonly thumbnailReady = (): void => {
+    if (this.thumbnailFrame) return;
+    this.thumbnailFrame = requestAnimationFrame(() => {
+      this.thumbnailFrame = 0;
+      this.refresh();
+    });
+  };
 
   refresh(): void {
     if (this.body.querySelector('button:active')) {
@@ -194,7 +222,7 @@ export class MaterialsPanel extends Panel {
       .find((swatch) => swatch.dataset.id === id)
       ?.querySelector<HTMLElement>('.swatch-fill');
     const trying = this.picking?.id === id ? this.picking.pick.previewing : null;
-    if (info && fill) paintSwatchFill(fill, { ...info, color: color ?? trying ?? info.color }, () => this.refresh());
+    if (info && fill) paintSwatchFill(fill, { ...info, color: color ?? trying ?? info.color }, this.thumbnailReady);
   }
 
   /** Acts on what a colour field reported: shows a colour, shows the own one again, or keeps one. */
@@ -281,7 +309,7 @@ export class MaterialsPanel extends Panel {
     section.appendChild(this.propertiesToggle(properties.available, properties.shown !== null));
     if (properties.shown) section.appendChild(this.editor(properties.shown));
     this.body.appendChild(section);
-    this.body.appendChild(this.library(current));
+    this.body.appendChild(this.library());
   }
 
   /** Shows and hides the current material's properties; unavailable while no material is current. */
@@ -309,16 +337,16 @@ export class MaterialsPanel extends Panel {
     this.refresh();
   }
 
-  /** The texture library: a disclosure, and when open a group selector and the thumbnails of the group. */
-  private library(current: MaterialInfo | undefined): HTMLElement {
+  /** Textures: a disclosure, and when open its buttons, a group filter and the thumbnails by group. */
+  private library(): HTMLElement {
     const section = document.createElement('div');
     section.className = 'panel-section';
     const toggle = this.button(
       'Textures',
-      this.libraryOpen ? 'Hide the texture library' : 'Show the texture library',
+      this.libraryOpen ? 'Hide the textures' : 'Show the textures',
       () => {
         this.libraryOpen = !this.libraryOpen;
-        if (this.libraryOpen) this.loadSaved();
+        if (this.libraryOpen) this.loadTextures();
         this.refresh();
       },
       undefined,
@@ -330,7 +358,19 @@ export class MaterialsPanel extends Panel {
     section.appendChild(toggle);
     if (!this.libraryOpen) return section;
 
-    section.appendChild(this.importButton());
+    const listed = this.host.textures();
+    const view = texturesView(listed, this.filter);
+    section.appendChild(this.textureButtons(view.canRemove));
+
+    if (view.empty) {
+      const hint = document.createElement('p');
+      hint.className = 'panel-empty';
+      hint.textContent = this.loadingTextures
+        ? 'Reading Textures…'
+        : 'No textures. Get Textures…, Import from .boxe… and Import Image… add some.';
+      section.appendChild(hint);
+      return section;
+    }
 
     const groupField = document.createElement('label');
     groupField.className = 'panel-field';
@@ -338,87 +378,116 @@ export class MaterialsPanel extends Panel {
     label.textContent = 'Group';
     const select = document.createElement('select');
     select.dataset.focusKey = 'texture group';
-    for (const name of ['All', MY_TEXTURES, ...TEXTURE_GROUPS]) {
+    for (const name of view.filters) {
       const option = document.createElement('option');
       option.value = option.textContent = name;
-      option.selected = name === this.libraryGroup;
+      option.selected = name === view.filter;
       select.appendChild(option);
     }
     select.addEventListener('change', () => {
-      this.libraryGroup = select.value as TextureGroup | typeof MY_TEXTURES | 'All';
+      this.filter = select.value;
       this.refresh();
     });
     groupField.append(label, select);
     section.appendChild(groupField);
 
-    const saved = this.host.savedTextures();
-    const view = libraryView(this.libraryGroup, saved.length);
-    if (view.canRemove) section.appendChild(this.removeButton());
-    if (view.empty) {
-      const hint = document.createElement('p');
-      hint.className = 'panel-empty';
-      hint.textContent = this.loadingSaved
-        ? 'Reading My Textures…'
-        : "Nothing saved yet. Save to My Textures, in a textured material's properties, keeps one here.";
-      section.appendChild(hint);
-      return section;
-    }
-
-    // My Textures come first, then the library's own; one grid, so the arrow keys cross from one to the other.
-    const shown = view.showLibrary
-      ? TEXTURES.filter((t) => this.libraryGroup === 'All' || t.group === this.libraryGroup)
-      : [];
-    const shownSaved = view.showSaved ? saved : [];
-    // A saved texture that looks like the current material is the one marked, rather than its pattern.
-    const savedCurrent = shownSaved.find((t) => t.current);
-    const selected = savedCurrent ? savedSwatchId(savedCurrent.id) : current?.texture?.pattern;
+    // One grid, so the arrow keys cross from one group to the next; a heading marks where a group starts.
+    // The thumbnail that looks like the current material is the one marked.
+    const selected = view.shown.find((t) => t.current)?.id;
     const grid = document.createElement('div');
     grid.className = 'swatches texture-grid';
     grid.setAttribute('role', 'listbox');
-    grid.setAttribute('aria-label', 'Library textures');
+    grid.setAttribute('aria-label', 'Textures');
     const stop = tabStop(
-      [...shownSaved.map((t) => savedSwatchId(t.id)), ...shown.map((t) => t.id)],
+      view.shown.map((t) => t.id),
       this.focusedTexture,
       undefined,
       selected,
     );
-    for (const texture of shownSaved) {
-      const id = savedSwatchId(texture.id);
-      grid.appendChild(this.savedSwatch(texture, id === stop, id === selected));
+    for (const group of view.sections) {
+      const heading = document.createElement('div');
+      heading.className = 'texture-group-heading';
+      heading.setAttribute('aria-hidden', 'true'); // each thumbnail's name has its group
+      heading.textContent = group.label;
+      grid.appendChild(heading);
+      for (const texture of group.textures) grid.appendChild(this.textureSwatch(texture, texture.id === stop, texture.id === selected));
     }
-    for (const texture of shown)
-      grid.appendChild(this.textureSwatch(texture, texture.id === stop, texture.id === selected));
     section.appendChild(grid);
     return section;
   }
 
-  /** Reads My Textures again, so one saved in another tab shows; the panel draws again when it is read. */
-  private loadSaved(): void {
-    this.loadingSaved = true;
-    void this.host.loadSavedTextures().finally(() => {
-      this.loadingSaved = false;
+  /** Reads the list again, so a texture added in another tab shows; the panel draws again when it is read. */
+  private loadTextures(): void {
+    this.loadingTextures = true;
+    void this.host.loadTextures().finally(() => {
+      this.loadingTextures = false;
       this.refresh();
     });
   }
 
-  /**
-   * Remove Textures…: opens the list of saved textures to tick. Afterwards the focus is back on the
-   * button when it was reached by keyboard, or on the library's button when the last one is gone.
-   */
-  private removeButton(): HTMLElement {
+  /** The four buttons of the section: Get Textures…, Import from .boxe…, Import Image… and, when there are textures, Remove Textures…. */
+  private textureButtons(canRemove: boolean): HTMLElement {
     const field = document.createElement('div');
-    field.className = 'panel-field';
+    field.className = 'panel-field panel-buttons';
+    field.setAttribute('role', 'group');
+    field.setAttribute('aria-label', 'Add or remove textures');
+    field.append(
+      this.dialogButton('Get Textures…', 'Get Textures', 'Add textures from the public packs on the internet', 'get textures', () =>
+        this.host.getTextures(),
+      ),
+      this.dialogButton('Import from .boxe…', 'Import from .boxe', 'Add textures from a Boxelino file on this computer', 'import boxe', () =>
+        this.host.importFromFile(),
+      ),
+      this.importButton(),
+    );
+    if (canRemove) field.appendChild(this.removeButton());
+    return field;
+  }
+
+  /**
+   * A button that opens a dialog and waits for what it does. Reached by keyboard (a mouse click has
+   * already let go of the focus), the focus comes back to it afterwards.
+   */
+  private dialogButton(text: string, name: string, tip: string, key: string, run: () => Promise<void>): HTMLButtonElement {
+    const button = this.button(
+      text,
+      tip,
+      () => {
+        if (this.busy) return;
+        const byKeyboard = document.activeElement === button;
+        this.busy = true;
+        button.setAttribute('aria-busy', 'true');
+        void run()
+          .catch(() => {})
+          .finally(() => {
+            this.busy = false;
+            this.redraw(() => this.build());
+            if (byKeyboard) this.focusKey(key);
+          });
+      },
+      undefined,
+      name,
+    );
+    button.dataset.focusKey = key;
+    button.classList.add('panel-action');
+    return button;
+  }
+
+  /**
+   * Remove Textures…: opens the list of textures to tick. Afterwards the focus is back on the button
+   * when it was reached by keyboard, or on the Textures button when the last texture is gone.
+   */
+  private removeButton(): HTMLButtonElement {
     const button = this.button(
       'Remove Textures…',
-      'Choose saved textures to remove from My Textures',
+      'Choose textures to remove from Textures',
       () => void this.removeSaved(button),
       undefined,
       'Remove Textures',
     );
     button.dataset.focusKey = 'remove textures';
     button.classList.add('panel-action');
-    field.appendChild(button);
-    return field;
+    return button;
   }
 
   private async removeSaved(button: HTMLButtonElement): Promise<void> {
@@ -426,18 +495,15 @@ export class MaterialsPanel extends Panel {
     await this.host.removeSaved();
     this.redraw(() => this.build());
     if (!byKeyboard) return;
-    this.focusKey(this.host.savedTextures().length > 0 ? 'remove textures' : 'texture library');
+    this.focusKey(this.host.textures().length > 0 ? 'remove textures' : 'texture library');
   }
 
   /**
    * Import Image…: opens the file dialog for a PNG, JPEG or WebP image and makes a texture material of
-   * it. While the dialog and the reading take, the button is disabled and busy; afterwards the new
-   * material's properties are open with the focus on the texture width (so its real size can be typed
-   * at once), or, when nothing was added, the focus is back on the button.
+   * it, which is also added to Textures. While the dialog and the reading take, the button is disabled
+   * and busy; afterwards the new material's properties are open, and the focus is back on the button.
    */
-  private importButton(): HTMLElement {
-    const field = document.createElement('div');
-    field.className = 'panel-field';
+  private importButton(): HTMLButtonElement {
     const button = this.button(
       'Import Image…',
       'Make a texture from a PNG, JPEG or WebP image file',
@@ -449,8 +515,7 @@ export class MaterialsPanel extends Panel {
     button.classList.add('panel-action');
     button.disabled = this.importing;
     button.setAttribute('aria-busy', String(this.importing));
-    field.appendChild(button);
-    return field;
+    return button;
   }
 
   private async importImage(button: HTMLButtonElement): Promise<void> {
@@ -468,8 +533,7 @@ export class MaterialsPanel extends Panel {
     }
     if (id) this.propertiesOpen = true;
     this.redraw(() => this.build());
-    if (id) this.focusKey('texture width');
-    else if (byKeyboard) this.focusKey('import image');
+    if (byKeyboard) this.focusKey('import image');
   }
 
   /** Puts the focus on the control with this `data-focus-key`, if it is there. */
@@ -478,40 +542,8 @@ export class MaterialsPanel extends Panel {
     target?.focus();
   }
 
-  /** One saved texture: its picture tinted by its colour, named for the texture and its group ("cladding, My Textures"). */
-  private savedSwatch(texture: SavedTextureInfo, tabStop: boolean, selected: boolean): HTMLElement {
-    const id = savedSwatchId(texture.id);
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'swatch texture-swatch';
-    b.tabIndex = tabStop ? 0 : -1;
-    b.dataset.id = id;
-    b.dataset.focusKey = `texture ${id}`;
-    b.setAttribute('role', 'option');
-    b.setAttribute('aria-selected', String(selected));
-    b.classList.toggle('current', selected);
-    const name = `${texture.name}, ${MY_TEXTURES}`;
-    b.title = name;
-    b.setAttribute('aria-label', name);
-    b.addEventListener('focus', () => {
-      this.focusedTexture = id;
-      for (const other of b.parentElement?.querySelectorAll<HTMLElement>('.swatch') ?? [])
-        other.tabIndex = other === b ? 0 : -1;
-    });
-    const fill = document.createElement('span');
-    fill.className = 'swatch-fill texture-thumb';
-    fill.setAttribute('aria-hidden', 'true');
-    paintSwatchFill(fill, texture, () => this.refresh());
-    b.appendChild(fill);
-    b.addEventListener('click', () => {
-      releaseFocus(b);
-      this.host.chooseSaved(texture.id);
-    });
-    return b;
-  }
-
-  /** One texture of the library: its thumbnail, named for the texture and its group ("Oak, Wood"). */
-  private textureSwatch(texture: TextureInfo, tabStop: boolean, selected: boolean): HTMLElement {
+  /** One texture of the list: its picture tinted by its colour, named for the texture and its group ("Oak, Wood", "cladding, Other"). */
+  private textureSwatch(texture: ListedTexture, tabStop: boolean, selected: boolean): HTMLElement {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'swatch texture-swatch';
@@ -521,7 +553,7 @@ export class MaterialsPanel extends Panel {
     b.setAttribute('role', 'option');
     b.setAttribute('aria-selected', String(selected));
     b.classList.toggle('current', selected);
-    const name = `${texture.name}, ${texture.group}`;
+    const name = listedTextureName(texture);
     b.title = name;
     b.setAttribute('aria-label', name);
     b.addEventListener('focus', () => {
@@ -532,9 +564,7 @@ export class MaterialsPanel extends Panel {
     const fill = document.createElement('span');
     fill.className = 'swatch-fill texture-thumb';
     fill.setAttribute('aria-hidden', 'true');
-    const url = thumbnailUrl(texture.id);
-    if (url) fill.style.backgroundImage = `url(${url})`;
-    else fill.style.background = texture.color;
+    paintSwatchFill(fill, texture, this.thumbnailReady);
     b.appendChild(fill);
     b.addEventListener('click', () => {
       releaseFocus(b);
@@ -564,7 +594,7 @@ export class MaterialsPanel extends Panel {
     fill.className = 'swatch-fill';
     // A texture the library has, or an image that can be read, shows as its thumbnail, tinted by the
     // colour; any other shows the colour. An image shows its average colour until its thumbnail is made.
-    paintSwatchFill(fill, m, () => this.refresh());
+    paintSwatchFill(fill, m, this.thumbnailReady);
     b.appendChild(fill);
     b.addEventListener('click', (event) => {
       releaseFocus(b);
@@ -622,8 +652,39 @@ export class MaterialsPanel extends Panel {
     opacity.addEventListener('change', () => this.host.update(m.id, { opacity: Number(opacity.value) / 100 }));
 
     box.append(row('Name', name), row(colourFieldLabel(m.texture), color), row('Opacity', opacity));
-    if (m.texture) box.append(...this.textureFields(m, m.texture, row));
+    if (m.texture) box.append(this.groupField(m, row), ...this.textureFields(m, m.texture, row));
     return box;
+  }
+
+  /**
+   * The Group field of a textured material: a text field that suggests the known groups and those in use.
+   * What is typed is tidied (`normaliseGroup`): spaces at the ends and letter case do not make a new
+   * group, and an empty field or "Other" means none. A change is one undo step; one that changes
+   * nothing makes none.
+   */
+  private groupField(m: MaterialInfo, row: (label: string, input: HTMLElement) => HTMLElement): HTMLElement {
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.value = m.group ?? '';
+    input.maxLength = MAX_GROUP_LENGTH * 2; // typed spaces count here; what is kept is tidied to 40
+    input.setAttribute('aria-label', 'Group');
+    input.dataset.focusKey = 'material group';
+    const suggestions = document.createElement('datalist');
+    suggestions.id = GROUPS_ID;
+    for (const group of this.host.groups()) {
+      const option = document.createElement('option');
+      option.value = group;
+      suggestions.appendChild(option);
+    }
+    input.setAttribute('list', GROUPS_ID);
+    input.addEventListener('change', () => {
+      const group = normaliseGroup(input.value, this.host.groups());
+      input.value = group ?? '';
+      if (group !== m.ownGroup) this.host.update(m.id, { group });
+    });
+    const field = row('Group', input);
+    field.appendChild(suggestions);
+    return field;
   }
 
   /**
@@ -699,7 +760,7 @@ export class MaterialsPanel extends Panel {
   }
 
   /**
-   * Save to My Textures: keeps a copy of the material as it is now. A size just typed is committed when
+   * Save to Textures: keeps a copy of the material as it is now. A size just typed is committed when
    * the click takes the focus from its field, before the click is handled, so it is the size saved. The
    * button waits while the copy is made, which may wait for an answer about a name already taken.
    */
@@ -707,11 +768,11 @@ export class MaterialsPanel extends Panel {
     const field = document.createElement('div');
     field.className = 'panel-field';
     const button = this.button(
-      'Save to My Textures',
-      'Keep a copy of this texture in My Textures, to use again in any model',
+      'Save to Textures',
+      'Keep a copy of this texture in Textures, to use again in any model',
       () => void this.saveMaterial(button, id),
       undefined,
-      'Save to My Textures',
+      'Save to Textures',
     );
     button.dataset.focusKey = 'save texture';
     button.classList.add('panel-action');

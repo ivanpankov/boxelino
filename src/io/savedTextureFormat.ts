@@ -1,4 +1,5 @@
 import { type Material, type Texture, isPatternTexture } from '../core/Material';
+import { normaliseGroup } from '../core/textureGroups';
 import { parseImageDataUrl } from '../textures/imageFile';
 import { FormatError, checkMaterial } from './format';
 
@@ -7,17 +8,17 @@ export const SAVED_TEXTURE_FORMAT = 'boxelino-texture';
 /** The newest layout this version reads and writes. */
 export const SAVED_TEXTURE_VERSION = 1;
 
-/** A material as it is kept: everything but the model's id for it. It always has a texture. */
+/** A material as it is kept: everything but the model's id for it. It always has a texture, and may have a group. */
 export type SavedMaterial = Omit<Material, 'id' | 'texture'> & { texture: Texture };
 
-/** One texture of My Textures: the material and when it was first saved (`Date.now()`). */
+/** One texture of the Textures list: the material and when it was first saved (`Date.now()`). */
 export interface SavedTexture {
   savedAt: number;
   material: SavedMaterial;
 }
 
 /** A copy that holds only the fields a texture has, so nothing else a file carries is kept or written. */
-function cleanTexture(texture: Texture): Texture {
+export function cleanTexture(texture: Texture): Texture {
   const common = {
     width: texture.width,
     height: texture.height,
@@ -37,6 +38,7 @@ export function writeSavedTexture({ savedAt, material }: SavedTexture): string {
       name: material.name,
       color: material.color,
       opacity: material.opacity,
+      ...(material.group !== undefined && { group: material.group }),
       texture: cleanTexture(material.texture),
     },
   });
@@ -69,12 +71,14 @@ export function readSavedTexture(text: string): SavedTexture | null {
   }
   const texture = material.texture as Texture;
   if (!isPatternTexture(texture) && !parseImageDataUrl(texture.image)) return null;
+  const group = typeof material.group === 'string' ? normaliseGroup(material.group) : undefined;
   return {
     savedAt: data.savedAt,
     material: {
       name: material.name as string,
       color: material.color as string,
       opacity: material.opacity as number,
+      ...(group !== undefined && { group }),
       texture: cleanTexture(texture),
     },
   };

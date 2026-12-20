@@ -164,8 +164,8 @@ function object(value: unknown, path: string): Data {
 }
 
 /**
- * Checks what a material is apart from its id: name, colour, opacity and, when it has one, its
- * texture. Throws a `FormatError` that says where (`at` is the material's path, such as
+ * Checks what a material is apart from its id: name, colour, opacity and, when it has them, its
+ * group and texture. Throws a `FormatError` that says where (`at` is the material's path, such as
  * `materials[3]`) and why. A `.boxe` file's materials and a saved texture are held to these rules alike.
  */
 export function checkMaterial(material: Record<string, unknown>, at: string): void {
@@ -174,6 +174,7 @@ export function checkMaterial(material: Record<string, unknown>, at: string): vo
     fail(`${at}.color`, 'expected a colour like #aabbcc');
   const opacity = num(material.opacity, `${at}.opacity`);
   if (opacity <= 0 || opacity > 1) fail(`${at}.opacity`, 'expected a number above 0 and up to 1');
+  if (material.group !== undefined && typeof material.group !== 'string') fail(`${at}.group`, 'expected text');
   if (material.texture !== undefined) {
     const textureAt = `${at}.texture`;
     const texture = object(material.texture, textureAt);

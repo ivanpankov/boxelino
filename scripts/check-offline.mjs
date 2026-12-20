@@ -68,6 +68,11 @@ try {
   check('the page is answered by the worker', await browser.evaluate(`!!navigator.serviceWorker.controller`));
   await settle(browser, 4);
 
+  // The starter textures are part of the app, so the list has them with no network.
+  await browser.evaluate(`[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Textures')?.click()`);
+  const starter = await waitFor(browser, `document.querySelectorAll('.texture-swatch').length === 8`, { timeout: 10000 });
+  check('with the network off the Textures list has the eight starter textures', !!starter);
+
   // Editing and saving work as online.
   const { key, click, hover, enter, counts } = await appActions(browser);
   await key('r');

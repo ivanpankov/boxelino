@@ -129,14 +129,14 @@ describe('the window', () => {
     expect(Object.isFrozen(WEB_PREFERENCES)).toBe(true);
   });
 
-  it('sends a Content Security Policy that allows only the app and its two connections', () => {
+  it('sends a Content Security Policy that allows only the app and its three connections', () => {
     expect(CSP.split('; ')).toEqual([
       "default-src 'self'",
       "script-src 'self'",
       "style-src 'self'",
       "img-src 'self' data: blob:",
       "font-src 'self' data:",
-      "connect-src 'self' https://api.anthropic.com ws://127.0.0.1:*",
+      "connect-src 'self' https://api.anthropic.com ws://127.0.0.1:* https://raw.githubusercontent.com/ivanpankov/boxelino-textures/",
       "worker-src 'self' blob:",
       "object-src 'none'",
       "base-uri 'none'",
@@ -144,6 +144,16 @@ describe('the window', () => {
       "frame-ancestors 'none'",
     ]);
     expect(CSP).not.toMatch(/unsafe-(eval|inline)/);
+  });
+
+  it('allows the textures repository by its folder, not the host, so no other repository can be reached', () => {
+    const connect = CSP.split('; ').find((d) => d.startsWith('connect-src'))!;
+    const sources = connect.split(' ').slice(1);
+    const github = sources.filter((s) => s.includes('githubusercontent.com'));
+    expect(github).toEqual(['https://raw.githubusercontent.com/ivanpankov/boxelino-textures/']);
+    expect(github[0]!.endsWith('/')).toBe(true); // a source that ends in / matches by path prefix
+    expect(sources).not.toContain('https://raw.githubusercontent.com');
+    expect(sources.some((s) => s === '*' || s.startsWith('https:') && s.endsWith('*'))).toBe(false);
   });
 
   it('sets only the software WebGL fallback among Chromium switches', () => {

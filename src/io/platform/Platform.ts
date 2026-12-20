@@ -62,7 +62,7 @@ export interface SavedTextureEntry {
 }
 
 /**
- * The textures a person has saved (My Textures), kept between sessions. Unlike the autosave, which tries
+ * The textures a person has saved (the Textures list), kept between sessions. Unlike the autosave, which tries
  * again at the next change, a failed `write` or `remove` rejects, so the person can be told.
  */
 export interface SavedTextureStore {
@@ -123,7 +123,7 @@ export interface Platform {
     write(entry: AutosaveEntry): Promise<void>;
     clear(id: string): Promise<void>;
   };
-  /** The textures the person saved to My Textures. */
+  /** The textures the person saved to Textures. */
   savedTextures: SavedTextureStore;
   prefs: Prefs;
 

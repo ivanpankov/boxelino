@@ -43,6 +43,11 @@ export interface Material {
   /** 1 is opaque. */
   opacity: number;
   texture?: Texture;
+  /**
+   * What kind of material it is, such as Wood or a name the person typed (`core/textureGroups.ts`).
+   * It names the material, not its pixels, so two materials that look the same may differ in it.
+   */
+  group?: string;
 }
 
 /** The palette every new model starts with (ids `m1`…). */

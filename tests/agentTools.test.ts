@@ -8,6 +8,9 @@ import type { Model } from '../src/core/Model';
 import { containerBounds, curveEdges } from '../src/core/ops/query';
 import { snapshotModel } from '../src/core/serialize';
 import { MoveTool } from '../src/tools/MoveTool';
+import { SavedTextures } from '../src/app/SavedTextures';
+import { loadStarterSet } from '../src/app/starterSet';
+import { MemoryPlatform } from '../src/io/platform/MemoryPlatform';
 import { PushPullTool } from '../src/tools/PushPullTool';
 import { RotateTool } from '../src/tools/RotateTool';
 import { buildOutline } from '../src/ui/panels/viewModels';
@@ -787,39 +790,140 @@ describe('result text', () => {
 describe('textures for agents', () => {
   type Listed = {
     count: number;
-    textures: { id: string; name: string; group: string; width: number; height: number; color: string }[];
+    note?: string;
+    textures: {
+      id: string;
+      name: string;
+      group: string | null;
+      width: number;
+      height: number;
+      turned: boolean;
+      color: string;
+      tint?: string;
+      opacity?: number;
+    }[];
   };
   type Item = {
     id: string;
+    group?: string;
     texture?: string;
     texture_width?: number;
     texture_height?: number;
     texture_turned?: boolean;
   };
   const items = async (s: Setup) => (await s.call<{ items: Item[] }>('list_entities', { kind: 'materials' })).items;
+  const PICTURE = 'data:image/jpeg;base64,/9j/AAAA';
 
-  it('Listing textures: 26 with ids, the same list every time, and the model unchanged', async () => {
-    const s = setup();
+  /** The person's list over memory storage, with the starter set as the app has it, and a world that reads it. */
+  const withList = (starter = true) => {
+    const platform = new MemoryPlatform();
+    let next = 0;
+    const list = new SavedTextures(platform.savedTextures, {
+      newId: () => `t${++next}`,
+      ...(starter && { starter: loadStarterSet }),
+    });
+    const textures = async () => {
+      await list.load();
+      return list.list();
+    };
+    const host = headlessHost(undefined, undefined, textures);
+    const api = new ModelApi(host);
+    const call = async <T = EditReport,>(name: string, input: object = {}): Promise<T> => {
+      const result = await runTool(api, name, input);
+      if (!result.ok) throw new Error(`${name}: ${result.error}`);
+      return result.value as T;
+    };
+    const fail = async (name: string, input: object = {}): Promise<string> => {
+      const result = await runTool(api, name, input);
+      if (result.ok) throw new Error(`${name} should have failed`);
+      return result.error;
+    };
+    return { list, host, api, model: host.model, history: host.history, call, fail };
+  };
+  type World = ReturnType<typeof withList>;
+  /** The id of the texture the list has under this name. */
+  const idOf = async (s: World, name: string) => {
+    const listed = await s.call<Listed>('list_textures');
+    return listed.textures.find((t) => t.name === name)!.id;
+  };
+  const addPicture = (s: World, name: string, over: object = {}) =>
+    s.list.addMany([
+      {
+        name,
+        color: '#ffffff',
+        opacity: 1,
+        texture: { image: PICTURE, width: 2400, height: 1200, average: '#8a4b2c' },
+        ...over,
+      },
+    ]);
+
+  it('Listing textures before Textures was ever opened: the eight starter textures, by group, and the model unchanged', async () => {
+    const s = withList();
     const position = s.history.position;
     const before = state(s.model);
     const first = await s.call<Listed>('list_textures');
-    expect(first.count).toBe(26);
-    expect(first.textures.map((t) => t.id)).toEqual(expect.arrayContaining(['oak', 'red-brick']));
+    expect(first.count).toBe(8);
+    expect(first.textures.map((t) => `${t.name} (${t.group})`)).toEqual([
+      'Oak (Wood)',
+      'Pine (Wood)',
+      'Red brick (Masonry)',
+      'Ceramic tile (Tile)',
+      'Granite (Stone)',
+      'Concrete (Surfaces)',
+      'Brushed steel (Metal)',
+      'Fabric (Fabric)',
+    ]);
     expect(first.textures[0]).toEqual({
-      id: 'oak',
+      id: 'starter-oak',
       name: 'Oak',
       group: 'Wood',
-      width: expect.any(Number),
-      height: expect.any(Number),
+      width: 2240,
+      height: 560,
+      turned: false,
       color: expect.stringMatching(/^#[0-9a-f]{6}$/),
     });
+    expect(first).not.toHaveProperty('note');
     expect(await s.call('list_textures')).toEqual(first);
     expect(s.history.position).toBe(position);
     expect(state(s.model)).toBe(before);
+    expect(JSON.stringify(first)).not.toContain('data:');
   });
 
-  it('Oak floor: a textured material, painted on a face, is one undo step and white by default', async () => {
-    const s = setup();
+  it('a texture the person added is listed with its size, in its group, and without its picture', async () => {
+    const s = withList();
+    await addPicture(s, 'cladding', { group: 'Roofing' });
+    await addPicture(s, 'plain', { texture: { image: `${PICTURE}AAAA`, width: 500, height: 500 } });
+    const listed = await s.call<Listed>('list_textures');
+    const names = listed.textures.map((t) => t.name);
+    // After the known groups, the own groups by name, then Other.
+    expect(names.slice(-2)).toEqual(['cladding', 'plain']);
+    expect(listed.textures.find((t) => t.name === 'cladding')).toMatchObject({
+      group: 'Roofing',
+      width: 2400,
+      height: 1200,
+      color: '#8a4b2c',
+    });
+    expect(listed.textures.find((t) => t.name === 'plain')!.group).toBeNull();
+    expect(JSON.stringify(listed)).not.toContain('/9j/');
+  });
+
+  it('a tinted or translucent texture says so', async () => {
+    const s = withList(false);
+    await addPicture(s, 'smoked', { color: '#303030', opacity: 0.5 });
+    const [smoked] = (await s.call<Listed>('list_textures')).textures;
+    expect(smoked).toMatchObject({ name: 'smoked', tint: '#303030', opacity: 0.5 });
+  });
+
+  it('an empty list says the person can add textures in the Materials panel', async () => {
+    const s = withList(false);
+    const listed = await s.call<Listed>('list_textures');
+    expect(listed.count).toBe(0);
+    expect(listed.textures).toEqual([]);
+    expect(listed.note).toMatch(/Materials panel/);
+  });
+
+  it('Oak floor: a material from the list, by name in any case, painted on a face, is one undo step and as the list has it', async () => {
+    const s = withList();
     const face = (await s.call('draw_rectangle', { corner: [0, 0, 0], side_a: [3000, 0, 0], side_b: [0, 2000, 0] }))
       .created.faces[0]!.id;
     const made = await s.call<EditReport & { material: string }>('create_material', {
@@ -830,8 +934,9 @@ describe('textures for agents', () => {
     expect(s.model.registry.materials.has(made.material)).toBe(false);
     s.history.redo();
     const oak = s.model.registry.materials.get(made.material)!;
-    expect(oak).toMatchObject({ name: 'Oak floor', color: '#ffffff', opacity: 1 });
-    expect(oak.texture).toMatchObject({ pattern: 'oak' });
+    expect(oak).toMatchObject({ name: 'Oak floor', color: '#ffffff', opacity: 1, group: 'Wood' });
+    expect(oak.texture).toMatchObject({ width: 2240, height: 560 });
+    expect(oak.texture).toHaveProperty('image');
     expect(oak.texture).not.toHaveProperty('turned');
     await s.call('paint', { material: made.material, faces: [face] });
     expect(s.model.root.faces.get(face)!.frontMaterial).toBe(made.material);
@@ -840,25 +945,52 @@ describe('textures for agents', () => {
     expect(s.model.registry.materials.has(made.material)).toBe(false);
   });
 
-  it('Larger bricks, turned: size and turn are kept', async () => {
-    const s = setup();
+  it('takes the texture by its id as well, with the colour and opacity of the list', async () => {
+    const s = withList(false);
+    await addPicture(s, 'smoked', { color: '#303030', opacity: 0.5 });
+    const id = await idOf(s, 'smoked');
+    const { material } = await s.call<{ material: string }>('create_material', { name: 'Smoked glass', texture: id });
+    expect(s.model.registry.materials.get(material)).toMatchObject({ color: '#303030', opacity: 0.5 });
+    const own = await s.call<{ material: string }>('create_material', {
+      name: 'Clear',
+      texture: id,
+      color: '#ffffff',
+      opacity: 1,
+    });
+    expect(s.model.registry.materials.get(own.material)).toMatchObject({ color: '#ffffff', opacity: 1 });
+  });
+
+  it('Larger bricks, turned: size and turn are kept, and Red brick in the list is unchanged', async () => {
+    const s = withList();
+    const brick = await idOf(s, 'Red brick');
+    const before = JSON.stringify(s.list.list());
     const { material } = await s.call<{ material: string }>('create_material', {
       name: 'Big brick',
-      texture: 'red-brick',
+      texture: brick,
       texture_width: 430,
       texture_height: 130,
       texture_turned: true,
     });
-    expect(s.model.registry.materials.get(material)!.texture).toEqual({
-      pattern: 'red-brick',
-      width: 430,
-      height: 130,
-      turned: true,
+    expect(s.model.registry.materials.get(material)!.texture).toMatchObject({ width: 430, height: 130, turned: true });
+    expect(JSON.stringify(s.list.list())).toBe(before);
+  });
+
+  it('turns a texture off that the list has turned, when asked', async () => {
+    const s = withList(false);
+    const turned = { texture: { image: PICTURE, width: 100, height: 200, turned: true as const } };
+    await addPicture(s, 'sideways', turned);
+    const kept = await s.call<{ material: string }>('create_material', { name: 'As listed', texture: 'sideways' });
+    expect(s.model.registry.materials.get(kept.material)!.texture).toMatchObject({ turned: true });
+    const off = await s.call<{ material: string }>('create_material', {
+      name: 'Upright',
+      texture: 'sideways',
+      texture_turned: false,
     });
+    expect(s.model.registry.materials.get(off.material)!.texture).not.toHaveProperty('turned');
   });
 
   it('a colour with a texture tints it', async () => {
-    const s = setup();
+    const s = withList();
     const { material } = await s.call<{ material: string }>('create_material', {
       name: 'Dark oak',
       texture: 'oak',
@@ -868,7 +1000,7 @@ describe('textures for agents', () => {
   });
 
   it('Unknown texture: the message says how to list the textures and nothing is added', async () => {
-    const s = setup();
+    const s = withList();
     const before = state(s.model);
     const message = await s.fail('create_material', { name: 'Plastic', texture: 'plastic' });
     expect(message).toContain('There is no texture "plastic"');
@@ -876,8 +1008,22 @@ describe('textures for agents', () => {
     expect(state(s.model)).toBe(before);
   });
 
+  it('a name that two textures have fails and gives their ids', async () => {
+    const s = withList(false);
+    await addPicture(s, 'Walnut');
+    await addPicture(s, 'walnut', { texture: { image: `${PICTURE}AAAA`, width: 1, height: 1 } });
+    const ids = (await s.call<Listed>('list_textures')).textures.map((t) => t.id);
+    expect(ids).toHaveLength(2);
+    const before = state(s.model);
+    const message = await s.fail('create_material', { name: 'Floor', texture: 'WALNUT' });
+    for (const id of ids) expect(message).toContain(id);
+    expect(state(s.model)).toBe(before);
+    // Each is still there by its id.
+    expect((await s.call<{ material: string }>('create_material', { name: 'Floor', texture: ids[0] })).material).toBeTruthy();
+  });
+
   it('No colour and no texture, a size without a texture, and a size of zero are errors that change nothing', async () => {
-    const s = setup();
+    const s = withList();
     const before = state(s.model);
     expect(await s.fail('create_material', { name: 'Nothing' })).toMatch(/colour .* or a texture is needed/);
     expect(await s.fail('create_material', { name: 'Sized', color: '#ff0000', texture_width: 300 })).toMatch(
@@ -893,7 +1039,7 @@ describe('textures for agents', () => {
   });
 
   it('Same again returns the first material; a name taken by a different texture fails and names it', async () => {
-    const s = setup();
+    const s = withList();
     const first = await s.call<{ material: string }>('create_material', { name: 'Oak floor', texture: 'oak' });
     const count = s.model.registry.materials.size;
     const second = await s.call<{ material: string; changed: boolean }>('create_material', {
@@ -903,7 +1049,7 @@ describe('textures for agents', () => {
     expect(second).toMatchObject({ material: first.material, changed: false });
     expect(s.model.registry.materials.size).toBe(count);
     const before = state(s.model);
-    const message = await s.fail('create_material', { name: 'Oak floor', texture: 'walnut' });
+    const message = await s.fail('create_material', { name: 'Oak floor', texture: 'pine' });
     expect(message).toContain(first.material);
     expect(await s.fail('create_material', { name: 'Oak floor', texture: 'oak', texture_width: 100 })).toContain(
       first.material,
@@ -914,40 +1060,66 @@ describe('textures for agents', () => {
     expect(state(s.model)).toBe(before);
   });
 
-  it('Reading materials: a textured one shows its texture, size and turn, a plain one none', async () => {
-    const s = setup();
+  it('Reading materials: a textured one shows its texture, group, size and turn, a plain one none', async () => {
+    const s = withList();
     await s.call('create_material', { name: 'Oak floor', texture: 'oak', texture_turned: true });
     const plain = (await s.call<{ material: string }>('create_material', { name: 'Red', color: '#ff0000' })).material;
     const listed = await items(s);
-    const oak = listed.find((m) => m.texture === 'oak')!;
+    const oak = listed.find((m) => (m as Item & { name?: string }).name === 'Oak floor')!;
     expect(oak).toMatchObject({
-      texture: 'oak',
+      texture: 'image',
+      group: 'Wood',
       texture_turned: true,
       texture_width: expect.any(Number),
       texture_height: expect.any(Number),
     });
     expect(listed.find((m) => m.id === plain)).not.toHaveProperty('texture');
+    expect(listed.find((m) => m.id === plain)).not.toHaveProperty('group');
+    expect(JSON.stringify(listed)).not.toContain('data:');
+  });
+
+  it("Reading materials: an older model's built-in oak shows its id and the group Wood", async () => {
+    const s = withList();
+    s.history.run('Older file', (e) => {
+      const m = e.addMaterial('Floor', '#ffffff');
+      e.updateMaterial(m.id, { texture: { pattern: 'oak', width: 2240, height: 560 } });
+    });
+    const older = (await items(s)).find((m) => m.texture === 'oak')!;
+    expect(older).toMatchObject({ texture: 'oak', group: 'Wood', texture_width: 2240, texture_turned: false });
   });
 
   it('Reading materials: an imported image shows as "image" with its size and turn, and no image data', async () => {
-    const s = setup();
+    const s = withList();
     s.history.run('Import Texture', (e) => {
       const m = e.addMaterial('Panel', '#ffffff');
       e.updateMaterial(m.id, {
-        texture: { image: 'data:image/jpeg;base64,/9j/AAAA', width: 2400, height: 1200, turned: true, average: '#8a4b2c' },
+        texture: { image: PICTURE, width: 2400, height: 1200, turned: true, average: '#8a4b2c' },
+        group: 'Cladding',
       });
     });
     const listed = await items(s);
     const panel = listed.find((m) => m.texture === 'image')!;
-    expect(panel).toMatchObject({ texture: 'image', texture_width: 2400, texture_height: 1200, texture_turned: true });
+    expect(panel).toMatchObject({
+      texture: 'image',
+      group: 'Cladding',
+      texture_width: 2400,
+      texture_height: 1200,
+      texture_turned: true,
+    });
     expect(JSON.stringify(listed)).not.toContain('data:');
     expect(JSON.stringify(listed)).not.toContain('/9j/');
     expect(JSON.stringify(listed)).not.toContain('not drawn');
   });
 
-  it('create_material cannot make an image: "image" is not a library texture', async () => {
-    const s = setup();
+  it('create_material cannot make a material from "image": it is not a texture of the list', async () => {
+    const s = withList();
     expect(await s.fail('create_material', { name: 'Photo', texture: 'image' })).toContain('list_textures');
+  });
+
+  it('a host with no list gives no textures', async () => {
+    const s = setup();
+    expect((await s.call<Listed>('list_textures')).count).toBe(0);
+    expect(await s.fail('create_material', { name: 'Floor', texture: 'oak' })).toContain('list_textures');
   });
 
   it('the chat describes the calls', () => {

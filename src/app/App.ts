@@ -28,6 +28,8 @@ import { deselect } from './deselect';
 import { createImageCodec } from '../render/imageCodec';
 import { materialsHost } from './materialsHost';
 import { type NameClash, SavedTextures } from './SavedTextures';
+import { loadStarterSet } from './starterSet';
+import { groupOf } from '../core/textureGroups';
 import { ModifierBarVisibility } from './ModifierBarVisibility';
 import {
   componentIds,
@@ -59,8 +61,10 @@ import { progressDialog } from '../ui/ProgressDialog';
 import { exportDialog } from '../ui/ExportDialog';
 import { importImageDialog } from '../ui/ImageImportDialog';
 import { textureChecklistDialog } from '../ui/TextureChecklistDialog';
+import { getTexturesDialog } from '../ui/GetTexturesDialog';
+import { createPackClient } from '../io/texturePacks';
 import { Autosave } from './Autosave';
-import { Document as FileDocument } from './Document';
+import { Document as FileDocument, FILTERS } from './Document';
 import { type PhaseRecorder, read, write, type ViewState } from '../io/format';
 import { MenuBar, type MenuDef } from '../ui/MenuBar';
 import { type MenuHost, NATIVE_MENUS_CLASS, addUpdateMenuItem, buildMenus, usesNativeMenus } from './menus';
@@ -181,6 +185,8 @@ export class App {
   private readonly viewCube: ViewCube;
   private readonly statusBar: StatusBar;
   private readonly vcb = new MeasurementsBox();
+  /** The Textures list: the panel shows it and the assistant reads it, so they are one. */
+  private readonly textureList: SavedTextures;
   /** Every shortcut, remembered through the platform. */
   private readonly keymap: Keymap;
 
@@ -220,6 +226,7 @@ export class App {
     private readonly platform: Platform,
   ) {
     this.units = UnitSettings.load(platform.prefs);
+    this.textureList = new SavedTextures(platform.savedTextures, { starter: loadStarterSet });
     this.preferences = new Preferences(platform.prefs);
     this.assistantSettings = new AssistantSettings(platform.prefs);
     this.updateSettings = new UpdateSettings(platform.prefs);
@@ -540,6 +547,12 @@ export class App {
       units: this.units,
       enterContext: (id) => this.model.enter(id),
       leaveContext: () => this.model.leave(),
+      // Read from storage each time, so a texture added in another tab is there, and the starter set
+      // is there before the person has ever opened Textures.
+      textures: async () => {
+        await this.textureList.load();
+        return this.textureList.list();
+      },
       view: {
         setView: (preset) => {
           camera.setView(preset, false);
@@ -1162,7 +1175,7 @@ export class App {
       assign: (id) => update(selectedNodes(), 'Set Tag', { tag: id }),
       canAssign: () => this.selection.groups.size + this.selection.instances.size > 0,
     });
-    const savedTextures = new SavedTextures(this.platform.savedTextures);
+    const savedTextures = this.textureList;
     savedTextures.onChange(() => this.refreshPanels());
     const materials = new MaterialsPanel(
       materialsHost(
@@ -1183,7 +1196,7 @@ export class App {
           confirm: (text) => confirmDialog(text),
           askNameClash: async (name) =>
             (await choiceDialog<NameClash>(
-              `My Textures already has a different texture named “${name}”. Replace it, or keep both?`,
+              `Textures already has a different texture named “${name}”. Replace it, or keep both?`,
               [
                 { label: 'Cancel', value: 'cancel' },
                 { label: 'Replace', value: 'replace' },
@@ -1193,7 +1206,7 @@ export class App {
           chooseToRemove: (entries) =>
             textureChecklistDialog({
               title: 'Remove Textures',
-              note: 'Tick the textures to remove from My Textures. Models that use them keep their own copy.',
+              note: 'Tick the textures to remove from Textures. Models that use them keep their own copy.',
               action: 'Remove',
               items: entries.map(({ id, material }) => ({
                 id,
@@ -1201,8 +1214,31 @@ export class App {
                 color: material.color,
                 opacity: material.opacity,
                 texture: describeTexture(material.texture),
+                group: groupOf(material),
               })),
             }),
+          openTextureFile: async () => {
+            const opened = await this.platform.openFile(FILTERS, { remember: false });
+            return opened ? { name: opened.ref.name, text: new TextDecoder().decode(opened.bytes) } : null;
+          },
+          choosePack: () => getTexturesDialog(createPackClient()),
+          chooseToAdd: async ({ title, note, offers }) => {
+            const ticked = await textureChecklistDialog({
+              title,
+              note,
+              action: 'Add',
+              items: offers.map(({ material, alreadyThere }, i) => ({
+                id: String(i),
+                name: material.name,
+                color: material.color,
+                opacity: material.opacity,
+                texture: describeTexture(material.texture),
+                group: groupOf(material),
+                ...(alreadyThere && { unavailable: 'already in Textures' }),
+              })),
+            });
+            return ticked && ticked.map(Number);
+          },
         },
         (id, color) => this.modelRenderer.previewMaterialColor(id, color),
       ),

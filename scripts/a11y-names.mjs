@@ -123,18 +123,74 @@ export async function nameChecks({ browser, check, checkNames, axTree, menu }) {
     scenesBefore > 1 && movesWithMany === 2 && movesWithOne === 0 && deleteWithOne,
     `${scenesBefore} scenes: ${movesWithMany} move buttons; 1 scene: ${movesWithOne}, delete ${deleteWithOne}`,
   );
-  await clickButton('Textures'); // the texture library
+  await clickButton('Textures'); // the Textures section
   await waitFor(browser, `document.querySelectorAll('.texture-swatch').length > 0`, { timeout: 3000 });
   tree = await nodes();
-  await checkNames(browser, 'With the texture library open');
+  await checkNames(browser, 'With Textures open');
+  const sectionButtons = ['Get Textures', 'Import from .boxe', 'Import Image', 'Remove Textures'];
   check(
-    'The texture library is a listbox named "Library textures" of options named for texture and group, and its button says it is expanded (Name a texture)',
-    named(tree, 'listbox').includes('Library textures') &&
+    'Textures is a listbox named "Textures" of options named for texture and group, its button says it is expanded, the group filter is a combobox named Group, and the four buttons are named and grouped (Name a texture)',
+    named(tree, 'listbox').includes('Textures') &&
       named(tree, 'option').includes('Oak, Wood') &&
+      named(tree, 'option').includes('Fabric, Fabric') &&
+      named(tree, 'combobox').includes('Group') &&
+      named(tree, 'group').includes('Add or remove textures') &&
+      sectionButtons.every((name) => named(tree, 'button').includes(name)) &&
       String(state('button', 'Textures', 'expanded')) === 'true',
-    `${named(tree, 'listbox').join(', ')}; expanded=${state('button', 'Textures', 'expanded')}`,
+    `${named(tree, 'listbox').join(', ')}; expanded=${state('button', 'Textures', 'expanded')}; buttons ${sectionButtons.filter((name) => !named(tree, 'button').includes(name)).join(', ') || 'all named'}`,
   );
+  // Get Textures…: named dialog, the packs a listbox of named options, progress and errors in a status.
+  {
+    const base = 'https://raw.githubusercontent.com/ivanpankov/boxelino-textures/';
+    await evaluate(`(() => {
+      window.__packMode = 'online';
+      const real = window.fetch.bind(window);
+      window.fetch = async (url, init) => {
+        if (!String(url).startsWith(${JSON.stringify(base)})) return real(url, init);
+        if (window.__packMode === 'offline') throw new TypeError('Failed to fetch');
+        return new Response(JSON.stringify({ format: 'boxelino-texture-packs', version: 1, packs: [
+          { name: 'Test pack', file: 'test-pack.boxe', textures: 2, bytes: 2048 },
+          { name: 'Other pack', file: 'other-pack.boxe', textures: 1, bytes: 900 },
+        ] }));
+      };
+    })()`);
+    const open = `!!document.querySelector('dialog.get-dialog[open]')`;
+    const gone = `!document.querySelector('dialog.get-dialog')`;
+    await clickButton('Get Textures');
+    await waitFor(browser, `${open} && document.querySelectorAll('.pack-option').length === 2`, { timeout: 5000 });
+    await settle(browser);
+    tree = await nodes();
+    await checkNames(browser, 'In the Get Textures dialog');
+    const packsNamed = named(tree, 'option').filter((n) => / textures?, /.test(n));
+    check(
+      'The Get Textures dialog is named after its title, the packs are a listbox named Packs of options naming the pack, its textures and its size, there is a status for progress and Cancel is a button',
+      named(tree, 'dialog').includes('Get Textures') &&
+        named(tree, 'listbox').includes('Packs') &&
+        packsNamed.join() === 'Test pack, 2 textures, 2 KB,Other pack, 1 texture, 1 KB' &&
+        named(tree, 'status').length > 0 &&
+        named(tree, 'button').includes('Cancel'),
+      `${named(tree, 'dialog').join()}; ${named(tree, 'listbox').join()}; ${packsNamed.join(' | ')}`,
+    );
+    await press(browser, 'Escape');
+    await waitFor(browser, gone, { timeout: 5000 });
+    // Offline: the error is in the status, which is live, and Try again is a named button.
+    await evaluate(`window.__packMode = 'offline'`);
+    await clickButton('Get Textures');
+    await waitFor(browser, `${open} && /could not be reached/.test(document.querySelector('dialog.get-dialog [role="status"]').textContent)`, { timeout: 5000 });
+    await settle(browser);
+    tree = await nodes();
+    await checkNames(browser, 'In the Get Textures dialog, offline');
+    const live = await evaluate(`document.querySelector('dialog.get-dialog [role="status"]').getAttribute('aria-live') ?? 'implicit'`);
+    check(
+      'When the packs cannot be reached the dialog says so in its status, which is announced, and offers Try again and Cancel as named buttons',
+      named(tree, 'button').includes('Try again') && named(tree, 'button').includes('Cancel') && /^(polite|implicit)$/.test(live),
+      `live ${live}; buttons ${named(tree, 'button').filter((n) => n === 'Try again' || n === 'Cancel').join()}`,
+    );
+    await press(browser, 'Escape');
+    await waitFor(browser, gone, { timeout: 5000 });
+  }
   // Import Image… is named, and what it adds has a swatch named for the material and named size fields.
+  tree = await nodes(); // the dialogs above are closed
   const importNamed = named(tree, 'button').includes('Import Image');
   const dialogOpen = `!!document.querySelector('dialog.import-dialog[open]')`;
   const dialogGone = `!document.querySelector('dialog.import-dialog')`;
@@ -211,13 +267,23 @@ export async function nameChecks({ browser, check, checkNames, axTree, menu }) {
     JSON.stringify({ asItIs, nowSeamless }),
   );
   check(
+    'The Import Image dialog has a Group field (a combobox with suggestions) and Width and Height text fields, all named, beside the seamless settings',
+    named(tree, 'combobox').includes('Group') && named(tree, 'textbox').includes('Width') && named(tree, 'textbox').includes('Height'),
+    `${named(tree, 'combobox').join()}; ${named(tree, 'textbox').join()}`,
+  );
+  check(
     'The dialog tells a screen reader, in a polite live region, when the preview is ready (Import Image dialog by keyboard and screen reader)',
     announced === 'polite:Preview ready',
     announced,
   );
   await clickButton('Import');
   await waitFor(browser, dialogGone, { timeout: 10000 });
-  await waitFor(browser, `document.activeElement?.getAttribute('aria-label') === 'Texture width'`, { timeout: 5000 });
+  // The imported picture is also added to Textures.
+  await waitFor(
+    browser,
+    `[...document.querySelectorAll('.texture-swatch')].some((e) => e.getAttribute('aria-label') === 'a11y-bricks, Other')`,
+    { timeout: 5000 },
+  );
   await settle(browser);
   tree = await nodes();
   await checkNames(browser, 'After importing an image texture');
@@ -230,36 +296,38 @@ export async function nameChecks({ browser, check, checkNames, axTree, menu }) {
     `import button named: ${importNamed}; options: ${named(tree, 'option').slice(-3).join(', ')}; textboxes: ${named(tree, 'textbox').join(', ')}`,
   );
 
-  // ------------------------------------------------ My Textures: save, the library's group and the removal dialog
+  // ------------------------------------------------ Textures: save, the group filter and the removal dialog
   {
     const checklistOpen = `!!document.querySelector('dialog.checklist-dialog[open]')`;
     const checklistGone = `!document.querySelector('dialog.checklist-dialog')`;
-    const saveNamed = named(tree, 'button').includes('Save to My Textures');
-    await clickButton('Save to My Textures');
-    await waitFor(browser, `document.querySelector('.statusbar').innerText.includes('Saved')`, { timeout: 5000 });
-    await waitFor(
-      browser,
-      `[...document.querySelectorAll('.texture-swatch')].some((e) => e.getAttribute('aria-label') === 'a11y-bricks, My Textures')`,
-      { timeout: 5000 },
-    );
+    const imported = `[...document.querySelectorAll('.texture-swatch')].some((e) => e.getAttribute('aria-label') === 'a11y-bricks, Other')`;
+    /** Ticks the removal dialog's box for the imported texture, which has the group Other to itself. */
+    const tickImported = () =>
+      evaluate(
+        `[...document.querySelectorAll('dialog.checklist-dialog .checklist-row')].find((r) => r.textContent.trim() === 'a11y-bricks').querySelector('input').click()`,
+      );
+    const saveNamed = named(tree, 'button').includes('Save to Textures');
+    // The import put the texture in the list; saving it again says so and adds nothing.
+    await clickButton('Save to Textures');
+    await waitFor(browser, `document.querySelector('.statusbar').innerText.includes('already in Textures')`, { timeout: 5000 });
     await settle(browser);
     tree = await nodes();
-    await checkNames(browser, 'With a texture saved to My Textures');
+    await checkNames(browser, 'With a texture imported into Textures');
     const groups = await evaluate(
-      `[...document.querySelector('select[data-focus-key="texture group"]').options].map((o) => o.value).slice(0, 2).join()`,
+      `[...document.querySelector('select[data-focus-key="texture group"]').options].map((o) => o.value).join()`,
     );
     check(
-      'Save to My Textures is a named button; the library lists the saved texture as an option named for it and its group, My Textures follows All in the Group list, and Remove Textures is a named button (Name a saved texture)',
+      'Save to Textures is a named button; the list has the imported texture as an option named for it and its group, the group filter names the groups in use with Other last, and Remove Textures is a named button (Name a saved texture)',
       saveNamed &&
-        named(tree, 'option').includes('a11y-bricks, My Textures') &&
+        named(tree, 'option').includes('a11y-bricks, Other') &&
         named(tree, 'combobox').includes('Group') &&
-        groups === 'All,My Textures' &&
+        groups === 'All,Wood,Masonry,Tile,Stone,Surfaces,Metal,Fabric,Other' &&
         named(tree, 'button').includes('Remove Textures'),
-      `save button named: ${saveNamed}; groups ${groups}; options: ${named(tree, 'option').slice(0, 2).join(', ')}`,
+      `save button named: ${saveNamed}; groups ${groups}; options: ${named(tree, 'option').slice(-3).join(', ')}`,
     );
-    const saved = node('option', 'a11y-bricks, My Textures');
+    const saved = node('option', 'a11y-bricks, Other');
     check(
-      'The saved texture is the selected option while the material that looks like it is current (Mark the current texture)',
+      'The texture is the selected option while the material that looks like it is current (Mark the current texture)',
       String(saved?.properties?.find((p) => p.name === 'selected')?.value.value) === 'true',
       JSON.stringify(saved?.properties),
     );
@@ -269,43 +337,50 @@ export async function nameChecks({ browser, check, checkNames, axTree, menu }) {
     await settle(browser);
     tree = await nodes();
     await checkNames(browser, 'In the Remove Textures dialog');
+    const boxes = named(tree, 'checkbox');
     const untouched = {
       dialog: named(tree, 'dialog').includes('Remove Textures'),
       list: named(tree, 'group').includes('Textures'),
-      boxes: named(tree, 'checkbox').filter((n) => n === 'Select all' || n === 'a11y-bricks').sort().join(),
+      groups: ['Wood', 'Other'].every((g) => named(tree, 'group').includes(g)),
+      boxes: ['Select all', 'Wood, all', 'Other, all', 'Oak', 'a11y-bricks'].every((n) => boxes.includes(n)),
       remove: `${state('button', 'Remove', 'disabled')}`,
     };
-    await evaluate(`document.querySelector('dialog.checklist-dialog .checklist-row input').click()`);
+    await tickImported();
     await settle(browser);
     tree = await nodes();
     const ticked = {
       row: String(state('checkbox', 'a11y-bricks', 'checked')),
+      group: String(state('checkbox', 'Other, all', 'checked')),
+      other: String(state('checkbox', 'Wood, all', 'checked')),
       all: String(state('checkbox', 'Select all', 'checked')),
       remove: `${state('button', 'Remove 1', 'disabled')}`,
     };
     check(
-      'The Remove Textures dialog is named after its title, lists the textures in a group named Textures as checkboxes named for them beside Select all, and Remove is unavailable until one is ticked, then reads Remove 1 (Name the removal dialog)',
+      'The Remove Textures dialog is named after its title, lists the textures in a group named Textures, each group with a box named for it and "all", each texture as a box named for it, and Select all; Remove is unavailable until one is ticked, then reads Remove 1, the group of that texture is ticked and Select all is mixed (Name the removal dialog)',
       untouched.dialog &&
         untouched.list &&
-        untouched.boxes === 'Select all,a11y-bricks' &&
+        untouched.groups &&
+        untouched.boxes &&
         untouched.remove === 'true' &&
         ticked.row === 'true' &&
-        ticked.all === 'true' &&
+        ticked.group === 'true' &&
+        ticked.other === 'false' &&
+        ticked.all === 'mixed' &&
         ticked.remove !== 'true',
       JSON.stringify({ untouched, ticked }),
     );
     await press(browser, 'Escape');
     await waitFor(browser, checklistGone, { timeout: 5000 });
-    // Leave nothing behind: remove the saved texture through the dialog and its question.
+    // Leave nothing behind: remove the imported texture through the dialog and its question.
     await clickButton('Remove Textures');
     await waitFor(browser, checklistOpen, { timeout: 5000 });
-    await evaluate(`document.querySelector('dialog.checklist-dialog .checklist-row input').click()`);
+    await tickImported();
     await clickButton('Remove 1');
     await waitFor(browser, `[...document.querySelectorAll('dialog[open] button')].some((b) => b.textContent === 'Yes')`, {
       timeout: 5000,
     });
     await clickButton('Yes');
-    await waitFor(browser, `!document.querySelector('[data-focus-key="remove textures"]')`, { timeout: 5000 });
+    await waitFor(browser, `!(${imported})`, { timeout: 5000 });
     await settle(browser);
   }
   await menu(browser, 'Undo');

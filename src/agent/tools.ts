@@ -120,7 +120,7 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
   {
     name: 'list_entities',
     description:
-      'Lists faces (id, normal, centre, area, materials), edges (id, ends), groups and component instances (id, name, bounds, material) or materials (id, name, colour, opacity, and for a textured one its texture id, size and turn) of the container being edited, a page at a time.',
+      'Lists faces (id, normal, centre, area, materials), edges (id, ends), groups and component instances (id, name, bounds, material) or materials (id, name, colour, opacity, and for a textured one its texture id, group, size and turn) of the container being edited, a page at a time.',
     input_schema: object(
       {
         kind: string('What to list', KINDS),
@@ -134,7 +134,7 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
   {
     name: 'list_textures',
     description:
-      'Lists the texture library: for each texture its id (use it with create_material), name, group, the size of one repeat (width and height in mm) and its average colour. The same list every time; it does not change the model.',
+      "Lists the person's own Textures, in the order the Materials panel shows them: for each its id (use it, or its name, with create_material), name, group, the size of one repeat (width and height in mm), whether it is turned and its average colour. The list is the person's and differs from one person to the next, so read it before choosing a texture. It does not change the model or the list.",
     input_schema: object({}),
     run: (api) => api.listTextures(),
   },
@@ -393,16 +393,16 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
   {
     name: 'create_material',
     description:
-      'Creates a material and returns its id (or the id of the material that already has that name). Give a colour, or a texture from list_textures (the colour then defaults to white, so the texture shows as it is; any other colour tints it). A texture can have the size of one repeat in mm and a quarter turn. Paint the material with paint afterwards.',
+      "Creates a material and returns its id (or the id of the material that already has that name). Give a colour, or a texture of the person's list from list_textures, by id or by name (the colour then defaults to the texture's own, white unless the person tinted it, so the texture shows as it is; any other colour tints it). A texture can have the size of one repeat in mm and a quarter turn; otherwise it has the size and turn of the list. Paint the material with paint afterwards.",
     input_schema: object(
       {
         name: string('Material name, e.g. "Oak floor"'),
         color: string('Colour as #rrggbb, e.g. "#b5835a". Required without a texture'),
         opacity: number('1 is opaque, 0 fully transparent (default 1)', { minimum: 0, maximum: 1 }),
-        texture: string('Texture id from list_textures, e.g. "oak" or "red-brick"'),
-        texture_width: number("Width of one repeat of the texture in mm (default: the texture's own)"),
-        texture_height: number("Height of one repeat of the texture in mm (default: the texture's own)"),
-        texture_turned: boolean('Turn the texture a quarter turn (90 degrees)'),
+        texture: string('A texture of the list from list_textures: its id, or its name when only one has it, e.g. "Oak"'),
+        texture_width: number("Width of one repeat of the texture in mm (default: the list's)"),
+        texture_height: number("Height of one repeat of the texture in mm (default: the list's)"),
+        texture_turned: boolean("Turn the texture a quarter turn (90 degrees); false makes it unturned (default: the list's)"),
       },
       ['name'],
     ),

@@ -7,7 +7,7 @@ description: "Use Boxelino by keyboard, with themes, UI scale, contrast and redu
 ## Using the interface by keyboard
 
 `Tab` and `Shift+Tab` move through the controls, and the one with the focus has an outline. The
-menus, the Outliner, the scene tabs, the Materials list and the texture library each take one `Tab` stop; inside them use
+menus, the Outliner, the scene tabs, the Materials list and the list of textures each take one `Tab` stop; inside them use
 the arrow keys, `Home` and `End`.
 
 | Where | Keys |
@@ -16,7 +16,7 @@ the arrow keys, `Home` and `End`.
 | Outliner | `→` opens an item or steps into it, `←` closes it or steps out, `Enter` or `Space` selects, `Tab` goes through the row's buttons |
 | Scene tabs | arrows move, `Enter` or `Space` shows the scene |
 | Materials list | `Enter` or `Space` chooses a material; again, on the chosen one, edits it |
-| Texture library | arrows, `Home` and `End` move, `Enter` or `Space` chooses a texture |
+| Textures | arrows, `Home` and `End` move, `Enter` or `Space` chooses a texture |
 
 While a control has the focus, the keys it uses (`Space` and `Enter` on a button, and in the places
 above also the arrows, `Home` and `End`) are not shortcuts; other keys still are. Click the 3D view

@@ -909,6 +909,7 @@ export class Entities {
     this.recordBefore('materials', id);
     Object.assign(material, patch);
     if ('texture' in patch && patch.texture === undefined) delete material.texture;
+    if ('group' in patch && patch.group === undefined) delete material.group;
     this.touch();
     this.changes.changedMaterials.add(id);
   }

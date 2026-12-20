@@ -256,6 +256,7 @@ export class World {
 export function headlessHost(
   model = new Model(),
   history = new History(model),
+  textures: AgentHost['textures'] = async () => [],
 ): AgentHost & { history: History; selection: EntitySet } {
   const selection = new EntitySet();
   return {
@@ -267,6 +268,7 @@ export function headlessHost(
     units: new UnitSettings(),
     enterContext: (id) => model.enter(id),
     leaveContext: () => model.leave(),
+    textures,
   };
 }
 

@@ -59,17 +59,17 @@ async function openStudio(url, size) {
     console.log(`  ${name}.png`);
   };
 
-  /** Chooses a texture of the library for painting, as a person does: opens Textures and clicks it. */
+  /** Chooses a texture of Textures for painting, as a person does: opens Textures and clicks it. */
   const texture = async (name) => {
     await browser.evaluate(
       `[...document.querySelectorAll('summary, button')].find((e) => e.textContent.trim() === 'Textures')?.click()`,
     );
     await actions.expect(
-      `!!document.querySelector('[aria-label="Library textures"] [role=option]')`,
-      'the texture library',
+      `!!document.querySelector('[aria-label="Textures"] [role=option]')`,
+      'the Textures section',
     );
     await browser.evaluate(
-      `[...document.querySelectorAll('[aria-label="Library textures"] [role=option]')].find((o) => o.getAttribute('aria-label').startsWith(${JSON.stringify(`${name},`)})).click()`,
+      `[...document.querySelectorAll('[aria-label="Textures"] [role=option]')].find((o) => o.getAttribute('aria-label').startsWith(${JSON.stringify(`${name},`)})).click()`,
     );
   };
 

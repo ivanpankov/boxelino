@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { type ImportOptions, type ImportPrompt, importImageTexture } from '../src/app/imageImport';
+import { type ImportOptions, type ImportPrompt, importImageTexture, linkedSize } from '../src/app/imageImport';
 import { PaintState } from '../src/app/PaintState';
+import { SavedTextures } from '../src/app/SavedTextures';
 import { History } from '../src/commands/History';
 import { Model } from '../src/core/Model';
 import { MemoryPlatform } from '../src/io/platform/MemoryPlatform';
@@ -45,12 +46,20 @@ const PNG = Uint8Array.from([
   0, 0, 0,
 ]);
 
+/** Ids for the list's entries, one after the other. */
+const counter = () => {
+  let n = 0;
+  return () => `t${++n}`;
+};
+
 /** Imports a file of the given size, the dialog answering with `answer`. */
 const setup = (width: number, height: number, answer: (prompt: ImportPrompt) => ImportOptions | null) => {
   const model = new Model();
   const history = new History(model);
   const paint = new PaintState();
   const platform = new MemoryPlatform();
+  const textures = new SavedTextures(platform.savedTextures, { newId: counter() });
+  const flashes: string[] = [];
   const { codec, encoded, decodedAt } = fakeCodec(width, height);
   const prompts: ImportPrompt[] = [];
   const messages: string[] = [];
@@ -59,6 +68,19 @@ const setup = (width: number, height: number, answer: (prompt: ImportPrompt) => 
     return importImageTexture(model, history, paint, {
       platform,
       codec,
+      textures,
+      groups: () => ['Wood', 'Masonry'],
+      // Like the real settings, whose methods read their own state: they fail when called detached.
+      units: new (class {
+        scale = 1;
+        format(mm: number) {
+          return String(mm * this.scale);
+        }
+        parse(text: string) {
+          return Number.isFinite(Number(text)) ? Number(text) * this.scale : null;
+        }
+      })(),
+      flash: (text) => void flashes.push(text),
       askImportOptions: async (prompt) => {
         prompts.push(prompt);
         return answer(prompt);
@@ -66,7 +88,7 @@ const setup = (width: number, height: number, answer: (prompt: ImportPrompt) => 
       message: async (text) => void messages.push(text),
     });
   };
-  return { model, history, paint, codec, encoded, decodedAt, prompts, messages, run };
+  return { model, history, paint, platform, codec, encoded, decodedAt, prompts, messages, flashes, textures, run };
 };
 
 const asItIs: ImportOptions = { seamless: null };
@@ -184,5 +206,103 @@ describe('importing an image made seamless', { timeout: 30_000 }, () => {
     await run();
     expect(encoded[0]!.width).toBe(1024);
     expect(Math.abs(encoded[0]!.height - 768)).toBeLessThanOrEqual(1);
+  });
+});
+
+describe('importing an image: group, size and the Textures list', { timeout: 30_000 }, () => {
+  it('offers the starting size, the groups in use and the display unit to the dialog', async () => {
+    const { prompts, run } = setup(1200, 800, () => null);
+    await run();
+    expect(prompts[0]!.startSize).toEqual({ width: 1000, height: 666.67 });
+    expect(prompts[0]!.groups).toEqual(['Wood', 'Masonry']);
+    expect(prompts[0]!.format(2400)).toBe('2400');
+    expect(prompts[0]!.parse('600')).toBe(600);
+    expect(prompts[0]!.parse('wide')).toBeNull();
+  });
+
+  it('gives the model and the list the group and size asked for, the same texture in both', async () => {
+    const { model, textures, flashes, run } = setup(1200, 800, () => ({ ...asItIs, group: 'Masonry', size: { width: 2400, height: 1600 } }));
+    const id = await run();
+    const material = model.registry.materials.get(id!)!;
+    expect(material).toMatchObject({ name: 'marble', group: 'Masonry', texture: { width: 2400, height: 1600 } });
+    expect(textures.list()).toHaveLength(1);
+    expect(textures.list()[0]!.material).toEqual({
+      name: 'marble',
+      color: '#ffffff',
+      opacity: 1,
+      group: 'Masonry',
+      texture: material.texture,
+    });
+    expect(flashes).toEqual([]);
+  });
+
+  it('files the texture under no group when none is typed, and tidies one that is', async () => {
+    const plain = setup(400, 300, () => ({ ...asItIs, group: '  ' }));
+    const plainId = await plain.run();
+    expect(plain.model.registry.materials.get(plainId!)).not.toHaveProperty('group');
+    expect(plain.textures.list()[0]!.material).not.toHaveProperty('group');
+
+    const spelled = setup(400, 300, () => ({ ...asItIs, group: ' wood ' }));
+    const spelledId = await spelled.run();
+    expect(spelled.model.registry.materials.get(spelledId!)!.group).toBe('Wood');
+    expect(spelled.textures.list()[0]!.material.group).toBe('Wood');
+  });
+
+  it('starts at 1 m on the longer side when the dialog gives no size, as before', async () => {
+    const { model, textures, run } = setup(1200, 800, () => asItIs);
+    const id = await run();
+    const texture = model.registry.materials.get(id!)!.texture!;
+    expect(texture.width).toBe(1000);
+    expect(Math.abs(texture.height - 666.67)).toBeLessThan(1);
+    expect(textures.list()[0]!.material.texture).toEqual(texture);
+  });
+
+  it('refuses a size of zero or less with a message, and adds nothing anywhere', async () => {
+    const { model, history, textures, messages, run } = setup(400, 300, () => ({ ...asItIs, size: { width: 0, height: 0 } }));
+    const count = model.registry.materials.size;
+    expect(await run()).toBeNull();
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toMatch(/must be above zero/);
+    expect(model.registry.materials.size).toBe(count);
+    expect(history.canUndo).toBe(false);
+    expect(textures.list()).toEqual([]);
+  });
+
+  it('keeps the model material and says so when the list cannot be written', async () => {
+    const { model, platform, textures, messages, run } = setup(400, 300, () => asItIs);
+    platform.willFailTexture('write');
+    const count = model.registry.materials.size;
+    const id = await run();
+    expect(id).not.toBeNull();
+    expect(model.registry.materials.size).toBe(count + 1);
+    expect(textures.list()).toEqual([]);
+    expect(messages).toEqual([
+      '“marble” was added to the model but could not be added to Textures. There may be no room left, or storage may be blocked.',
+    ]);
+  });
+
+  it('adds the material to the model as one undo step, and the list copy stays when it is undone', async () => {
+    const { model, history, textures, run } = setup(400, 300, () => asItIs);
+    const count = model.registry.materials.size;
+    await run();
+    history.undo();
+    expect(model.registry.materials.size).toBe(count);
+    expect(textures.list().map((e) => e.material.name)).toEqual(['marble']);
+  });
+
+  it('says that the texture was already in the list when the same picture is imported again', async () => {
+    const { textures, flashes, model, run } = setup(400, 300, () => asItIs);
+    await run();
+    const second = await run();
+    expect(model.registry.materials.get(second!)!.name).toBe('marble 2'); // the model gets its own
+    expect(textures.list()).toHaveLength(1);
+    expect(flashes).toEqual(['“marble 2” was already in Textures.']);
+  });
+});
+
+describe('the size of one repeat in the Import Image dialog', () => {
+  it('follows the tile: typing one side sets the other in its proportion', () => {
+    expect(linkedSize('width', 2400, 2 / 3)).toEqual({ width: 2400, height: 1600 });
+    expect(linkedSize('height', 600, 0.5)).toEqual({ width: 1200, height: 600 });
   });
 });

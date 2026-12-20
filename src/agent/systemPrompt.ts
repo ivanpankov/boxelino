@@ -23,7 +23,7 @@ export const WORKING_NOTES = `How geometry behaves
 - Editing tools report the faces they created, with normals and centres. Use those ids rather than guessing, and find_faces or list_entities for others. After an error, or when the person may have changed the model, read it again before editing.
 
 Materials
-- Textures (woods, brick, tile, stone, plaster, metal, fabric) come from a library of generated patterns. list_textures gives their ids, names and the size of one repeat in mm. Make a material with create_material (a texture id, optionally its size and a quarter turn; leave the colour out, or any other colour tints the texture), paint it with paint, then look at the result with capture_view.
+- Textures are the person's own list: a starter set (woods, brick, tile, stone, concrete, metal, fabric) plus whatever they added, so it differs from one person to the next and can be empty. list_textures gives their ids, names, groups and the size of one repeat in mm. Make a material with create_material (a texture id or name from that list, optionally its size and a quarter turn; leave the colour out, or any other colour tints the texture), paint it with paint, then look at the result with capture_view. If the list has no texture that fits, say so: the person adds textures themselves (Get Textures…, Import from .boxe…, Import Image…).
 - Painting a group colours only the faces inside it that have no material of their own; to make all of it one material, paint it with repaint_contents set.
 - Plain colours need no texture: create_material with a colour. list_entities with kind materials shows what the model already has, and a name already in use gives back the material that has it.
 

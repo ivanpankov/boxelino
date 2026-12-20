@@ -4,7 +4,41 @@ Boxelino follows [Semantic Versioning](https://semver.org/): a major version for
 saved `.boxe` files or how people work, a minor version for new features, a patch version for fixes.
 The version lives in `package.json` and is shown in Help → About. Newest first.
 
-## 1.7.0 - Unreleased
+## 2.0.0 - Unreleased
+
+The built-in texture library is replaced by a list of textures, **Textures**, that you shape yourself.
+That changes how you find textures, which is why this is a new major version. Your models and `.boxe`
+files are not changed: a file saved with a built-in texture still opens and shows it.
+
+- **One list of Textures.** Under the Materials panel's swatches, **Textures** is now a single list
+  instead of a built-in library of 26 textures. A new list starts with eight textures, **Oak**, **Pine**,
+  **Red brick**, **Ceramic tile**, **Granite**, **Concrete**, **Brushed steel** and **Fabric**. Remove
+  any of them with **Remove Textures…**, and they do not come back. The textures sit in groups (Wood,
+  Masonry, Tile, Stone, Surfaces, Metal, Fabric, your own groups, and **Other**), and **Group** above
+  the thumbnails shows one group. A thumbnail is named with its group, such as "Oak, Wood".
+- **Groups.** A textured material's **Properties** have a **Group** field that suggests the groups
+  you have; type a new one to make it, and leave it empty for none. Capital letters and spaces at the
+  ends do not make a new group. **Save to Textures** keeps the group.
+  A file can carry groups, and an older version opens it and ignores them.
+- **Get Textures…** shows packs of textures published on the internet, one for each group, with the
+  size of each download. Choose a pack, tick the textures you want in a list by group, and add them.
+  Only the pack you choose is downloaded, only when you press the button, and nothing about you or
+  your models is sent. If the internet cannot be reached the dialog says so and offers **Try again**.
+- **Import from .boxe…** adds the textures of any Boxelino file on your computer, a model or a pack,
+  after you tick which ones. Plain colours and textures this version cannot use are left out, and
+  the dialog says how many. Send a `.boxe` file with textures to share them.
+- **Import Image…** now also adds the picture to Textures, and its dialog asks for a **Group** and
+  the real size, **Width** and **Height**, which follow each other in proportion. A size of zero is
+  refused. If storage refuses, the model keeps its material and a message says so. Afterwards the focus
+  is back on **Import Image…**.
+- The group boxes of the removal and adding lists tick or clear a whole group, with a mixed state when
+  only some are ticked.
+- Claude (the assistant and Claude Code) reads and uses your Textures list: `list_textures` gives its
+  textures with their groups, and `create_material` takes one by its id or by its name. It uses only
+  what is in your list, and with an empty list it tells you to add some. The materials list shows each
+  material's group.
+- The desktop app may now connect to the texture packs' repository, and only to it, besides the
+  Anthropic API.
 
 - **A colour you choose now shows while the picker is open.** In a material's **Properties**, the model
   and the swatch follow the colour as you move through the colour picker, for plain and textured
@@ -12,15 +46,13 @@ The version lives in `package.json` and is shown in Help → About. Newest first
   colour and adds no step. The field for a textured material is now named **Tint**, since the colour
   multiplies the texture: white leaves it as it is, and a tint can darken or shift it but not lighten
   it. Fixed: a swatch kept its old colour after you changed the colour, the opacity or the name.
-- **My Textures** keeps textures of your choice for use in any model, in the browser and in the desktop
-  app. A textured material's **Properties** have **Save to My Textures**, which keeps a copy with its
-  size, turn, colour and opacity; nothing is kept unless you press it. In the texture library, a **My
-  Textures** group comes first, and choosing one works like choosing a library texture. Saving under a
-  name already used asks whether to **Replace** it, **Keep both** or cancel. **Remove Textures…** lists
-  what you saved with checkboxes and **Select all**, and asks before removing. A model keeps its own
-  copy of a texture it uses, so a saved file looks the same where My Textures is empty. They are kept
-  on your computer only: the browser keeps them for this site's address, so clearing the site's data
-  erases them, and the desktop app keeps its own.
+- **Textures are kept for use in any model.** A textured material's **Properties** have **Save to
+  Textures**, which keeps a copy with its group, size, turn, colour and opacity; nothing is kept unless
+  you press it. Saving under a name already used asks whether to **Replace** it, **Keep both** or
+  cancel. **Remove Textures…** lists the list's textures with checkboxes and **Select all**, and asks
+  before removing. A model keeps its own copy of a texture it uses, so a saved file looks the same where
+  the list is empty. They are kept on your computer only: the browser keeps them for this site's
+  address, so clearing the site's data erases them, and the desktop app keeps its own.
 - **Import Image…** now opens an **Import Image** dialog with a preview of the picture repeated three
   by three, and **Make seamless** to turn a photograph of stone, concrete, plaster, wood, fabric,
   grass or sand into a tile that repeats without a visible edge. **Even out lighting** removes slow
@@ -30,10 +62,10 @@ The version lives in `package.json` and is shown in Help → About. Newest first
   unchanged; the tile is smaller than the picture by the seam width and is made on your computer, the
   same every time. **Cancel**, `Esc` and a click outside add nothing. A picture under 64 pixels
   cannot be made seamless. Files saved with such textures still open in 1.6.
-- **Import Image…** in the Materials panel's texture library makes a texture from your own PNG, JPEG
+- **Import Image…** in the Materials panel's Textures makes a texture from your own PNG, JPEG
   or WebP picture (up to 20 MB). It becomes a material named after the file, white so the picture
-  shows as it is, with its properties open on the width so you can type its real size. Pictures are
-  drawn on faces, groups and components like the library textures, tinted by the material's colour,
+  shows as it is, with its properties open. Pictures are
+  drawn on faces, groups and components like the other textures, tinted by the material's colour,
   upright and never mirrored from the side they are painted on. The picture is kept inside the `.boxe`
   file, scaled to at most 1024 pixels and saved as JPEG (transparent parts become white and metadata
   such as where a photo was taken is dropped). Export gives a picture's average colour; Claude's

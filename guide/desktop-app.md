@@ -13,7 +13,7 @@ Compared with the app in the browser, the desktop app:
 - opens `.boxe` files from your file manager;
 - has the system's own menu bar;
 - asks before closing with unsaved changes;
-- keeps autosaved work and your [My Textures](./tools/materials.md#my-textures) in its own data
+- keeps autosaved work and your list of [Textures](./tools/materials.md#textures) in its own data
   folder (the textures in a `textures` folder, one file each), apart from the browser's, and they
   stay when you update;
 - can be [controlled by Claude Code](./claude-code.md).

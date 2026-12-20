@@ -6,6 +6,7 @@ import type { Model } from '../../core/Model';
 import { type Material, type Texture, isPatternTexture } from '../../core/Material';
 import { faceArea } from '../../core/ops/query';
 import { canSaveTexture, sameLook } from '../../core/ops/textureMaterial';
+import { KNOWN_GROUPS, NO_GROUP, groupOf, orderGroups } from '../../core/textureGroups';
 import type { SavedMaterial } from '../../io/savedTextureFormat';
 import { STYLE_KEYS, STYLE_LABELS, STYLE_PRESETS, type Style, presetOf } from '../../render/Style';
 import { type Sun, sunAngles } from '../../render/sun';
@@ -460,8 +461,15 @@ export interface MaterialInfo {
   uses: number;
   current: boolean;
   texture?: MaterialTextureInfo;
+  /** The group the Group field shows: its own, or for a built-in texture without one the library's. Undefined for none. */
+  group?: string;
   /**
-   * Whether Save to My Textures is offered: its texture can be shown (see `canSaveTexture`). Worked out
+   * The material's own group, as written in the file: what an edit compares with, as the one shown may
+   * come from the library.
+   */
+  ownGroup?: string;
+  /**
+   * Whether Save to Textures is offered: its texture can be shown (see `canSaveTexture`). Worked out
    * for the current material only, the one whose properties show, as reading a picture is not free.
    */
   canSave: boolean;
@@ -476,10 +484,12 @@ export function colourFieldLabel(texture: MaterialTextureInfo | undefined): 'Tin
   return texture?.known ? 'Tint' : 'Colour';
 }
 
-/** A texture in My Textures, as the panel's swatches show it. */
-export interface SavedTextureInfo {
+/** A texture of the Textures list, as the panel's swatches show it. */
+export interface ListedTexture {
   id: string;
   name: string;
+  /** Its group; undefined for none (shown under Other). */
+  group: string | undefined;
   color: string;
   opacity: number;
   texture: MaterialTextureInfo;
@@ -487,47 +497,74 @@ export interface SavedTextureInfo {
   current: boolean;
 }
 
-/** The group of the texture library that holds the textures the person saved. */
-export const MY_TEXTURES = 'My Textures';
-
-/** The id of a saved texture among the library's swatches: it cannot meet a pattern id. */
-export const savedSwatchId = (id: string): string => `saved:${id}`;
-
-/** What the texture library shows for the group chosen, and what it offers with it. */
-export interface LibraryView {
-  /** The saved textures are in the grid (first), as the group is All or My Textures. */
-  showSaved: boolean;
-  /** The library's own textures are in the grid. */
-  showLibrary: boolean;
-  /** Only My Textures is chosen and nothing is saved: the grid gives way to a line saying how to save one. */
-  empty: boolean;
-  /** Remove Textures… is offered: saved textures are shown and there are some. */
-  canRemove: boolean;
-}
-
-export function libraryView(group: string, savedCount: number): LibraryView {
-  const showSaved = group === 'All' || group === MY_TEXTURES;
-  return {
-    showSaved,
-    showLibrary: group !== MY_TEXTURES,
-    empty: group === MY_TEXTURES && savedCount === 0,
-    canRemove: showSaved && savedCount > 0,
-  };
-}
-
-/** The saved textures, in the order given, each marked when it looks like the current material. */
-export function listSavedTextures(
+/** The textures in the order given, each marked when it looks like the current material. */
+export function listTextures(
   entries: readonly { id: string; material: SavedMaterial }[],
   current: Material | undefined,
-): SavedTextureInfo[] {
+): ListedTexture[] {
   return entries.map(({ id, material }) => ({
     id,
     name: material.name,
+    group: groupOf(material),
     color: material.color,
     opacity: material.opacity,
     texture: describeTexture(material.texture),
     current: current?.texture !== undefined && sameLook(material, current),
   }));
+}
+
+/** What a texture's thumbnail is called to assistive technology: its name and its group ("Oak, Wood", "cladding, Other"). */
+export function listedTextureName(texture: Pick<ListedTexture, 'name' | 'group'>): string {
+  return `${texture.name}, ${texture.group ?? NO_GROUP}`;
+}
+
+/** The choice that shows every group. */
+export const ALL_GROUPS = 'All';
+
+/** What the Textures section shows for the group chosen, and what it offers with it. */
+export interface TexturesView {
+  /** What the filter offers: All, then each group that holds a texture, in the order they are shown. */
+  filters: string[];
+  /** The filter in force: the one chosen, or All when no texture is in that group any more. */
+  filter: string;
+  /** The textures shown, by group (the known groups, the person's own by name, then Other), the oldest first within a group. */
+  shown: ListedTexture[];
+  /** Each group in `shown` with its textures, for the headings. */
+  sections: { label: string; textures: ListedTexture[] }[];
+  /** The list holds no texture at all: the grid gives way to a line saying how to add some. */
+  empty: boolean;
+  /** Remove Textures… is offered: the list holds some. */
+  canRemove: boolean;
+}
+
+/** The Textures section for `textures` (oldest first) and the filter the person chose. */
+export function texturesView(textures: readonly ListedTexture[], chosen: string): TexturesView {
+  const groups = orderGroups(textures.map((t) => t.group));
+  const filters = [ALL_GROUPS, ...groups.map((g) => g ?? NO_GROUP)];
+  const filter = filters.includes(chosen) ? chosen : ALL_GROUPS;
+  const sections = groups
+    .filter((g) => filter === ALL_GROUPS || (g ?? NO_GROUP) === filter)
+    .map((g) => ({ label: g ?? NO_GROUP, textures: textures.filter((t) => t.group === g) }));
+  return {
+    filters,
+    filter,
+    shown: sections.flatMap((section) => section.textures),
+    sections,
+    empty: textures.length === 0,
+    canRemove: textures.length > 0,
+  };
+}
+
+/**
+ * What the Group field suggests: the known groups, then every other group in use (by the textures in
+ * the list and by the model's materials), by name, with each spelling once whatever its letter case.
+ */
+export function groupSuggestions(used: Iterable<string | undefined>): string[] {
+  const spelled = new Map<string, string>();
+  for (const group of used) if (group) spelled.set(group.toLowerCase(), spelled.get(group.toLowerCase()) ?? group);
+  const known = KNOWN_GROUPS.map((g) => g);
+  const own = [...spelled.values()].filter((g) => !KNOWN_GROUPS.some((k) => k.toLowerCase() === g.toLowerCase()));
+  return [...known, ...own.sort((a, b) => a.localeCompare(b))];
 }
 
 /** The texture of a material, described for the panel. */
@@ -582,6 +619,8 @@ export function listMaterials(model: Model, current: string | undefined, inModel
       current: m.id === current,
       canSave: m.id === current && canSaveTexture(m.texture),
       ...(m.texture && { texture: describeTexture(m.texture) }),
+      ...(m.texture && groupOf(m) !== undefined && { group: groupOf(m) }),
+      ...(m.group !== undefined && { ownGroup: m.group }),
     }))
     .filter((m) => !inModelOnly || m.uses > 0 || m.current);
 }

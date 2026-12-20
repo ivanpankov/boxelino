@@ -301,3 +301,50 @@ describe('materials that look alike', () => {
     expect(source.texture).toEqual(PICTURE);
   });
 });
+
+describe('groups of materials', () => {
+  const oak = { name: 'Oak', color: '#ffffff', opacity: 1, texture: { pattern: 'oak', width: 2240, height: 560 } };
+
+  it('sameLook leaves the group and the name out', () => {
+    expect(sameLook(oak, { ...oak, name: 'Other name', group: 'Roofing' } as typeof oak)).toBe(true);
+  });
+
+  it('ensureMaterialLike gives a new material the spec group, in one undo step', () => {
+    const { model, history } = setup();
+    let id = '';
+    history.run('Add', (e) => {
+      id = ensureMaterialLike(e, { ...oak, group: 'Wood' });
+    });
+    expect(model.registry.materials.get(id)!.group).toBe('Wood');
+    history.undo();
+    expect(model.registry.materials.has(id)).toBe(false);
+  });
+
+  it('ensureMaterialLike writes no group when the spec has none, and reuses a look whatever its group', () => {
+    const { model, history } = setup();
+    let first = '';
+    let second = '';
+    history.run('Add', (e) => {
+      first = ensureMaterialLike(e, oak);
+      second = ensureMaterialLike(e, { ...oak, group: 'Wood' });
+    });
+    expect(second).toBe(first);
+    expect(model.registry.materials.get(first)).not.toHaveProperty('group');
+  });
+
+  it('updateMaterial sets and clears a group, one undo step each', () => {
+    const { model, history } = setup();
+    let id = '';
+    history.run('Add', (e) => {
+      id = ensureMaterialLike(e, oak);
+    });
+    history.run('Edit', (e) => e.updateMaterial(id, { group: 'Roofing' }));
+    expect(model.registry.materials.get(id)!.group).toBe('Roofing');
+    history.run('Edit', (e) => e.updateMaterial(id, { group: undefined }));
+    expect(model.registry.materials.get(id)).not.toHaveProperty('group');
+    history.undo();
+    expect(model.registry.materials.get(id)!.group).toBe('Roofing');
+    history.undo();
+    expect(model.registry.materials.get(id)).not.toHaveProperty('group');
+  });
+});

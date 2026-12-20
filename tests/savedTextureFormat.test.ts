@@ -45,6 +45,27 @@ describe('saved texture text', () => {
     expect(writeSavedTexture(readSavedTexture(text)!)).toBe(text);
   });
 
+  it('round-trips a group, and writes none for a texture without one', () => {
+    const grouped: SavedTexture = { ...PICTURE, material: { ...PICTURE.material, group: 'Masonry' } };
+    const text = writeSavedTexture(grouped);
+    expect(readSavedTexture(text)).toEqual(grouped);
+    expect(writeSavedTexture(readSavedTexture(text)!)).toBe(text);
+    expect(writeSavedTexture(PICTURE)).not.toContain('group');
+  });
+
+  it('still reads an entry stored before groups, with no group', () => {
+    const text = changed(PICTURE, (d) => delete d.material.group);
+    expect(readSavedTexture(text)).toEqual(PICTURE);
+  });
+
+  it('tidies a stored group, takes empty text and Other as none, and refuses a group that is not text', () => {
+    const withGroup = (group: unknown) => readSavedTexture(changed(PICTURE, (d) => (d.material.group = group)));
+    expect(withGroup('  wood ')!.material.group).toBe('Wood');
+    expect(withGroup('')!.material).not.toHaveProperty('group');
+    expect(withGroup('Other')!.material).not.toHaveProperty('group');
+    expect(withGroup(7)).toBeNull();
+  });
+
   it('keeps a pattern this version does not have, as a model file does', () => {
     const future: SavedTexture = {
       ...OAK,

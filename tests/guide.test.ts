@@ -224,24 +224,55 @@ describe('tutorials', () => {
   });
 });
 
-describe('My Textures', () => {
+describe('Textures', () => {
   it('is explained where the guide says where data is kept', () => {
     const files = plain(read('files.md'));
-    expect(files).toContain('the textures you saved to [My Textures]');
+    expect(files).toContain('your list of [Textures]');
     expect(files).toContain('Clearing the site\'s data in your browser removes all of them');
     expect(files).toContain('A texture you used in a saved `.boxe` file stays in that file');
-    expect(files).toContain('keeps its own, My Textures included');
+    expect(files).toContain('keeps its own, the list of textures included');
   });
 
-  it('says in the materials page how to save, choose and remove, and that models keep their copy', () => {
+  it('says in the materials page what the list starts with, its groups and the ways to add, save and remove', () => {
     const page = plain(read('tools/materials.md'));
-    for (const text of ['Save to My Textures', 'Replace', 'Keep both', 'Remove Textures…', 'Models keep their own copy', 'clearing the site\'s data erases it'])
+    for (const text of [
+      'Oak and Pine',
+      'Wood, Masonry, Tile, Stone, Surfaces, Metal and Fabric',
+      'Other',
+      'Get Textures…',
+      'Import from .boxe…',
+      'Import Image…',
+      'already in Textures',
+      'Save to Textures',
+      'Replace',
+      'Keep both',
+      'Remove Textures…',
+      'Models keep their own copy',
+      'clearing the site\'s data erases it',
+    ])
       expect(page, text).toContain(text);
+    expect(page).not.toContain('My Textures');
   });
 
-  it('is named on the desktop app page and linked to a section that exists', () => {
-    expect(plain(read('desktop-app.md'))).toContain('[My Textures](./tools/materials.md#my-textures)');
-    expect([...sections(read('tools/materials.md')).keys()]).toContain('My Textures');
+  it('is named on the desktop app page and linked to sections that exist', () => {
+    expect(plain(read('desktop-app.md'))).toContain('[Textures](./tools/materials.md#textures)');
+    const headings = [...sections(read('tools/materials.md')).keys()];
+    for (const heading of ['Textures', 'Adding textures', 'Keeping textures']) expect(headings).toContain(heading);
+    expect(plain(read('privacy.md'))).toContain('[Adding textures](./tools/materials.md#adding-textures)');
+  });
+
+  it('says in the privacy page that Get Textures… is the only request for textures, and what it sends', () => {
+    const privacy = plain(read('privacy.md'));
+    for (const text of ['Get Textures…', 'the only time the app asks for textures', 'no cookies', 'GitHub can see your internet address'])
+      expect(privacy, text).toContain(text);
+  });
+
+  it('is not called the library or My Textures anywhere in the guide', () => {
+    for (const page of pages()) {
+      const text = plain(read(page));
+      expect(text, page).not.toContain('My Textures');
+      expect(text, page).not.toMatch(/texture library/i);
+    }
   });
 });
 

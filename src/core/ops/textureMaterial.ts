@@ -53,6 +53,8 @@ export interface ImageMaterialSpec {
   height: number;
   /** The image's average colour, `#rrggbb`. */
   average?: string;
+  /** The group it is filed under, if any. */
+  group?: string;
 }
 
 /**
@@ -64,12 +66,12 @@ export function addImageMaterial(entities: Entities, spec: ImageMaterialSpec): s
   const material = entities.addMaterial(spec.name, TEXTURE_TINT);
   const texture: ImageTexture = { image: spec.image, width: spec.width, height: spec.height };
   if (spec.average !== undefined) texture.average = spec.average;
-  entities.updateMaterial(material.id, { texture });
+  entities.updateMaterial(material.id, { texture, ...(spec.group !== undefined && { group: spec.group }) });
   return material.id;
 }
 
 /**
- * Whether a texture can be kept in My Textures: one that can be shown, a library pattern this version
+ * Whether a texture can be kept in Textures: one that can be shown, a library pattern this version
  * has or a picture held as a PNG, JPEG or WebP data URL that is valid. A plain colour, a pattern this
  * version lacks and a picture that cannot be read are not.
  */
@@ -81,7 +83,8 @@ export function canSaveTexture(texture: Texture | undefined): texture is Texture
 /** What a material looks like: its colour, opacity and texture. The name and id are not part of it. */
 export type MaterialLook = Pick<Material, 'color' | 'opacity'> & { texture?: Texture };
 
-function sameTexture(a: Texture | undefined, b: Texture | undefined): boolean {
+/** Whether two textures are the same: the pattern or picture, the size and the turn. */
+export function sameTexture(a: Texture | undefined, b: Texture | undefined): boolean {
   if (!a || !b) return a === b;
   if (a.width !== b.width || a.height !== b.height || (a.turned === true) !== (b.turned === true)) return false;
   if (isPatternTexture(a) || isPatternTexture(b)) return isPatternTexture(a) && isPatternTexture(b) && a.pattern === b.pattern;
@@ -91,14 +94,15 @@ function sameTexture(a: Texture | undefined, b: Texture | undefined): boolean {
 
 /**
  * Whether two materials look the same: the same texture (pattern or picture, size and turn), colour
- * (case aside) and opacity. The name is left out, so a copy added under another name is still found.
+ * (case aside) and opacity. The name and the group are left out (they say what the material is called
+ * and filed under, not what it looks like), so a copy added under another name is still found.
  */
 export function sameLook(a: MaterialLook, b: MaterialLook): boolean {
   return a.opacity === b.opacity && a.color.toLowerCase() === b.color.toLowerCase() && sameTexture(a.texture, b.texture);
 }
 
-/** A material to be added to a model: its name and look. */
-export type MaterialSpec = MaterialLook & { name: string };
+/** A material to be added to a model: its name, look and group. The group is not part of the look. */
+export type MaterialSpec = MaterialLook & { name: string; group?: string };
 
 /**
  * The id of the model's material that looks like `spec`, whatever it is named, adding one when there is
@@ -111,6 +115,7 @@ export function ensureMaterialLike(entities: Entities, spec: MaterialSpec): stri
   for (const material of materials.values()) if (sameLook(material, spec)) return material.id;
   const material = entities.addMaterial(freeName(spec.name, [...materials.values()].map((m) => m.name)), spec.color, spec.opacity);
   if (spec.texture) entities.updateMaterial(material.id, { texture: structuredClone(spec.texture) });
+  if (spec.group) entities.updateMaterial(material.id, { group: spec.group });
   return material.id;
 }
 

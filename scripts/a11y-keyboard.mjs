@@ -435,6 +435,9 @@ export async function keyboardChecks({ browser, check }) {
     await press(browser, 'Enter');
     await waitFor(browser, `document.querySelectorAll('.texture-swatch').length > 0`, { timeout: 3000 });
     const opened = await at();
+    // The four buttons of the section come first, in the order the section shows them.
+    const buttons = [];
+    for (let n = 0; n < 4; n++) buttons.push((await tabTo((x) => x.tag === 'BUTTON', 'a button of the section')).name);
     const group = await tabTo((x) => x.tag === 'SELECT' && x.panel === 'Materials', 'the texture group list');
     const first = await tabTo((x) => x.role === 'option' && x.cls.includes('texture-swatch'), 'the textures');
     const stops = await evaluate(`document.querySelectorAll('.texture-swatch[tabindex="0"]').length`);
@@ -449,9 +452,10 @@ export async function keyboardChecks({ browser, check }) {
     const chosen = await at();
     const wanted = await evaluate(`document.querySelectorAll('.texture-swatch').length`);
     check(
-      'Textures: a button opens the library, the list is one Tab stop, the arrows, Home and End move, Enter chooses (Choose a texture without a pointer)',
+      'Textures: a button opens the section, Tab visits Get Textures…, Import from .boxe…, Import Image… and Remove Textures… and then the group filter, the list is one Tab stop, the arrows, Home and End move, Enter chooses (Choose a texture without a pointer)',
       closed === 'false' &&
         opened.expanded === 'true' &&
+        buttons.join() === 'Get Textures,Import from .boxe,Import Image,Remove Textures' &&
         group.tag === 'SELECT' &&
         stops === 1 &&
         /^[^,]+, [^,]+$/.test(first.name) &&
@@ -460,8 +464,8 @@ export async function keyboardChecks({ browser, check }) {
         home.name === first.name &&
         chosen.name === first.name &&
         chosen.selected === 'true' &&
-        wanted === 26,
-      [toggle, opened, group, first, next, last, home, chosen].map(describe).join(' → '),
+        wanted === 8, // the starter set
+      `${[toggle, opened, group, first, next, last, home, chosen].map(describe).join(' → ')}; buttons ${buttons.join(' / ')}`,
     );
     // The choice made a material in the model: one step back removes it.
     await press(browser, 'z', { ctrl: true });
@@ -496,7 +500,7 @@ export async function keyboardChecks({ browser, check }) {
       })()`);
     /** Presses Tab until the dialog's control `name` has the focus; the browser's own controls may come between. */
     const tabToControl = async (name) => {
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < 10; i++) {
         await press(browser, 'Tab');
         if ((await inDialog()) === name) return;
       }
@@ -541,12 +545,13 @@ export async function keyboardChecks({ browser, check }) {
     await tabToControl('Make seamless');
     await press(browser, 'Enter');
     await waitFor(browser, dialogGone, { timeout: 5000 });
-    await waitFor(browser, `document.activeElement?.getAttribute('aria-label') === 'Texture width'`, { timeout: 5000 });
-    const onWidth = await at();
+    await waitFor(browser, `document.activeElement?.dataset?.focusKey === 'import image'`, { timeout: 5000 });
+    const onButton = await at();
     const afterEnter = { picks: await evaluate('window.__picks'), added: (await evaluate(materials)) - before };
     // Typing the width and then the height keeps both: the panel does not draw again under a field
     // being typed in, so the height edit must start from the width just set. The In model checkbox
     // draws the panel from the model again, to read what the model has.
+    await evaluate(`document.querySelector('[aria-label="Texture width"]').focus()`);
     await press(browser, 'a', { ctrl: true });
     await press(browser, '2');
     await press(browser, 'Tab');
@@ -577,19 +582,36 @@ export async function keyboardChecks({ browser, check }) {
       const boxes = d.querySelectorAll('input[type="checkbox"]');
       return { seamless: boxes[0].checked, lighting: boxes[1].checked, width: d.querySelector('output').textContent, settingsOff: d.querySelector('fieldset').disabled };
     })()`);
-    await press(browser, 'Enter');
+    // Group, Width and Height are text fields: the size starts as the picture's tile (160 × 120 px is 4:3),
+    // and a width typed in sets the height in proportion when the field is left.
+    const fieldOf = (label) =>
+      `[...document.querySelectorAll('dialog.import-dialog input')].find((x) => x.labels?.[0]?.textContent.trim() === ${JSON.stringify(label)})`;
+    const startsAs = await evaluate(
+      `({ group: ${fieldOf('Group')}.value, width: parseFloat(${fieldOf('Width')}.value), height: parseFloat(${fieldOf('Height')}.value) })`,
+    );
+    await evaluate(`${fieldOf('Width')}.focus()`);
+    await press(browser, 'a', { ctrl: true });
+    await press(browser, '2');
+    await press(browser, 'Tab');
+    const linked = await evaluate(`parseFloat(${fieldOf('Height')}.value)`);
+    check(
+      'Import Image: the dialog has Group, Width and Height fields; leaving Width after typing 2 sets Height in proportion',
+      startsAs.group === '' && startsAs.width > 0 && startsAs.height > 0 && linked === 1.5,
+      JSON.stringify({ startsAs, linked }),
+    );
+    await press(browser, 'Enter'); // Enter in a field imports, as Import does
     await waitFor(browser, dialogGone, { timeout: 5000 });
-    await waitFor(browser, `document.activeElement?.getAttribute('aria-label') === 'Texture width'`, { timeout: 5000 });
+    await waitFor(browser, `document.activeElement?.dataset?.focusKey === 'import image'`, { timeout: 5000 });
     const afterSpace = { picks: await evaluate('window.__picks'), added: (await evaluate(materials)) - before };
     check(
-      'Import Image: Tab reaches the button after the Textures button, Enter and Space open the file dialog and then the Import Image dialog, and after an image is added the focus is on its texture width (Import an image texture)',
+      'Import Image: Tab reaches the button after Import from .boxe…, Enter and Space open the file dialog and then the Import Image dialog, and after an image is added the focus is back on Import Image… (Import an image texture)',
       button.tag === 'BUTTON' &&
         afterEnter.picks === 1 &&
         afterEnter.added === 1 &&
-        onWidth.tag === 'INPUT' &&
+        onButton.name === 'Import Image' &&
         afterSpace.picks === 2 &&
         afterSpace.added === 2,
-      `${describe(button)}; Enter: ${JSON.stringify(afterEnter)} → ${describe(onWidth)}; Space: ${JSON.stringify(afterSpace)}`,
+      `${describe(button)}; Enter: ${JSON.stringify(afterEnter)} → ${describe(onButton)}; Space: ${JSON.stringify(afterSpace)}`,
     );
     check(
       'Import Image: a dialog opened after one with Seam width 20 % starts over with Make seamless off, Even out lighting on and Seam width 12 % (Settings start over)',
@@ -642,9 +664,11 @@ export async function keyboardChecks({ browser, check }) {
   );
   await press(browser, 'Enter');
 
-  // ------------------------------------------------ My Textures: save, choose and remove by keyboard
+  // ------------------------------------------------ Textures: group, save, choose and remove by keyboard
   {
-    const savedCount = `[...document.querySelectorAll('.texture-swatch')].filter((e) => e.getAttribute('aria-label').endsWith(', My Textures')).length`;
+    const own = 'a11y'; // a group of its own: it sorts after the known ones
+    const savedCount = `[...document.querySelectorAll('.texture-swatch')].filter((e) => e.getAttribute('aria-label').endsWith(', ${own}')).length`;
+    const total = `document.querySelectorAll('.texture-swatch').length`;
     const focusKey = () => evaluate(`document.activeElement?.dataset?.focusKey ?? ''`);
     const checklistOpen = `!!document.querySelector('dialog.checklist-dialog[open]')`;
     const checklistGone = `!document.querySelector('dialog.checklist-dialog')`;
@@ -656,51 +680,94 @@ export async function keyboardChecks({ browser, check }) {
       );
     const library = (x) => x.role === 'option' && x.cls.includes('texture-swatch');
 
-    // A texture of the library is made current with Enter, and its properties opened.
+    // The section is open (it stays open); a texture of the list is made current with Enter.
     await fromStart();
-    await tabTo((x) => x.tag === 'BUTTON' && x.name === 'Textures', 'the texture library button');
-    if (!(await evaluate(`document.querySelectorAll('.texture-swatch').length > 0`))) {
+    await tabTo((x) => x.tag === 'BUTTON' && x.name === 'Textures', 'the Textures button');
+    if (!(await evaluate(`${total} > 0`))) {
       await press(browser, 'Enter');
-      await waitFor(browser, `document.querySelectorAll('.texture-swatch').length > 0`, { timeout: 3000 });
+      await waitFor(browser, `${total} > 0`, { timeout: 3000 });
     }
-    const before = await evaluate(savedCount);
-    await tabTo(library, 'a texture of the library');
-    await press(browser, 'Home');
-    const first = await at();
-    await press(browser, 'Enter');
-    await fromStart();
-    const properties = await tabTo((x) => x.tag === 'BUTTON' && x.name === 'Properties', 'the Properties button');
-    if (properties.expanded !== 'true') await press(browser, 'Enter');
-    await tabTo((x) => x.tag === 'BUTTON' && x.name === 'Save to My Textures', 'the Save to My Textures button');
-    await press(browser, 'Enter');
-    await waitFor(browser, `${savedCount} === ${before + 1}`, { timeout: 5000 });
-    const afterSave = await at();
+    const before = await evaluate(total);
+    const chooseWith = async (steps) => {
+      await tabTo(library, 'a texture of the list');
+      await press(browser, 'Home');
+      for (let n = 0; n < steps; n++) await press(browser, 'ArrowRight');
+      const chosen = await at();
+      await press(browser, 'Enter');
+      return chosen;
+    };
+    /** Opens the properties, types the group `own` in the Group field, leaves it and saves with Save to Textures. */
+    const saveInGroup = async (count) => {
+      await fromStart();
+      const properties = await tabTo((x) => x.tag === 'BUTTON' && x.name === 'Properties', 'the Properties button');
+      if (properties.expanded !== 'true') await press(browser, 'Enter');
+      const field = await tabTo((x) => x.tag === 'INPUT' && x.name === 'Group' && x.panel === 'Materials', 'the Group field');
+      const shown = await evaluate('document.activeElement.value');
+      await press(browser, 'a', { ctrl: true });
+      for (const key of own) await press(browser, key);
+      await press(browser, 'Tab');
+      await waitFor(browser, `document.querySelector('[list="material-group-suggestions"]')?.value === '${own}'`, { timeout: 3000 });
+      const kept = await evaluate(`document.querySelector('[list="material-group-suggestions"]')?.value`);
+      const button = await tabTo((x) => x.tag === 'BUTTON' && x.name === 'Save to Textures', 'the Save to Textures button');
+      await press(browser, 'Enter');
+      // The list has a texture of that name already, so it asks; Keep both has the focus, and Enter keeps both.
+      await waitFor(browser, questionOpen, { timeout: 5000 });
+      const asked = await evaluate(`document.activeElement?.textContent.trim()`);
+      await press(browser, 'Enter');
+      await waitFor(browser, `${savedCount} === ${count}`, { timeout: 5000, required: true, what: 'the copy in the list' });
+      await waitFor(browser, `document.activeElement?.dataset?.focusKey === 'save texture'`, { timeout: 5000 });
+      return { field, shown, kept, button, asked, after: await at() };
+    };
+
+    const oak = await chooseWith(0);
+    const first = await saveInGroup(1);
     check(
-      'Save to My Textures: Tab reaches the button after the texture fields, Enter saves, and the focus stays on it (Save by keyboard)',
-      afterSave.name === 'Save to My Textures' && (await evaluate(savedCount)) === before + 1,
-      `${describe(afterSave)}; ${before} → ${await evaluate(savedCount)} saved`,
+      'Group: Tab reaches the Group field after the properties, it shows the texture\'s group, typing another and leaving it keeps that; Save to Textures asks about the name Oak, Enter on Keep both saves a copy in the new group, and the focus is back on the button',
+      oak.name === 'Oak, Wood' &&
+        first.shown === 'Wood' &&
+        first.kept === own &&
+        first.asked === 'Keep both' &&
+        first.after.name === 'Save to Textures' &&
+        (await evaluate(total)) === before + 1,
+      JSON.stringify({ oak: oak.name, shown: first.shown, kept: first.kept, after: first.after.name, count: await evaluate(total) }),
     );
 
-    // The saved texture is in the grid, which is one Tab stop; arrows go on into the library, Enter chooses.
-    // The grid remembers where the keyboard was in it, so Home goes to the first, the saved texture.
-    await tabTo(library, 'a texture of the library');
+    // The copy is in the grid, which is one Tab stop. A group of its own is listed after the known groups and
+    // before the textures with no group (Other), which are the last: End and ArrowLeft go along the grid.
+    await tabTo(library, 'a texture of the list');
+    await press(browser, 'End');
+    const last = await at();
+    await press(browser, 'ArrowLeft');
+    const previous = await at();
+    const listed = await evaluate(`[...document.querySelectorAll('.texture-swatch')].map((e) => e.getAttribute('aria-label'))`);
+    // A second one, from Pine.
     await press(browser, 'Home');
-    const marked = await at();
     await press(browser, 'ArrowRight');
-    const next = await at();
-    await press(browser, 'ArrowRight');
+    const pine = await at();
     await press(browser, 'Enter');
-    const second = await at();
-    await tabTo((x) => x.tag === 'BUTTON' && x.name === 'Save to My Textures', 'the Save to My Textures button');
-    await press(browser, 'Enter');
-    await waitFor(browser, `${savedCount} === ${before + 2}`, { timeout: 5000 });
+    await saveInGroup(2);
     check(
-      'My Textures: the saved texture is the selected option and named with its group, the arrows go on from it into the library, and a second one is saved the same way (Choose by keyboard)',
-      marked.name === `${first.name.split(',')[0]}, My Textures` &&
-        marked.selected === 'true' &&
-        /^[^,]+, (?!My Textures)/.test(next.name) &&
-        (await evaluate(savedCount)) === before + 2,
-      JSON.stringify({ first: first.name, marked: [marked.name, marked.selected], next: next.name, second: second.name }),
+      'Textures: the saved copy is named with its group and listed after the known groups and before those with none, End and ArrowLeft go along the list, and a second texture is saved the same way (Choose by keyboard)',
+      listed.indexOf(`Oak 2, ${own}`) > listed.indexOf('Fabric, Fabric') &&
+        listed.indexOf(`Oak 2, ${own}`) < listed.findIndex((name) => name.endsWith(', Other')) &&
+        last.name.endsWith(', Other') &&
+        previous.name.endsWith(', Other') &&
+        pine.name === 'Pine, Wood' &&
+        (await evaluate(savedCount)) === 2,
+      JSON.stringify({ last: last.name, previous: previous.name, pine: pine.name, listed }),
+    );
+
+    // The group filter lists the new group, and choosing it shows only the two copies.
+    await tabTo((x) => x.tag === 'SELECT' && x.panel === 'Materials', 'the group filter');
+    for (let n = 0; n < 8; n++) await press(browser, 'ArrowDown'); // All, then the seven known groups, then own
+    await waitFor(browser, `${total} === 2`, { timeout: 3000 });
+    const names = await evaluate(`[...document.querySelectorAll('.texture-swatch')].map((e) => e.getAttribute('aria-label')).join()`);
+    await press(browser, 'Home'); // back to All
+    await waitFor(browser, `${total} === ${before + 2}`, { timeout: 3000 });
+    check(
+      'Textures: the group filter lists a group in use after the known ones, and choosing it by arrow keys shows only its textures',
+      names === `Oak 2, ${own},Pine 2, ${own}`,
+      names,
     );
 
     // Remove Textures…: Esc leaves everything and returns the focus.
@@ -712,49 +779,157 @@ export async function keyboardChecks({ browser, check }) {
     await waitFor(browser, checklistGone, { timeout: 5000 });
     check(
       'Remove Textures: the dialog opens with the focus on Select all, and Esc closes it, removes nothing and puts the focus back on the button (Keyboard removal)',
-      opened === 'Select all' && (await focusKey()) === 'remove textures' && (await evaluate(savedCount)) === before + 2,
+      opened === 'Select all' && (await focusKey()) === 'remove textures' && (await evaluate(total)) === before + 2,
       `${opened}; focus ${await focusKey()}`,
     );
 
-    // One of two: Space ticks it, Tab reaches Remove, Enter and Enter on Yes remove it, and the focus is on the button.
+    // The group's box ticks both copies: Tab goes through them, the button reads Remove 2, and Enter and Enter on Yes remove them.
     await press(browser, 'Enter');
     await waitFor(browser, checklistOpen, { timeout: 5000 });
-    await press(browser, 'Tab');
+    await evaluate(
+      `[...document.querySelectorAll('dialog.checklist-dialog .checklist-group')].find((l) => l.textContent.trim() === '${own}').querySelector('input').focus()`,
+    );
+    const groupBox = await evaluate(`document.activeElement.getAttribute('aria-label')`);
     await press(browser, ' ');
     const order = [];
-    for (let n = 0; n < 3; n++) {
+    for (let n = 0; n < 2; n++) {
       await press(browser, 'Tab');
       order.push(await inChecklist());
     }
+    const remove = await evaluate(
+      `(() => { const b = [...document.querySelectorAll('dialog.checklist-dialog button')].find((x) => x.textContent.startsWith('Remove')); b.focus(); return b.textContent; })()`,
+    );
     await press(browser, 'Enter');
     await waitFor(browser, questionOpen, { timeout: 5000 });
     await press(browser, 'Enter'); // the question's Yes has the focus
-    await waitFor(browser, `${savedCount} === ${before + 1}`, { timeout: 5000 });
+    await waitFor(browser, `${savedCount} === 0`, { timeout: 5000 });
     await waitFor(browser, checklistGone, { timeout: 5000 });
     await waitFor(browser, `document.activeElement?.dataset?.focusKey === 'remove textures'`, { timeout: 5000 });
     check(
-      'Remove Textures: Tab goes from the second box to Cancel and Remove 1, Enter and Enter on Yes remove the ticked one, and the focus is on Remove Textures… (Keyboard removal)',
-      order[1] === 'Cancel' && order[2] === 'Remove 1' && (await focusKey()) === 'remove textures',
-      JSON.stringify(order),
+      'Remove Textures: a group\'s box (named for the group, "all") ticks its textures with Space, Tab goes on through them, the button reads Remove 2, Enter and Enter on Yes remove them, and the focus is on Remove Textures… (Keyboard removal)',
+      groupBox === `${own}, all` &&
+        order.join() === 'Oak 2,Pine 2' &&
+        remove === 'Remove 2' &&
+        (await focusKey()) === 'remove textures' &&
+        (await evaluate(total)) === before,
+      JSON.stringify({ groupBox, order, remove, count: await evaluate(total) }),
     );
 
-    // The last one: Select all with Space, and the focus ends on the Textures button.
+    // Everything: Select all with Space, and the focus ends on the Textures button; the section then says it is empty.
     await press(browser, 'Enter');
     await waitFor(browser, checklistOpen, { timeout: 5000 });
     await press(browser, ' '); // Select all
-    for (let n = 0; n < 3; n++) await press(browser, 'Tab');
+    await evaluate(
+      `[...document.querySelectorAll('dialog.checklist-dialog button')].find((b) => b.textContent.startsWith('Remove '))?.focus()`,
+    );
     const atRemove = await inChecklist();
     await press(browser, 'Enter');
     await waitFor(browser, questionOpen, { timeout: 5000 });
     await press(browser, 'Enter');
-    await waitFor(browser, `${savedCount} === ${before}`, { timeout: 5000 });
+    await waitFor(browser, `${total} === 0`, { timeout: 5000 });
     await waitFor(browser, `document.activeElement?.dataset?.focusKey === 'texture library'`, { timeout: 5000 });
     check(
-      'Remove Textures: removing the last one takes the button away and puts the focus on the Textures button (Last one removed)',
-      atRemove === 'Remove 1' &&
+      'Remove Textures: removing every texture takes the button away, puts the focus on the Textures button and leaves a hint that the list is empty (Last one removed)',
+      atRemove === `Remove ${before}` &&
         (await focusKey()) === 'texture library' &&
-        (await evaluate(`!document.querySelector('[data-focus-key="remove textures"]')`)),
+        (await evaluate(`!document.querySelector('[data-focus-key="remove textures"]')`)) &&
+        (await evaluate(`document.body.innerText.includes('No textures.')`)),
       `${atRemove}; focus ${await focusKey()}`,
+    );
+  }
+
+  // ------------------------------------------------ Get Textures… and Import from .boxe… by keyboard
+  {
+    const focusKey = () => evaluate(`document.activeElement?.dataset?.focusKey ?? ''`);
+    const base = 'https://raw.githubusercontent.com/ivanpankov/boxelino-textures/';
+    // The packs are not reachable from here, and a check should not depend on them: the page's fetch
+    // answers for them with a list of two packs (and the same list for a pack, which is not a pack).
+    await evaluate(`(() => {
+      window.__packMode = 'online';
+      const real = window.fetch.bind(window);
+      window.fetch = async (url, init) => {
+        if (!String(url).startsWith(${JSON.stringify(base)})) return real(url, init);
+        if (window.__packMode === 'offline') throw new TypeError('Failed to fetch');
+        return new Response(JSON.stringify({ format: 'boxelino-texture-packs', version: 1, packs: [
+          { name: 'Test pack', file: 'test-pack.boxe', textures: 2, bytes: 2048 },
+          { name: 'Other pack', file: 'other-pack.boxe', textures: 1, bytes: 900 },
+        ] }));
+      };
+    })()`);
+    const getOpen = `!!document.querySelector('dialog.get-dialog[open]')`;
+    const getGone = `!document.querySelector('dialog.get-dialog')`;
+    const status = () => evaluate(`document.querySelector('dialog.get-dialog [role="status"]')?.textContent ?? ''`);
+    const inGet = () =>
+      evaluate(
+        `(() => { const e = document.activeElement; return e?.closest('dialog.get-dialog') ? (e.getAttribute('role') ?? e.tagName.toLowerCase()) + ' ' + e.textContent.trim() : 'outside'; })()`,
+      );
+
+    await fromStart();
+    await tabTo((x) => x.tag === 'BUTTON' && x.name === 'Get Textures', 'the Get Textures button');
+    await press(browser, 'Enter');
+    await waitFor(browser, `${getOpen} && document.querySelectorAll('.pack-option').length === 2`, { timeout: 5000 });
+    const onPack = await inGet();
+    const stops = await evaluate(`document.querySelectorAll('.pack-option[tabindex="0"]').length`);
+    const live = await evaluate(`document.querySelector('dialog.get-dialog [role="status"]').getAttribute('aria-live') ?? 'implicit'`);
+    await press(browser, 'ArrowDown');
+    const second = await inGet();
+    await press(browser, 'Escape');
+    await waitFor(browser, getGone, { timeout: 5000 });
+    await waitFor(browser, `document.activeElement?.dataset?.focusKey === 'get textures'`, { timeout: 5000 });
+    check(
+      'Get Textures: Enter opens a dialog with the focus on a pack, the packs are one Tab stop moved by the arrows, and Esc closes it and puts the focus back on Get Textures…',
+      onPack.startsWith('option Test pack') &&
+        stops === 1 &&
+        second.startsWith('option Other pack') &&
+        (await focusKey()) === 'get textures',
+      JSON.stringify({ onPack, stops, second, live, focus: await focusKey() }),
+    );
+
+    // Offline: the dialog says so, the focus is on Try again, and Enter on it asks again.
+    await evaluate(`window.__packMode = 'offline'`);
+    await press(browser, 'Enter');
+    await waitFor(browser, `${getOpen} && /could not be reached/.test(document.querySelector('dialog.get-dialog [role="status"]').textContent)`, { timeout: 5000 });
+    const offline = { status: await status(), focus: await inGet() };
+    await evaluate(`window.__packMode = 'online'`);
+    await press(browser, 'Enter'); // Try again
+    await waitFor(browser, `document.querySelectorAll('.pack-option').length === 2`, { timeout: 5000 });
+    // A pack that is not a pack: the dialog says it is damaged and offers Try again.
+    await press(browser, 'Enter');
+    await waitFor(browser, `/damaged|not a Boxelino|could not be read/i.test(document.querySelector('dialog.get-dialog [role="status"]').textContent)`, { timeout: 5000 });
+    const damaged = { status: await status(), focus: await inGet() };
+    await press(browser, 'Escape');
+    await waitFor(browser, getGone, { timeout: 5000 });
+    check(
+      'Get Textures: offline the dialog says the textures could not be reached with the focus on Try again; Enter asks again and lists the packs; a pack that is not a pack is reported with Try again focused; Esc closes',
+      /could not be reached/.test(offline.status) &&
+        offline.focus === 'button Try again' &&
+        /damaged|not a Boxelino|could not be read/i.test(damaged.status) &&
+        damaged.focus === 'button Try again' &&
+        (await focusKey()) === 'get textures',
+      JSON.stringify({ offline, damaged, focus: await focusKey() }),
+    );
+
+    // Import from .boxe…: a file that is not a Boxelino file is reported in a question that Enter closes,
+    // and the focus is back on the button.
+    await evaluate(`(async () => {
+      const handle = await (await navigator.storage.getDirectory()).getFileHandle('a11y-broken.boxe', { create: true });
+      const writable = await handle.createWritable();
+      await writable.write('{}');
+      await writable.close();
+      window.showOpenFilePicker = async () => [handle];
+    })()`);
+    await fromStart();
+    await tabTo((x) => x.tag === 'BUTTON' && x.name === 'Import from .boxe', 'the Import from .boxe button');
+    await press(browser, 'Enter');
+    await waitFor(browser, `!!document.querySelector('dialog[open]')`, { timeout: 5000 });
+    const message = await evaluate(`document.querySelector('dialog[open]').innerText`);
+    await press(browser, 'Enter');
+    await waitFor(browser, `!document.querySelector('dialog[open]')`, { timeout: 5000 });
+    await waitFor(browser, `document.activeElement?.dataset?.focusKey === 'import boxe'`, { timeout: 5000 });
+    check(
+      'Import from .boxe: Enter opens the file dialog, a file that is not a Boxelino file is reported by name, Enter closes the message and the focus is back on the button',
+      /a11y-broken\.boxe/.test(message) && /not a Boxelino file/.test(message) && (await focusKey()) === 'import boxe',
+      `${JSON.stringify(message)}; focus ${await focusKey()}`,
     );
   }
 }

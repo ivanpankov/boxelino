@@ -29,8 +29,10 @@ Type what you want and press `Enter` (`Shift+Enter` for a new line). Your messag
 have selected, the group you are editing and your display unit, so "make this 20 cm taller" can
 work. To answer, Claude also reads the model.
 
-- It can use the [texture library](./tools/materials.md#textures) too: "make the floor oak and the back
-  wall red brick, with bricks 430 × 130 mm".
+- It can use the textures in your [Textures](./tools/materials.md#textures) list too: "make the floor
+  oak and the back wall red brick, with bricks 430 × 130 mm". It uses only what is in your list, so
+  add textures first with **Get Textures…**, **Import from .boxe…** or **Import Image…**; with an
+  empty list it will tell you.
 - It can round and bevel edges and the corners of flat faces: "round the top edges of the table by
   1.5 cm".
 - Its edits appear in the model as it makes them. Each step is a row that you can open to see the

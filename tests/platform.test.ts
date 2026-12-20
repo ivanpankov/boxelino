@@ -245,6 +245,17 @@ describe('platform boundary', () => {
     expect(users.map((f) => f.slice(f.indexOf('src')))).toEqual([join('src', 'agent', 'bridgeClient.ts')]);
   });
 
+  it('makes network requests only in io/texturePacks.ts, which Get Textures… alone uses', () => {
+    // Comments may mention fetch; code may not call it (or XMLHttpRequest, beacons or event sources), outside the one module.
+    const code = (f: string) =>
+      readFileSync(f, 'utf8')
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/^\s*\/\/.*$/gm, '');
+    const network = /(?<![.\w])fetch\s*\(|\b(?:globalThis|window|self)\s*\.\s*fetch\b|\bXMLHttpRequest\b|\bsendBeacon\b|\bEventSource\b/;
+    const users = files.filter((f) => network.test(code(f)));
+    expect(users.map((f) => f.slice(f.indexOf('src')))).toEqual([join('src', 'io', 'texturePacks.ts')]);
+  });
+
   it('reaches the desktop shell only through the bridge, in electronHost.ts', () => {
     const rel = (f: string) => f.slice(f.indexOf('src'));
     const platformDir = (name: string) => join('src', 'io', 'platform', name);

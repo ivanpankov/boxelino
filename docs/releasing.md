@@ -59,6 +59,18 @@ With the GitHub CLI: `gh release create vX.Y.Z --title "Boxelino X.Y.Z" --notes-
 - Open the release page and check that the six files are there, the release is marked Latest, and the links in the guide work.
 - From the second release that has an updater onwards, install the previous version and try Help → Check for Updates… against the new release. Installs of 1.1.0 and older have no updater and install the first updating version by hand.
 
+## The texture packs
+
+Get Textures… in the app reads packs from the public repository `ivanpankov/boxelino-textures`, folder `v1/`, on the `main` branch: an `index.json` and one `.boxe` file for each group. The app and the repository change separately, so a new pack needs no release of the app, and a release does not touch the packs.
+
+To make or remake them, from this repository:
+
+1. `npm run texture-packs -- <folder>` writes `index.json` and a pack for each group of the built-in textures into `<folder>`, from the app's own code in headless Chromium (set `CHROME_PATH` to use another Chromium). It also rewrites `src/textures/starter.boxe`, the eight textures a new list starts with, from the same pictures, so commit that file with the code.
+2. Copy the folder's files to `v1/` of the textures repository, commit and push. The next time someone presses Get Textures… they see the change. A pack's file name must match `^[a-z0-9-]+\.boxe$` and stay in `index.json` with its texture count and size in bytes, which the script writes.
+3. Check the real thing: in the built app, press Get Textures…, choose a pack and add a texture. The desktop app's connection rules allow only that repository's folder (`electron/security.ts`), so a new location needs a new build.
+
+A change that is not backward compatible with the pack format (`index.json` version 1) goes in a new folder, `v2/`, with an app that reads it; old apps keep reading `v1/`.
+
 ## The website's address
 
 The site is published on its own domain, **boxelino.com**, by the Pages workflow. Two things keep it there:

@@ -511,6 +511,34 @@ describe('file format: textures', () => {
     expect(write(opened, VIEW)).toBe(text);
   });
 
+  it('round-trips a material group, writes the same text again, and writes none for a material without one', () => {
+    const { model, floor, photo } = withTextures();
+    model.root.updateMaterial(photo, { group: 'Masonry' });
+    const text = write(model, VIEW);
+    const copy = read(text).model;
+    expect(copy.registry.materials.get(photo)!.group).toBe('Masonry');
+    expect(copy.registry.materials.get(floor)!.group).toBeUndefined();
+    expect(write(copy, VIEW)).toBe(text);
+    const written = JSON.parse(text) as { materials: { id: string; group?: string }[] };
+    expect(written.materials.find((m) => m.id === floor)).not.toHaveProperty('group');
+    expect(written.materials.find((m) => m.id === photo)!.group).toBe('Masonry');
+  });
+
+  it('opens a file without groups and writes it back without them', () => {
+    const { model } = withTextures();
+    const text = write(model, VIEW);
+    expect(text).not.toContain('"group"');
+    expect(write(read(text).model, VIEW)).toBe(text);
+  });
+
+  it('refuses a group that is not text and names the material', () => {
+    const data = JSON.parse(write(withTextures().model, VIEW)) as Record<string, any>;
+    data.materials[0].group = 7;
+    expect(messageOf(data)).toMatch(/materials\[0\]\.group.*text/);
+    data.materials[0].group = 'Roofing';
+    expect(messageOf(data)).toBe('opens');
+  });
+
   it('opens a version-2 file and saves it as version 3, and refuses version 4', () => {
     const v2 = JSON.parse(write(withTextures().model, VIEW)) as Record<string, any>;
     for (const m of v2.materials) delete m.texture;

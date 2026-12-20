@@ -1,16 +1,18 @@
 import type { History } from '../commands/History';
 import type { Model } from '../core/Model';
-import { ensureTextureMaterial, findTextureMaterial, materialEditError } from '../core/ops/textureMaterial';
+import { materialEditError } from '../core/ops/textureMaterial';
 import type { MaterialsHost } from '../ui/panels/MaterialsPanel';
-import { listMaterials, listSavedTextures } from '../ui/panels/viewModels';
+import { groupSuggestions, listMaterials, listTextures } from '../ui/panels/viewModels';
 import type { UnitSettings } from '../units/UnitSettings';
 import { type ImageImportDeps, importImageTexture } from './imageImport';
 import type { PaintState } from './PaintState';
 import {
   type SavedTextureDeps,
   chooseSavedTexture,
+  getPublicTextures,
+  importTexturesFromFile,
   removeSavedTextures,
-  saveMaterialToMyTextures,
+  saveMaterialToTextures,
 } from './savedTextureFlows';
 
 /**
@@ -22,11 +24,17 @@ export function materialsHost(
   history: History,
   paint: PaintState,
   units: Pick<UnitSettings, 'format' | 'parse'>,
-  images: ImageImportDeps,
+  images: Pick<ImageImportDeps, 'platform' | 'codec' | 'askImportOptions' | 'message'>,
   saved: SavedTextureDeps,
   /** Draws a material in a colour being tried on it, or in its own with null (`ModelRenderer.previewMaterialColor`). */
   drawColor: (id: string, color: string | null) => void,
 ): MaterialsHost {
+  /** The groups in use by the list and by the model's materials, with the known ones: what a Group field suggests. */
+  const groups = (): string[] =>
+    groupSuggestions([
+      ...saved.textures.list().map((e) => e.material.group),
+      ...[...model.registry.materials.values()].map((m) => m.group),
+    ]);
   return {
     format: (mm) => units.format(mm),
     parse: (text) => units.parse(text),
@@ -49,6 +57,7 @@ export function materialsHost(
       history.run('Duplicate Material', (entities) => {
         const copy = entities.addMaterial(`${source.name} copy`, source.color, source.opacity);
         if (source.texture) entities.updateMaterial(copy.id, { texture: structuredClone(source.texture) });
+        if (source.group) entities.updateMaterial(copy.id, { group: source.group });
         created = copy.id;
       });
       if (created) paint.current = created;
@@ -61,23 +70,21 @@ export function materialsHost(
       return null;
     },
     previewColor: (id, color) => drawColor(id, color),
-    chooseTexture: (pattern) => {
-      const existing = findTextureMaterial(model.registry.materials, pattern);
-      if (existing) {
-        paint.current = existing.id;
-        return;
-      }
-      let created: string | undefined;
-      history.run('Add Texture Material', (entities) => {
-        created = ensureTextureMaterial(entities, pattern);
-      });
-      if (created) paint.current = created;
-    },
-    importImage: () => importImageTexture(model, history, paint, images),
-    savedTextures: () => listSavedTextures(saved.textures.list(), model.registry.materials.get(paint.current ?? '')),
-    loadSavedTextures: () => saved.textures.load(),
-    chooseSaved: (id) => chooseSavedTexture(history, paint, saved, id),
-    saveMaterial: (id) => saveMaterialToMyTextures(model, id, saved),
+    importImage: () =>
+      importImageTexture(model, history, paint, {
+        ...images,
+        textures: saved.textures,
+        groups,
+        units,
+        flash: saved.flash,
+      }),
+    textures: () => listTextures(saved.textures.list(), model.registry.materials.get(paint.current ?? '')),
+    loadTextures: () => saved.textures.load(),
+    chooseTexture: (id) => chooseSavedTexture(history, paint, saved, id),
+    saveMaterial: (id) => saveMaterialToTextures(model, id, saved),
     removeSaved: () => removeSavedTextures(saved),
+    importFromFile: () => importTexturesFromFile(saved),
+    getTextures: () => getPublicTextures(saved),
+    groups,
   };
 }

@@ -18,8 +18,9 @@ export const WEB_PREFERENCES = Object.freeze({
 
 /**
  * The Content Security Policy sent with every `app://` response: the app's own files, plus the
- * two connections it makes today, the AI assistant (`api.anthropic.com`, with the person's own key)
- * and the MCP bridge (`ws://127.0.0.1`). Styles set from scripts (`element.style`) are allowed by
+ * three connections it makes today: the AI assistant (`api.anthropic.com`, with the person's own key),
+ * the MCP bridge (`ws://127.0.0.1`) and Get Textures… (the project's textures repository on GitHub).
+ * The last ends in `/`, so it matches by path: other repositories on the same host stay blocked. Styles set from scripts (`element.style`) are allowed by
  * `style-src 'self'`; images may be data or blob URLs (imported textures).
  */
 export const CSP = [
@@ -28,7 +29,7 @@ export const CSP = [
   "style-src 'self'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
-  "connect-src 'self' https://api.anthropic.com ws://127.0.0.1:*",
+  "connect-src 'self' https://api.anthropic.com ws://127.0.0.1:* https://raw.githubusercontent.com/ivanpankov/boxelino-textures/",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'none'",

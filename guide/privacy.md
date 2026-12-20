@@ -10,7 +10,7 @@ tracking, and nothing about you or your models is sent to its developer.
 ## What stays on your computer
 
 The published app has no server of its own to keep your work. Your preferences, the autosaved copy of
-unsaved work, the list of recent files, the textures you save to My Textures and an Anthropic API key, if you enter one, stay in your browser
+unsaved work, the list of recent files, your list of textures and an Anthropic API key, if you enter one, stay in your browser
 for this site's address only. The [desktop app](./desktop-app.md) keeps its own on your computer. Your
 `.boxe` files are ordinary files wherever you put them. See
 [where your data is kept](./files.md#where-your-data-is-kept), which also says how to clear it.
@@ -24,6 +24,10 @@ Only things you choose to use:
   Anthropic, with your key. Boxelino does not see them. [Anthropic's privacy
   policy](https://www.anthropic.com/legal/privacy) applies to them. Without a key, nothing is sent.
   See [AI assistant](./ai-assistant.md).
+- **Get Textures….** Pressing it asks GitHub for the list of texture packs, and for the one pack you
+  choose. It is the only time the app asks for textures, and nothing from your models, files or
+  settings is sent: the requests carry no cookies and no page address. As for any website, GitHub
+  can see your internet address. See [Adding textures](./tools/materials.md#adding-textures).
 - **Updates in the Windows desktop app.** Checking for an update contacts GitHub, and only for this
   project's releases. Nothing from your models, files or settings is sent. See
   [Updates](./desktop-app.md#updates).

@@ -19,6 +19,9 @@ export default defineConfig({
   // The version shown in Help → About (src/version.ts).
   define: { __APP_VERSION__: JSON.stringify(version) },
   build: {
+    // The starter textures (src/textures/starter.boxe) are eight pictures in a chunk of their own, loaded
+    // the first time the Textures list is used: data, not code, so it may pass the default 500 kB.
+    chunkSizeWarningLimit: 600,
     rolldownOptions: {
       output: {
         // Vendor code in its own chunks, each under the 500 kB warning: three.js

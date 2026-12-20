@@ -28,8 +28,10 @@ You need [Node.js](https://nodejs.org/), Claude Code and a copy of the
    square legs".
 
 To use textures, ask for them by name, for example: "In Boxelino, make an oak floor 4 × 3 m and a red
-brick wall along one side". Claude Code looks up the texture library, makes the materials and paints
-them.
+brick wall along one side". Claude Code looks up your [Textures](./tools/materials.md#textures) list,
+makes the materials and paints them. It uses only what is in the list (Boxelino starts you with
+eight), and tells you when a texture is not there: add it with **Get Textures…**, **Import from
+.boxe…** or **Import Image…** in the Materials panel.
 
 To round or bevel edges, ask for it, for example: "In Boxelino, round the four top edges of the
 tabletop by 15 mm, and chamfer the legs' vertical edges by 3 mm".

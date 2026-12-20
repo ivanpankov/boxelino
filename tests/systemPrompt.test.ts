@@ -7,10 +7,11 @@ describe('system prompt and bridge instructions', () => {
     // Recorded from the single-string prompt on 2026-11-21, before WORKING_NOTES was split out, and
     // again on 2026-12-03, when only the product name in it had changed, and on 2026-12-09, when the
     // Materials note (textures) was added to WORKING_NOTES, and on the same day the fillet note, and on
-    // 2026-12-15, when the note on painting a group (repaint_contents) was added to the Materials notes.
-    expect(SYSTEM_PROMPT.length).toBe(2876);
+    // 2026-12-15, when the note on painting a group (repaint_contents) was added to the Materials notes, and
+    // on 2026-12-20, when the textures note began to say that the list is the person's own.
+    expect(SYSTEM_PROMPT.length).toBe(3126);
     expect(createHash('sha256').update(SYSTEM_PROMPT).digest('hex')).toBe(
-      'd2fb14a5ae6c7ba6b81b029f78a4bd1f5f4964bafcf36b91877b208f30066e96',
+      '8b191be1d41385c16aecf949d97dec0b9d9d4623fdcdf7c2dbb5709fcd0c9c47',
     );
     expect(SYSTEM_PROMPT).toContain(WORKING_NOTES);
   });

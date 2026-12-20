@@ -12,10 +12,13 @@ import { applyCorner, planCorner } from '../core/ops/filletCorner';
 import { sweep } from '../core/ops/sweep';
 import { offset } from '../core/ops/offset';
 import { paintFaces, repaintGroup } from '../core/ops/paint';
+import { sameTexture } from '../core/ops/textureMaterial';
 import { pushPull } from '../core/ops/pushPull';
 import { connectedGeometry, containerBounds, faceArea, verticesOf } from '../core/ops/query';
 import type { ViewPreset } from '../render/CameraController';
-import { TEXTURES, textureInfo } from '../textures/catalogue';
+import { groupOf, orderByGroup } from '../core/textureGroups';
+import type { SavedMaterial } from '../io/savedTextureFormat';
+import { textureInfo } from '../textures/catalogue';
 import type { ToolPreferences } from '../tools/Tool';
 import {
   applyTransform,
@@ -59,6 +62,12 @@ export interface SelectionIds {
   readonly sections: ReadonlySet<number>;
 }
 
+/** A texture of the person's list: its id and the material it makes (picture included). */
+export interface TextureEntry {
+  id: string;
+  material: SavedMaterial;
+}
+
 /**
  * What the agent tools need from the app. `App` is one host; tests build one from a bare `Model` and
  * `History`; a future MCP bridge can build its own.
@@ -73,6 +82,11 @@ export interface AgentHost {
   enterContext(id: number): boolean;
   /** Closes the container being edited, one level up. */
   leaveContext(): void;
+  /**
+   * The person's Textures list, oldest first, read from storage (and filled with the starter set the
+   * first time), whether or not they have opened it. A host with no list gives none.
+   */
+  textures(): Promise<readonly TextureEntry[]>;
   readonly view?: AgentView;
 }
 
@@ -405,33 +419,69 @@ export class ModelApi {
 
   // ------------------------------------------------------------------ materials
 
-  /** The texture library, in its fixed order. Reads only. */
-  listTextures() {
-    return {
-      count: TEXTURES.length,
-      textures: TEXTURES.map((t) => ({
-        id: t.id,
-        name: t.name,
-        group: t.group,
+  /**
+   * The person's Textures, in the order the Materials panel shows them (by group, the oldest first),
+   * without their pictures. Reads only: the model, the selection, the history and the list are not
+   * changed. `color` is the texture's average colour; `tint` and `opacity` are given only when the
+   * texture was saved with a colour or translucency.
+   */
+  async listTextures() {
+    const entries = orderByGroup(await this.host.textures(), (e) => groupOf(e.material));
+    const textures = entries.map(({ id, material }) => {
+      const t = material.texture;
+      const average = isPatternTexture(t) ? textureInfo(t.pattern)?.color : t.average;
+      return {
+        id,
+        name: material.name,
+        group: groupOf(material) ?? null,
         width: t.width,
         height: t.height,
-        color: t.color,
-      })),
+        turned: t.turned === true,
+        color: average ?? material.color,
+        ...(material.color.toLowerCase() !== '#ffffff' && { tint: material.color }),
+        ...(material.opacity !== 1 && { opacity: material.opacity }),
+      };
+    });
+    return {
+      count: textures.length,
+      textures,
+      ...(textures.length === 0 && {
+        note: 'There are no textures. The person can add some in the Materials panel (Textures: Get Textures…, Import from .boxe…, Import Image…).',
+      }),
     };
   }
 
   /**
-   * Adds a material, or returns the one that already has this name. With a library texture the colour
-   * is optional (white shows the texture as it is) and the size of one repeat and a quarter turn can be
-   * given. A name that is taken by a material without that texture, size or turn is an error that names
-   * the existing material, so nothing is silently reused for something it is not.
+   * The texture of the person's list that `asked` names: an id, or a name in any letter case that one
+   * texture has. Throws a `ToolError` saying how to list the textures, or giving the ids of those that
+   * share a name.
    */
-  createMaterial(
+  private async findTexture(asked: string): Promise<TextureEntry> {
+    const entries = await this.host.textures();
+    const byId = entries.find((e) => e.id === asked);
+    if (byId) return byId;
+    const named = entries.filter((e) => e.material.name.toLowerCase() === asked.trim().toLowerCase());
+    if (named.length === 1) return named[0]!;
+    if (named.length > 1)
+      throw new ToolError(
+        `Several textures are named "${asked}" (ids ${named.map((e) => e.id).join(', ')}). Use one of the ids`,
+      );
+    throw new ToolError(`There is no texture "${asked}" in the person's Textures. list_textures shows the textures there are`);
+  }
+
+  /**
+   * Adds a material, or returns the one that already has this name. With a texture of the person's list
+   * (its id, or its name) what is not given is as the list has it: the colour (white shows the texture
+   * as it is), the opacity, the size of one repeat, the quarter turn and the group. A name that is taken
+   * by a material without that texture, size or turn is an error that names the existing material, so
+   * nothing is silently reused for something it is not.
+   */
+  async createMaterial(
     name: string,
     color: string | undefined,
-    opacity = 1,
+    opacity?: number,
     texture?: { pattern?: string; width?: number; height?: number; turned?: boolean },
-  ): EditReport & { material: string } {
+  ): Promise<EditReport & { material: string }> {
     if (!name.trim()) throw new ToolError('The name must not be empty');
     const asked = texture?.pattern !== undefined;
     if (!asked && (texture?.width !== undefined || texture?.height !== undefined || texture?.turned !== undefined))
@@ -439,42 +489,44 @@ export class ModelApi {
     if (color === undefined && !asked) throw new ToolError('A colour (#rrggbb) or a texture is needed');
     if (color !== undefined && !/^#[0-9a-fA-F]{6}$/.test(color))
       throw new ToolError('The colour must look like #rrggbb');
-    const info = asked ? textureInfo(texture.pattern!) : undefined;
-    if (asked && !info)
-      throw new ToolError(`There is no texture "${texture.pattern}". list_textures shows the textures there are`);
     for (const [label, value] of [
       ['width', texture?.width],
       ['height', texture?.height],
     ] as const)
       if (value !== undefined && !(value > 0 && Number.isFinite(value)))
         throw new ToolError(`The texture ${label} must be above zero (mm)`);
+    const entry = asked ? await this.findTexture(texture.pattern!) : undefined;
+
+    // What the material would have: the entry's texture, with the size and the turn given.
+    const wanted: Texture | undefined = entry && {
+      ...structuredClone(entry.material.texture),
+      width: texture!.width ?? entry.material.texture.width,
+      height: texture!.height ?? entry.material.texture.height,
+    };
+    if (wanted) {
+      const turned = texture!.turned ?? entry!.material.texture.turned === true;
+      if (turned) wanted.turned = true;
+      else delete wanted.turned;
+    }
 
     const existing = [...this.model.registry.materials.values()].find((m) => m.name === name);
     if (existing) {
-      const have = existing.texture && isPatternTexture(existing.texture) ? existing.texture : undefined;
-      const differs =
-        asked &&
-        (have?.pattern !== texture.pattern ||
-          (texture.width !== undefined && have?.width !== texture.width) ||
-          (texture.height !== undefined && have?.height !== texture.height) ||
-          (texture.turned === true && !have?.turned));
-      if (differs)
+      if (wanted && !(existing.texture && sameTexture(existing.texture, wanted)))
         throw new ToolError(
           `A material named "${name}" already exists (${existing.id}) without that texture, size or turn. Paint with ${existing.id}, or choose another name`,
         );
       return { ...emptyReport(`Material "${name}" already exists`), material: existing.id };
     }
 
-    const made: Texture | undefined = info && {
-      pattern: info.id,
-      width: texture!.width ?? info.width,
-      height: texture!.height ?? info.height,
-      ...(texture!.turned && { turned: true as const }),
-    };
     let id = '';
     const report = this.edit('New Material', (e) => {
-      id = e.addMaterial(name, (color ?? '#ffffff').toLowerCase(), opacity).id;
-      if (made) e.updateMaterial(id, { texture: made });
+      id = e.addMaterial(
+        name,
+        (color ?? entry?.material.color ?? '#ffffff').toLowerCase(),
+        opacity ?? entry?.material.opacity ?? 1,
+      ).id;
+      if (wanted) e.updateMaterial(id, { texture: wanted });
+      if (entry?.material.group) e.updateMaterial(id, { group: entry.material.group });
     });
     return { ...report, note: `Created material ${id}`, material: id };
   }
@@ -701,6 +753,7 @@ export class ModelApi {
           color: m.color,
           opacity: m.opacity,
           // An image shows as `image` with its size and turn, never its data (it is large, and not for an agent).
+          ...(groupOf(m) !== undefined && m.texture && { group: groupOf(m) }),
           ...(m.texture && {
             texture: isPatternTexture(m.texture) ? m.texture.pattern : 'image',
             texture_width: m.texture.width,

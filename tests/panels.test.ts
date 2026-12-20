@@ -27,12 +27,13 @@ import {
   colourFieldLabel,
   describeTexture,
   listMaterials,
-  libraryView,
-  listSavedTextures,
+  ALL_GROUPS,
+  groupSuggestions,
+  listTextures,
+  listedTextureName,
+  texturesView,
   listTags,
-  MY_TEXTURES,
   proposeShortcut,
-  savedSwatchId,
   withKey,
   describeScenes,
   materialTabStop,
@@ -870,7 +871,7 @@ describe('Materials panel properties', () => {
   });
 });
 
-describe('Materials panel: Save to My Textures', () => {
+describe('Materials panel: Save to Textures', () => {
   const PICTURE = 'data:image/jpeg;base64,AAAA';
 
   /** The Materials panel's list for a model with one material of this texture, current. */
@@ -914,24 +915,134 @@ describe('Materials panel: Save to My Textures', () => {
   });
 });
 
-describe('the texture library with My Textures', () => {
-  it('shows My Textures first in All, and alone in its own group', () => {
-    expect(libraryView('All', 2)).toEqual({ showSaved: true, showLibrary: true, empty: false, canRemove: true });
-    expect(libraryView(MY_TEXTURES, 2)).toEqual({ showSaved: true, showLibrary: false, empty: false, canRemove: true });
+describe('the Textures section', () => {
+  const textureOf = (name: string, group: string | undefined, over: Partial<{ id: string; current: boolean }> = {}) =>
+    listTextures(
+      [
+        {
+          id: over.id ?? name,
+          material: {
+            name,
+            color: '#ffffff',
+            opacity: 1,
+            ...(group !== undefined && { group }),
+            texture: { image: 'data:image/jpeg;base64,AAAA', width: 100, height: 100 },
+          },
+        },
+      ],
+      undefined,
+    ).map((t) => ({ ...t, current: over.current ?? false }))[0]!;
+  const list = [
+    textureOf('cladding', undefined),
+    textureOf('Walnut', 'Wood'),
+    textureOf('Slate roof', 'Roofing'),
+    textureOf('Oak', 'Wood'),
+    textureOf('Steel', 'Metal'),
+    textureOf('Moss', 'Garden'),
+  ];
+
+  it('shows the textures by group: known groups in order, then the own ones by name, then Other', () => {
+    const view = texturesView(list, ALL_GROUPS);
+    expect(view.shown.map((t) => t.name)).toEqual(['Walnut', 'Oak', 'Steel', 'Moss', 'Slate roof', 'cladding']);
+    expect(view.sections.map((s) => s.label)).toEqual(['Wood', 'Metal', 'Garden', 'Roofing', 'Other']);
   });
 
-  it('shows no saved textures in a library group, and offers no removal there', () => {
-    expect(libraryView('Wood', 2)).toEqual({ showSaved: false, showLibrary: true, empty: false, canRemove: false });
+  it('keeps the oldest first inside a group', () => {
+    const view = texturesView(list, 'Wood');
+    expect(view.shown.map((t) => t.name)).toEqual(['Walnut', 'Oak']);
   });
 
-  it('says how to save one only when My Textures is chosen and holds none', () => {
-    expect(libraryView(MY_TEXTURES, 0).empty).toBe(true);
-    expect(libraryView('All', 0)).toEqual({ showSaved: true, showLibrary: true, empty: false, canRemove: false });
-    expect(libraryView('Wood', 0).empty).toBe(false);
+  it('offers All and only the groups that hold a texture', () => {
+    expect(texturesView(list, ALL_GROUPS).filters).toEqual(['All', 'Wood', 'Metal', 'Garden', 'Roofing', 'Other']);
+    expect(texturesView([textureOf('Oak', 'Wood')], ALL_GROUPS).filters).toEqual(['All', 'Wood']);
+    expect(texturesView([], ALL_GROUPS).filters).toEqual(['All']);
   });
 
-  it('gives a saved texture a swatch id that no library pattern can have', () => {
-    expect(savedSwatchId('abc')).toBe('saved:abc');
-    expect(listSavedTextures([], undefined)).toEqual([]);
+  it('shows All when the group chosen has no texture any more', () => {
+    const afterRemoval = list.filter((t) => t.group !== 'Metal');
+    const view = texturesView(afterRemoval, 'Metal');
+    expect(view.filter).toBe(ALL_GROUPS);
+    expect(view.filters).not.toContain('Metal');
+    expect(view.shown).toHaveLength(afterRemoval.length);
+  });
+
+  it('shows only the group chosen, Other included', () => {
+    expect(texturesView(list, 'Other').shown.map((t) => t.name)).toEqual(['cladding']);
+    expect(texturesView(list, 'Roofing').filter).toBe('Roofing');
+  });
+
+  it('is empty when the list holds nothing, and then offers no removal', () => {
+    expect(texturesView([], ALL_GROUPS)).toMatchObject({ empty: true, canRemove: false, shown: [] });
+    expect(texturesView(list, ALL_GROUPS)).toMatchObject({ empty: false, canRemove: true });
+  });
+
+  it('names a thumbnail for the texture and its group, Other when it has none', () => {
+    expect(listedTextureName({ name: 'Oak', group: 'Wood' })).toBe('Oak, Wood');
+    expect(listedTextureName({ name: 'cladding', group: undefined })).toBe('cladding, Other');
+    expect(list.map(listedTextureName)).toContain('cladding, Other');
+  });
+
+  it('gives a built-in pattern with no group the one it had in the library', () => {
+    const [oak] = listTextures(
+      [{ id: 'a', material: { name: 'Oak', color: '#ffffff', opacity: 1, texture: { pattern: 'oak', width: 2240, height: 560 } } }],
+      undefined,
+    );
+    expect(oak!.group).toBe('Wood');
+    expect(listedTextureName(oak!)).toBe('Oak, Wood');
+  });
+
+  it('marks the textures that look like the current material', () => {
+    const material = { name: 'Walnut', color: '#ffffff', opacity: 1, texture: { image: 'data:image/jpeg;base64,AAAA', width: 100, height: 100 } };
+    const [same, different] = listTextures(
+      [
+        { id: 'a', material },
+        { id: 'b', material: { ...material, texture: { ...material.texture, width: 200 } } },
+      ],
+      { id: 'm1', ...material },
+    );
+    expect(same!.current).toBe(true);
+    expect(different!.current).toBe(false);
+  });
+});
+
+describe('the Group field of a material', () => {
+  const infoOf = (material: Partial<Material> & { texture?: Material['texture'] }) => {
+    const model = new Model();
+    const history = new History(model);
+    let id = '';
+    history.run('Add', (e) => {
+      id = e.addMaterial('Test', '#ffffff', 1).id;
+      e.updateMaterial(id, material);
+    });
+    return listMaterials(model, id, false).find((m) => m.id === id)!;
+  };
+
+  it('shows the group of a textured material, and the library group of an older built-in texture', () => {
+    expect(infoOf({ texture: { image: 'data:image/jpeg;base64,AAAA', width: 1, height: 1 }, group: 'Masonry' })).toMatchObject({
+      group: 'Masonry',
+      ownGroup: 'Masonry',
+    });
+    const oak = infoOf({ texture: { pattern: 'oak', width: 2240, height: 560 } });
+    expect(oak.group).toBe('Wood');
+    expect(oak.ownGroup).toBeUndefined(); // nothing is written to the file for it
+  });
+
+  it('has no group for a plain colour, so the field is not shown', () => {
+    expect(infoOf({}).group).toBeUndefined();
+  });
+
+  it('suggests the known groups, then every other group in use once, by name', () => {
+    expect(groupSuggestions([])).toEqual(['Wood', 'Masonry', 'Tile', 'Stone', 'Surfaces', 'Metal', 'Fabric']);
+    expect(groupSuggestions(['Roofing', undefined, 'roofing', 'Garden', 'wood', 'Fabric'])).toEqual([
+      'Wood',
+      'Masonry',
+      'Tile',
+      'Stone',
+      'Surfaces',
+      'Metal',
+      'Fabric',
+      'Garden',
+      'Roofing',
+    ]);
   });
 });

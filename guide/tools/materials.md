@@ -1,5 +1,5 @@
 ---
-description: "Paint faces and groups with colours and generated textures in Boxelino using the Paint Bucket and the Materials panel."
+description: "Paint faces and groups with colours and textures in Boxelino using the Paint Bucket and the Materials panel, and build your own list of textures."
 ---
 
 # Materials tools
@@ -44,14 +44,24 @@ The panel (**View → Materials**) shows the materials as swatches.
 
 ## Textures
 
-Under the swatches, **Textures** opens a library of 26 patterns drawn by the app: woods, brick,
-tiles, stone, plaster and concrete, metals and fabric. **Group** narrows the list. Click a texture,
-or move with the arrow keys (`Home` and `End` go to the ends) and press `Enter`, to choose it for
-painting. The model gets a material named after the texture, or reuses the one it already has. Then
-paint with it as with any material. Choosing is one undo step.
+Under the swatches, **Textures** opens your list of textures. The first time it is eight textures
+that Boxelino starts you with: **Oak** and **Pine**, **Red brick**, **Ceramic tile**, **Granite**,
+**Concrete**, **Brushed steel** and **Fabric**. The list is yours: you add to it (see below),
+and **Remove Textures…** takes out any of them, the starter ones too. They do not come back.
 
-- A textured material's swatch shows the texture. Its **Properties** add **Width** and **Height**,
-  the size of one repeat in your display unit, and **Turn 90°**. A size must be above zero.
+The textures are shown in **groups**: Wood, Masonry, Tile, Stone, Surfaces, Metal and Fabric, then
+any group of your own, then **Other** for a texture with no group. A thumbnail is named with its
+group, such as "Oak, Wood". **Group**, above the thumbnails, narrows the list to one group; it
+names the groups that have textures. Click a texture, or move with the arrow keys (`Home` and `End`
+go to the ends) and press `Enter`, to choose it for painting. The model gets a material named after
+the texture, or reuses the one it already has that looks the same. Then paint with it as with any
+material. Choosing is one undo step.
+
+- A textured material's swatch shows the texture. Its **Properties** add **Group**, **Width** and
+  **Height**, the size of one repeat in your display unit, and **Turn 90°**. A size must be above
+  zero. **Group** is a text field that suggests the groups you have: type one, or leave it empty
+  (or type **Other**) for none. Spaces at the ends and capital letters do not make a new group, so
+  " wood " is the group Wood. A change is one undo step.
 - The material's colour tints the texture, so its field is named **Tint**: white shows the texture as
   it is, and another colour darkens or colours it. A tint can only darken or shift the texture, never
   lighten it, so blue on an orange wood gives a grey. The model follows the colour picker while you
@@ -64,21 +74,43 @@ paint with it as with any material. Choosing is one undo step.
 - Export carries no textures. A textured material is exported as the texture's average colour times
   the material's colour.
 
+## Adding textures
+
+There are three ways to add textures to the list, and each asks first and adds nothing until you say
+so.
+
+- **Get Textures…** shows packs of textures that Boxelino's author has published on the internet,
+  one pack for each group, with the size of each download. Choose a pack, and a list of its
+  textures opens with a checkbox for each, grouped, with **Select all**; tick the ones you want and
+  press **Add**. Textures you already have are marked "already in Textures" and cannot be ticked. If the
+  internet cannot be reached, the dialog says so and offers **Try again**; **Cancel** and `Esc` stop
+  a download. Boxelino only contacts the packs when you press the button, and sends nothing about you
+  or your models (see [Privacy](../privacy.md)).
+- **Import from .boxe…** opens a Boxelino file from your computer, any model or a pack someone gave
+  you, and lists the textures its materials use, in the same way. Plain colours are left out, and so
+  are textures Boxelino cannot draw; the dialog says how many. Your own `.boxe` file with textures in it is
+  a way to share them: send it, and the other person imports from it.
+- **Import Image…** makes a texture from a picture of your own. It is also added to the list (see
+  below).
+
 ## Your own images
 
 To use a picture of your own, such as a particular brick, a photographed floor or a company's
 cladding, open **Textures** and press **Import Image…**. Choose a PNG, JPEG or WebP file of up to
 20 MB and 16384 pixels on a side. The **Import Image** dialog opens with the file's name and a
-preview of the picture repeated three by three. Press **Import** (or `Enter`) to add it. The model
-gets a material named after the file (with a number after it when that name is taken), white so the
-picture shows as it is, and it becomes the one to paint with. Its **Properties** open with the focus
-on **Width**, so you can type the real size of the picture at once. Adding it is one undo step.
-**Cancel**, `Esc`, a click outside the dialog and cancelling the file dialog change nothing, and a
-file Boxelino cannot read or that is too large is refused with a message.
+preview of the picture repeated three by three. Set a **Group** for it if you like, and its real
+size in **Width** and **Height**, then press **Import** (or `Enter`) to add it. The model gets a
+material named after the file (with a number after it when that name is taken), white so the
+picture shows as it is, and it becomes the one to paint with; the same texture is added to the
+list, so you can use it in other models. Adding it is one undo step in the model. **Cancel**,
+`Esc`, a click outside the dialog and cancelling the file dialog change nothing, and a file Boxelino
+cannot read or that is too large is refused with a message.
 
 - One repeat of the picture starts 1 m long on its longer side, with the other side in proportion.
-  Set **Width** and **Height** to the size the picture has in real life (they are not linked, so type
-  both). **Turn 90°** works as for the library textures.
+  Type the size the picture has in real life in **Width** or **Height**, and the other follows in
+  proportion to the picture (to the tile, when **Make seamless** is ticked); change the other one as
+  well if the real thing is not in that proportion. A size of zero is refused. **Turn 90°** works as
+  for the other textures.
 - The picture is kept inside the model, so a saved `.boxe` file shows it on any machine, even when
   the original is gone. To keep files small it is scaled down to at most 1024 pixels on its longer
   side and saved as a JPEG: expect about 100 to 300 KB for a photograph. A photo that was taken
@@ -136,40 +168,37 @@ wood grain, fabric, grass and sand. It does not suit:
   tile;
 - a photo taken at an angle, whose far side is smaller than its near side.
 
-## My Textures
+## Keeping textures
 
-A picture you imported belongs to the model it was imported into. To use it, or a library texture
-with a colour and size you set, in other models too, keep a copy in **My Textures**. Nothing is kept
-unless you ask: importing a picture does not add it.
+The list is kept on this computer, and a texture in it can be used in any model. A material in a
+model is separate from the list: one you changed in a model is kept only if you ask.
 
-- **Save to My Textures** is the last row of a textured material's **Properties**. It keeps the
-  material as it is: name, texture, size of one repeat, turn, colour and opacity. A size you just
-  typed is kept even if you press the button without leaving the field. A status message confirms
-  it. Saving does not change the model, and is not an undo step. A material without a texture, or
-  with a texture Boxelino cannot draw, has no such button.
-- **My Textures** is a choice in the **Group** list of the library, and its textures come first when
-  all groups show. Each is named with its group, for example "cladding, My Textures". The one that
-  looks like the chosen material is marked. With none saved, the group says how to save one.
-- **Choosing** a saved texture works as for the library: it makes current the model's material that
-  looks the same (same texture, size, turn, colour and opacity), or else adds a copy to the model,
-  as one undo step. A name the model already has gets a number after it.
-- **A name already saved.** Saving a different texture under a name that is already in My Textures
-  asks whether to **Replace** it, **Keep both** (the new one is saved as "name 2", and the material in
-  the model keeps its name) or **Cancel** (`Esc` does the same). Saving the same texture twice adds
-  nothing and says it is already there.
-- **Remove Textures…**, under **Group**, lists the saved textures with a checkbox each, none ticked.
-  **Select all** ticks every one. **Remove** is unavailable until you tick one, shows how many you
-  ticked, and asks for confirmation. Removing is not an undo step.
+- **Save to Textures** is the last row of a textured material's **Properties**. It adds the
+  material as it is to the list: name, texture, group, size of one repeat, turn, colour and opacity. A size
+  you just typed is kept even if you press the button without leaving the field. A status message
+  confirms it. Saving does not change the model, and is not an undo step. A material without a
+  texture, or with a texture Boxelino cannot draw, has no such button.
+- **A name already in the list.** Saving a different texture under a name the list already has asks
+  whether to **Replace** it, **Keep both** (the new one is saved as "name 2", and the material in
+  the model keeps its name) or **Cancel** (`Esc` does the same). Saving the same texture again adds
+  nothing and says it is already there. An imported picture, or a texture added by
+  **Get Textures…** or **Import from .boxe…**, is a texture that is already there.
+- **Remove Textures…**, among the buttons of the section, lists the textures by group with a checkbox
+  each, none ticked. A group's checkbox ticks or clears all of its textures, and shows a mixed state
+  when only some are ticked. **Select all** ticks every one. **Remove** is unavailable until you
+  tick one, shows how many you ticked, and asks for confirmation. Removing is not an undo step.
 - **Models keep their own copy.** A texture you choose is stored in the model like an imported
-  picture, so a saved `.boxe` file looks the same on a computer where My Textures is empty. Removing
-  a texture from My Textures changes no model, and editing a material in a model does not change My
-  Textures.
+  picture, so a saved `.boxe` file looks the same on a computer where the list is empty. Removing a
+  texture from the list changes no model, and editing a material in a model does not change the
+  list.
+- **Older files.** A file saved in an earlier version with Boxelino's built-in textures still shows
+  them, and **Import from .boxe…** can add them to the list.
 
-My Textures is kept on this computer only and is never sent anywhere. In the desktop app it is
-kept by the app; in the browser it is kept by the browser for this site's address, so clearing the
-site's data erases it, and another browser, another computer or the desktop app has its own. A
-texture used in a saved `.boxe` file is safe in that file. See
+The list is kept on this computer only and is never sent anywhere. In the desktop app it is kept by
+the app; in the browser it is kept by the browser for this site's address, so clearing the site's
+data erases it, and another browser, another computer or the desktop app has its own. A texture
+used in a saved `.boxe` file is safe in that file. See
 [where your data is kept](../files.md#where-your-data-is-kept).
 
-Claude can use the textures too: see [Claude Code](../claude-code.md) and
+Claude can use the textures in the list too: see [Claude Code](../claude-code.md) and
 [AI assistant](../ai-assistant.md).

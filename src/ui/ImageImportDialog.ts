@@ -1,4 +1,5 @@
-import type { ImportOptions, ImportPrompt } from '../app/imageImport';
+import { type ImportOptions, type ImportPrompt, type TextureSize, linkedSize } from '../app/imageImport';
+import { materialEditError } from '../core/ops/textureMaterial';
 import type { DecodedImage } from '../render/imageCodec';
 import { MIN_SEAMLESS_SIDE } from '../textures/seamless';
 import { labelDialog } from './Dialog';
@@ -47,11 +48,52 @@ function checkbox(label: string, checked: boolean): { row: HTMLLabelElement; inp
   return { row, input };
 }
 
+/** A labelled text field. */
+function field(label: string, input: HTMLInputElement): HTMLLabelElement {
+  const row = element('label', 'panel-field import-field');
+  row.append(element('span', '', label), input);
+  return row;
+}
+
+/** The size of one repeat as the Width and Height fields hold it: what is typed, linked by the tile's proportion. */
+export interface SizeState {
+  /** The size now, in mm. */
+  size: TextureSize;
+  /** The tile's height over its width. */
+  aspect: number;
+}
+
 /**
- * The Import Image dialog: the file's name, a preview of the texture repeated three by three, and
- * whether to make it seamless (with Even out lighting and a Seam width). The preview follows every
+ * What the size is after one field was typed, or `null` for text that is not a length. The other side
+ * follows in the tile's proportion. Zero or below is kept (the dialog says why it is refused on Import).
+ */
+export function afterTyping(
+  state: SizeState,
+  edited: 'width' | 'height',
+  text: string,
+  parse: (text: string) => number | null,
+): SizeState | null {
+  const value = parse(text);
+  if (value === null || !Number.isFinite(value)) return null;
+  return { ...state, size: linkedSize(edited, value, state.aspect) };
+}
+
+/**
+ * What the size is after the tile's proportion changed (Make seamless was turned on or off): the width
+ * stays and the height follows.
+ */
+export function afterTileChange(state: SizeState, tile: { width: number; height: number }): SizeState {
+  const aspect = tile.height / tile.width;
+  return { aspect, size: linkedSize('width', state.size.width, aspect) };
+}
+
+/**
+ * The Import Image dialog: the file's name, a preview of the texture repeated three by three, the group
+ * the texture is filed under, the size of one repeat (Width and Height, linked by the tile's proportion)
+ * and whether to make it seamless (with Even out lighting and a Seam width). The preview follows every
  * change; the slider is applied when it is let go or stepped, not while it is dragged. Resolves to the
- * options chosen by Import (or Enter), or null for Cancel, Esc or a click outside.
+ * options chosen by Import (or Enter), or null for Cancel, Esc or a click outside. A size of zero or
+ * less is refused where it is typed, and the dialog stays open.
  */
 export function importImageDialog(
   prompt: ImportPrompt,
@@ -71,6 +113,53 @@ export function importImageDialog(
     const busy = element('p', 'visually-hidden');
     busy.setAttribute('role', 'status');
     busy.setAttribute('aria-live', 'polite');
+
+    // The group and the size of one repeat.
+    const group = document.createElement('input');
+    group.type = 'text';
+    group.setAttribute('autocomplete', 'off');
+    const suggestions = element('datalist');
+    suggestions.id = `import-groups-${Math.random().toString(36).slice(2, 8)}`;
+    for (const name of prompt.groups) {
+      const option = document.createElement('option');
+      option.value = name;
+      suggestions.appendChild(option);
+    }
+    group.setAttribute('list', suggestions.id);
+    const groupRow = field('Group', group);
+    groupRow.appendChild(suggestions);
+
+    const first = prompt.preview({ seamless: null });
+    let sizing: SizeState = { size: { ...prompt.startSize }, aspect: first.height / first.width };
+    const width = document.createElement('input');
+    const height = document.createElement('input');
+    width.type = height.type = 'text';
+    const sizeError = element('p', 'panel-error');
+    sizeError.setAttribute('role', 'alert');
+    sizeError.hidden = true;
+    const showSize = () => {
+      width.value = prompt.format(sizing.size.width);
+      height.value = prompt.format(sizing.size.height);
+    };
+    const typed = (edited: 'width' | 'height', input: HTMLInputElement) => {
+      const next = afterTyping(sizing, edited, input.value, prompt.parse);
+      if (next === null) {
+        sizeError.textContent = 'Type a length, such as 600 mm.';
+        sizeError.hidden = false;
+        input.setAttribute('aria-invalid', 'true');
+      } else {
+        sizing = next;
+        sizeError.hidden = true;
+        width.removeAttribute('aria-invalid');
+        height.removeAttribute('aria-invalid');
+      }
+      showSize();
+    };
+    width.addEventListener('change', () => typed('width', width));
+    height.addEventListener('change', () => typed('height', height));
+    showSize();
+    const sizeRow = element('div', 'import-size');
+    sizeRow.append(field('Width', width), field('Height', height));
 
     const seamless = checkbox('Make seamless', false);
     seamless.input.disabled = !prompt.canSeamless;
@@ -117,7 +206,7 @@ export function importImageDialog(
     const shown = element('div', 'import-shown');
     shown.append(preview, busy);
     const choices = element('div', 'import-choices');
-    choices.append(seamless.row, ...(prompt.canSeamless ? [] : [reason]), settings);
+    choices.append(groupRow, sizeRow, sizeError, seamless.row, ...(prompt.canSeamless ? [] : [reason]), settings);
     const body = element('div', 'import-body');
     body.append(shown, choices);
     form.append(title, file, body, buttons);
@@ -127,6 +216,8 @@ export function importImageDialog(
       seamless: seamless.input.checked
         ? { evenLighting: lighting.input.checked, seam: Number(seam.value) / 100 }
         : null,
+      group: group.value,
+      size: { ...sizing.size },
     });
 
     /** The tile in a canvas of its own, to be drawn nine times. */
@@ -157,15 +248,23 @@ export function importImageDialog(
 
     // The work blocks the page, so the busy message is shown first; a newer request replaces an older one.
     let latest = 0;
+    /** The preview of the settings now is not drawn yet, so the tile's proportion may be the last one's. */
+    let pending = false;
     const refresh = async (): Promise<void> => {
       const mine = ++latest;
+      pending = true;
       const wanted = options();
       preview.setAttribute('aria-busy', 'true');
       busy.textContent = 'Making preview…';
       await afterPaint();
       if (mine !== latest) return;
       try {
-        draw(prompt.preview(wanted));
+        const tile = prompt.preview(wanted);
+        draw(tile);
+        // The tile may have another proportion now: the width stays and the height follows.
+        sizing = afterTileChange(sizing, tile);
+        pending = false;
+        if (document.activeElement !== width && document.activeElement !== height) showSize();
         describe(wanted.seamless !== null);
         busy.textContent = 'Preview ready';
       } finally {
@@ -199,6 +298,20 @@ export function importImageDialog(
     cancel.addEventListener('click', () => done(null));
     form.addEventListener('submit', (e) => {
       e.preventDefault();
+      // A field still being edited is committed before the click on Import is handled.
+      for (const [edited, input] of [['width', width], ['height', height]] as const)
+        if (input.value !== prompt.format(sizing.size[edited])) typed(edited, input);
+      // The tile's proportion is the one the options give, also when the preview has not been drawn yet.
+      if (pending) sizing = afterTileChange(sizing, prompt.preview(options()));
+      const refused = materialEditError({ texture: sizing.size });
+      if (refused) {
+        sizeError.textContent = refused;
+        sizeError.hidden = false;
+        width.setAttribute('aria-invalid', 'true');
+        height.setAttribute('aria-invalid', 'true');
+        (sizing.size.width > 0 ? height : width).focus();
+        return;
+      }
       done(options());
     });
     dialog.addEventListener('cancel', (e) => {
@@ -210,7 +323,7 @@ export function importImageDialog(
       if (e.target === dialog && !slid) done(null);
     });
 
-    draw(prompt.preview({ seamless: null }));
+    draw(first);
     describe(false);
     parent.appendChild(dialog);
     dialog.showModal();
