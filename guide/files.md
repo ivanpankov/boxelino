@@ -84,13 +84,15 @@ this site's address only**:
 - your preferences, including changed shortcuts and the toolbar;
 - the autosaved copy of unsaved work;
 - the list of recent files;
+- the textures you saved to [My Textures](./tools/materials.md#my-textures);
 - an Anthropic API key, if you enter one.
 
-Clearing the site's data in your browser removes all of them. Another browser, another computer or
+Clearing the site's data in your browser removes all of them. A texture you used in a saved `.boxe`
+file stays in that file. Another browser, another computer or
 a copy of Boxelino at another address does not see them. Your saved `.boxe` files are ordinary files
 wherever you put them.
 
-The [desktop app](./desktop-app.md) keeps its own.
+The [desktop app](./desktop-app.md) keeps its own, My Textures included, apart from the browser's.
 
 ::: warning The site moved to boxelino.com
 Before the move the app was at `ivanpankov.github.io`. At **boxelino.com** it starts without the

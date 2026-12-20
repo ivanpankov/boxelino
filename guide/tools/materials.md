@@ -130,5 +130,40 @@ wood grain, fabric, grass and sand. It does not suit:
   tile;
 - a photo taken at an angle, whose far side is smaller than its near side.
 
+## My Textures
+
+A picture you imported belongs to the model it was imported into. To use it, or a library texture
+with a colour and size you set, in other models too, keep a copy in **My Textures**. Nothing is kept
+unless you ask: importing a picture does not add it.
+
+- **Save to My Textures** is the last row of a textured material's **Properties**. It keeps the
+  material as it is: name, texture, size of one repeat, turn, colour and opacity. A size you just
+  typed is kept even if you press the button without leaving the field. A status message confirms
+  it. Saving does not change the model, and is not an undo step. A material without a texture, or
+  with a texture Boxelino cannot draw, has no such button.
+- **My Textures** is a choice in the **Group** list of the library, and its textures come first when
+  all groups show. Each is named with its group, for example "cladding, My Textures". The one that
+  looks like the chosen material is marked. With none saved, the group says how to save one.
+- **Choosing** a saved texture works as for the library: it makes current the model's material that
+  looks the same (same texture, size, turn, colour and opacity), or else adds a copy to the model,
+  as one undo step. A name the model already has gets a number after it.
+- **A name already saved.** Saving a different texture under a name that is already in My Textures
+  asks whether to **Replace** it, **Keep both** (the new one is saved as "name 2", and the material in
+  the model keeps its name) or **Cancel** (`Esc` does the same). Saving the same texture twice adds
+  nothing and says it is already there.
+- **Remove Textures…**, under **Group**, lists the saved textures with a checkbox each, none ticked.
+  **Select all** ticks every one. **Remove** is unavailable until you tick one, shows how many you
+  ticked, and asks for confirmation. Removing is not an undo step.
+- **Models keep their own copy.** A texture you choose is stored in the model like an imported
+  picture, so a saved `.boxe` file looks the same on a computer where My Textures is empty. Removing
+  a texture from My Textures changes no model, and editing a material in a model does not change My
+  Textures.
+
+My Textures is kept on this computer only and is never sent anywhere. In the desktop app it is
+kept by the app; in the browser it is kept by the browser for this site's address, so clearing the
+site's data erases it, and another browser, another computer or the desktop app has its own. A
+texture used in a saved `.boxe` file is safe in that file. See
+[where your data is kept](../files.md#where-your-data-is-kept).
+
 Claude can use the textures too: see [Claude Code](../claude-code.md) and
 [AI assistant](../ai-assistant.md).

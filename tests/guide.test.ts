@@ -224,6 +224,27 @@ describe('tutorials', () => {
   });
 });
 
+describe('My Textures', () => {
+  it('is explained where the guide says where data is kept', () => {
+    const files = plain(read('files.md'));
+    expect(files).toContain('the textures you saved to [My Textures]');
+    expect(files).toContain('Clearing the site\'s data in your browser removes all of them');
+    expect(files).toContain('A texture you used in a saved `.boxe` file stays in that file');
+    expect(files).toContain('keeps its own, My Textures included');
+  });
+
+  it('says in the materials page how to save, choose and remove, and that models keep their copy', () => {
+    const page = plain(read('tools/materials.md'));
+    for (const text of ['Save to My Textures', 'Replace', 'Keep both', 'Remove Textures…', 'Models keep their own copy', 'clearing the site\'s data erases it'])
+      expect(page, text).toContain(text);
+  });
+
+  it('is named on the desktop app page and linked to a section that exists', () => {
+    expect(plain(read('desktop-app.md'))).toContain('[My Textures](./tools/materials.md#my-textures)');
+    expect([...sections(read('tools/materials.md')).keys()]).toContain('My Textures');
+  });
+});
+
 describe('the move to boxelino.com', () => {
   it('is explained where the guide says where data is kept', () => {
     const page = plain(read('files.md'));

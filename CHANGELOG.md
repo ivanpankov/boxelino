@@ -6,6 +6,15 @@ The version lives in `package.json` and is shown in Help → About. Newest first
 
 ## 1.7.0 - Unreleased
 
+- **My Textures** keeps textures of your choice for use in any model, in the browser and in the desktop
+  app. A textured material's **Properties** have **Save to My Textures**, which keeps a copy with its
+  size, turn, colour and opacity; nothing is kept unless you press it. In the texture library, a **My
+  Textures** group comes first, and choosing one works like choosing a library texture. Saving under a
+  name already used asks whether to **Replace** it, **Keep both** or cancel. **Remove Textures…** lists
+  what you saved with checkboxes and **Select all**, and asks before removing. A model keeps its own
+  copy of a texture it uses, so a saved file looks the same where My Textures is empty. They are kept
+  on your computer only: the browser keeps them for this site's address, so clearing the site's data
+  erases them, and the desktop app keeps its own.
 - **Import Image…** now opens an **Import Image** dialog with a preview of the picture repeated three
   by three, and **Make seamless** to turn a photograph of stone, concrete, plaster, wood, fabric,
   grass or sand into a tile that repeats without a visible edge. **Even out lighting** removes slow

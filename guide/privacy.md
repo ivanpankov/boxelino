@@ -10,7 +10,7 @@ tracking, and nothing about you or your models is sent to its developer.
 ## What stays on your computer
 
 The published app has no server of its own to keep your work. Your preferences, the autosaved copy of
-unsaved work, the list of recent files and an Anthropic API key, if you enter one, stay in your browser
+unsaved work, the list of recent files, the textures you save to My Textures and an Anthropic API key, if you enter one, stay in your browser
 for this site's address only. The [desktop app](./desktop-app.md) keeps its own on your computer. Your
 `.boxe` files are ordinary files wherever you put them. See
 [where your data is kept](./files.md#where-your-data-is-kept), which also says how to clear it.
