@@ -23,6 +23,8 @@ export interface ImageCodec extends ImageSource {
    * its longer side, with transparent parts blended onto white. Rejects when the bytes cannot be decoded.
    */
   decode(bytes: Uint8Array, type: ImageType, maxSide?: number): Promise<DecodedImage>;
+  /** `image` scaled down in proportion to at most `maxSide` on its longer side; `image` itself when it already fits. */
+  scale(image: DecodedImage, maxSide: number): DecodedImage;
   /** The pixels as a JPEG data URL (quality 0.9), which carries no metadata. */
   encodeJpeg(image: DecodedImage): string;
 }
@@ -47,8 +49,8 @@ const BITMAP_OPTIONS: ImageBitmapOptions = { imageOrientation: 'from-image', pre
 const JPEG_QUALITY = 0.9;
 
 export function createImageCodec(env: CodecEnvironment = browser): ImageCodec {
-  /** `bitmap` drawn at `width` × `height` on white, read back. */
-  const draw = (bitmap: ImageBitmap, width: number, height: number): Uint8ClampedArray => {
+  /** `picture` drawn at `width` × `height` on white, read back. */
+  const draw = (picture: CanvasImageSource, width: number, height: number): Uint8ClampedArray => {
     const canvas = env.createCanvas(width, height);
     const context = canvas.getContext('2d', { willReadFrequently: true });
     if (!context) throw new Error('no 2D canvas');
@@ -57,8 +59,17 @@ export function createImageCodec(env: CodecEnvironment = browser): ImageCodec {
     context.fillRect(0, 0, width, height);
     context.imageSmoothingEnabled = true;
     context.imageSmoothingQuality = 'high';
-    context.drawImage(bitmap, 0, 0, width, height);
+    context.drawImage(picture, 0, 0, width, height);
     return context.getImageData(0, 0, width, height).data;
+  };
+
+  /** A canvas holding the pixels of an image. */
+  const canvasOf = ({ width, height, pixels }: DecodedImage): HTMLCanvasElement => {
+    const canvas = env.createCanvas(width, height);
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('no 2D canvas');
+    context.putImageData(new ImageData(pixels as Uint8ClampedArray<ArrayBuffer>, width, height), 0, 0);
+    return canvas;
   };
 
   return {
@@ -73,13 +84,13 @@ export function createImageCodec(env: CodecEnvironment = browser): ImageCodec {
       }
     },
 
-    encodeJpeg({ width, height, pixels }) {
-      const canvas = env.createCanvas(width, height);
-      const context = canvas.getContext('2d');
-      if (!context) throw new Error('no 2D canvas');
-      context.putImageData(new ImageData(pixels as Uint8ClampedArray<ArrayBuffer>, width, height), 0, 0);
-      return canvas.toDataURL('image/jpeg', JPEG_QUALITY);
+    scale(image, maxSide) {
+      const size = storedSize(image.width, image.height, maxSide);
+      if (size.width === image.width && size.height === image.height) return image;
+      return { ...size, pixels: draw(canvasOf(image), size.width, size.height) };
     },
+
+    encodeJpeg: (image) => canvasOf(image).toDataURL('image/jpeg', JPEG_QUALITY),
 
     async decodeDataUrl(image, width, height) {
       // Only the bytes in the string: a web address or any other URL is refused before anything runs.

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type CodecEnvironment, createImageCodec } from '../src/render/imageCodec';
 import { parseImageDataUrl } from '../src/textures/imageFile';
 
@@ -14,6 +14,7 @@ function fakeEnvironment(bitmapSize = { width: 4000, height: 3000 }) {
       imageSmoothingQuality: 'low',
       fillRect: (x: number, y: number, w: number, h: number) => calls.push(`fill ${context.fillStyle} ${x},${y} ${w}x${h}`),
       drawImage: (_: unknown, x: number, y: number, w: number, h: number) => calls.push(`draw ${x},${y} ${w}x${h}`),
+      putImageData: (data: ImageData, x: number, y: number) => calls.push(`put ${x},${y} ${data.width}x${data.height}`),
       getImageData: (_x: number, _y: number, w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4).fill(7) }),
     };
     return { width, height, getContext: () => context } as unknown as HTMLCanvasElement;
@@ -94,5 +95,35 @@ describe('decode', () => {
     const broken = fakeEnvironment();
     broken.createBitmap.mockRejectedValueOnce(new Error('damaged'));
     await expect(createImageCodec(broken.env).decode(Uint8Array.from([1]), 'png')).rejects.toThrow('damaged');
+  });
+});
+
+describe('scale', () => {
+  /** Node has no ImageData; the codec needs only its size and pixels. */
+  class FakeImageData {
+    constructor(
+      readonly data: Uint8ClampedArray,
+      readonly width: number,
+      readonly height: number,
+    ) {}
+  }
+  afterEach(() => vi.unstubAllGlobals());
+  const image = (width: number, height: number) => ({ width, height, pixels: new Uint8ClampedArray(width * height * 4) });
+
+  it('draws a larger image again at the size that fits, in proportion', () => {
+    vi.stubGlobal('ImageData', FakeImageData);
+    const { env, calls, createBitmap } = fakeEnvironment();
+    const scaled = createImageCodec(env).scale(image(1200, 900), 1024);
+    expect(scaled).toMatchObject({ width: 1024, height: 768 });
+    expect(scaled.pixels.length).toBe(1024 * 768 * 4);
+    expect(calls).toEqual(['put 0,0 1200x900', 'fill white 0,0 1024x768', 'draw 0,0 1024x768']);
+    expect(createBitmap).not.toHaveBeenCalled();
+  });
+
+  it('gives back an image that already fits, never scaling up', () => {
+    const { env, createCanvas } = fakeEnvironment();
+    const codec = createImageCodec(env);
+    for (const fits of [image(300, 200), image(1024, 500)]) expect(codec.scale(fits, 1024)).toBe(fits);
+    expect(createCanvas).not.toHaveBeenCalled();
   });
 });

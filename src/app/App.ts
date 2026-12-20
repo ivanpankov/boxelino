@@ -1162,6 +1162,7 @@ export class App {
       materialsHost(this.model, this.history, this.paint, this.units, {
         platform: this.platform,
         codec: createImageCodec(),
+        askImportOptions: async () => ({ seamless: null }),
         message: messageDialog,
       }),
     );

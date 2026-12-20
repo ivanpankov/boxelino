@@ -4,6 +4,8 @@
  * so Node tests cover it; the decoding and encoding live in `src/render/imageCodec.ts`.
  */
 
+import { MAX_SEAM } from './seamless';
+
 export type ImageType = 'png' | 'jpeg' | 'webp';
 
 /** What the first bytes of a file say about the image in it. */
@@ -19,6 +21,8 @@ export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 export const MAX_IMAGE_SIDE = 16384;
 /** The longer side an image is scaled down to when kept in the model (px). */
 export const STORED_SIDE = 1024;
+/** The longer side an image is decoded at to be made seamless (px), so that the tile left by the widest seam still reaches `STORED_SIDE`. */
+export const SEAMLESS_SOURCE_SIDE = Math.ceil(STORED_SIDE / (1 - MAX_SEAM));
 /** The length of the longer side of one repeat when an image is first used (mm). */
 export const START_LENGTH = 1000;
 

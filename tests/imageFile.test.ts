@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   MAX_IMAGE_BYTES,
+  SEAMLESS_SOURCE_SIDE,
   averageColour,
   checkImage,
   freeName,
@@ -9,6 +10,7 @@ import {
   startSize,
   storedSize,
 } from '../src/textures/imageFile';
+import { makeSeamless } from '../src/textures/seamless';
 
 const text = (s: string): number[] => [...s].map((c) => c.charCodeAt(0));
 const be32 = (n: number): number[] => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
@@ -108,6 +110,17 @@ describe('sizes', () => {
     expect(storedSize(300, 200)).toEqual({ width: 300, height: 200 });
     expect(storedSize(1024, 1024)).toEqual({ width: 1024, height: 1024 });
     expect(storedSize(16384, 1)).toEqual({ width: 1024, height: 1 });
+  });
+
+  it('decodes an image to be made seamless large enough for its tile to reach 1024', () => {
+    expect(SEAMLESS_SOURCE_SIDE).toBe(1366);
+    expect(SEAMLESS_SOURCE_SIDE * 0.75).toBeGreaterThanOrEqual(1024);
+    const { width, height } = storedSize(4000, 3000, SEAMLESS_SOURCE_SIDE);
+    const tile = makeSeamless(
+      { width, height, pixels: new Uint8ClampedArray(width * height * 4) },
+      { evenLighting: false, seam: 0.25 },
+    );
+    expect(tile.width).toBe(1024);
   });
 
   it('starts one repeat 1 m on the longer side', () => {

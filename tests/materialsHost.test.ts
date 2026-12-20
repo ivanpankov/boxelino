@@ -6,17 +6,19 @@ import { Model } from '../src/core/Model';
 import { MemoryPlatform } from '../src/io/platform/MemoryPlatform';
 import type { DecodedImage, ImageCodec } from '../src/render/imageCodec';
 import { textureInfo } from '../src/textures/catalogue';
+import { storedSize } from '../src/textures/imageFile';
 import { UnitSettings } from '../src/units/UnitSettings';
 import { materialTabStop } from '../src/ui/panels/viewModels';
 
-/** A codec that decodes anything to a 4 x 2 px reddish picture, as if the file was 4000 x 2000 (scaled down). */
+/** A codec that decodes anything as if the file was 4000 x 2000, with a few grey pixels for the rest. */
 const fakeCodec = (): ImageCodec & { decoded: number } => {
   const codec = {
     decoded: 0,
-    async decode(): Promise<DecodedImage> {
+    async decode(_bytes: Uint8Array, _type: unknown, maxSide?: number): Promise<DecodedImage> {
       codec.decoded++;
-      return { width: 1024, height: 512, pixels: new Uint8ClampedArray(8 * 4).fill(100) };
+      return { ...storedSize(4000, 2000, maxSide), pixels: new Uint8ClampedArray(8 * 4).fill(100) };
     },
+    scale: (image: DecodedImage) => image,
     encodeJpeg: () => 'data:image/jpeg;base64,/9j/AAAA',
     decodeDataUrl: async () => null,
   };
@@ -33,6 +35,7 @@ const setup = () => {
   const host = materialsHost(model, history, paint, new UnitSettings(), {
     platform,
     codec,
+    askImportOptions: async () => ({ seamless: null }),
     message: async (text) => void messages.push(text),
   });
   return { model, history, paint, platform, codec, messages, host };
@@ -95,7 +98,8 @@ describe('Materials panel host: importing an image', () => {
     const id = await host.importImage();
     expect(id).toBeTruthy();
     expect(messages).toEqual([]);
-    expect(codec.decoded).toBe(1);
+    // Once to show it in the dialog, once at the size it is kept.
+    expect(codec.decoded).toBe(2);
     expect(model.registry.materials.size).toBe(count + 1);
     expect(paint.current).toBe(id);
     expect(model.registry.materials.get(id!)).toEqual({
