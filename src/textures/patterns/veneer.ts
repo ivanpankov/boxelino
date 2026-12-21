@@ -123,14 +123,21 @@ export function veneer(size: number, p: VeneerParams): Uint8ClampedArray {
       // A knot raises the rings about it: a smooth bump, so the grain flows round it and closes into a few
       // rings about its core.
       const sweep = knots.length > 0 ? knotDistance(u, w, 0.5) : Infinity;
+      // How soft the lines are here: round a knot the rings are tight and run every way, and a crisp line
+      // would show the pixels' steps, so they turn into smooth bands there.
+      let soft = softness;
       if (sweep < 4) {
         q += 1.5 * Math.exp(-sweep * sweep * 0.9);
-        // The core: dark, with a paler heart and a dark rim, then a few tight rings round it in a pale halo.
-        const kd = sweep < 1.5 ? knotDistance(u, w, 1.6) : Infinity;
-        if (kd < 1) {
-          knotCore += (1 - smoothstep(0.16, 0.24, kd)) * (0.75 + 0.25 * smoothstep(0.03, 0.1, kd));
-          const around = 1 - smoothstep(0.3, 0.6, kd);
-          t += around * (0.5 + 0.5 * Math.cos(kd * TAU * 7)) * 0.8 - (1 - smoothstep(0.35, 0.9, kd)) * 0.35;
+        // Close to the knot the rings rise steeply, so the grain's own lines wrap tightly round the core.
+        // Noise in the distance makes the rings and the core's edge uneven, as a branch never grows round.
+        const near = sweep < 1.5 ? knotDistance(u, w, 1.6) : Infinity;
+        if (near < 1.2) {
+          const kd = near * (1 + (fbm(u, w, 24, 12, 2, s + 71) - 0.5) * 0.45);
+          q += 2.5 * Math.exp(-(kd * kd) / 0.2);
+          soft = Math.max(soft, 1 - smoothstep(0.7, 1.1, kd));
+          // The core: dark, with a paler heart and a dark rim, in a faint pale halo.
+          knotCore += (1 - smoothstep(0.15, 0.24, kd)) * (0.75 + 0.25 * smoothstep(0.03, 0.1, kd));
+          t -= (1 - smoothstep(0.3, 1, kd)) * 0.2;
         }
       }
       // Some years grew more than others, so the rings are not evenly spaced; gently enough that they
@@ -144,10 +151,10 @@ export function veneer(size: number, p: VeneerParams): Uint8ClampedArray {
       // Softer wood shows a band that darkens and fades gradually instead.
       let line = smoothstep(0.58, 0.9, ring) * (1 - smoothstep(0.92, 1, ring));
       let shoulder = smoothstep(0.2, 0.9, ring) * (1 - smoothstep(0.92, 1, ring));
-      if (softness > 0) {
+      if (soft > 0) {
         const band = 0.5 + 0.5 * Math.cos(TAU * (ring - 0.85));
-        line += (band * band - line) * softness;
-        shoulder *= 1 - softness;
+        line += (band * band - line) * soft;
+        shoulder *= 1 - soft;
       }
       // Each year's line is darker or paler, and broken into dashes along the grain.
       // It changes smoothly from ring to ring (a lattice point at the middle of each line), so that a soft
