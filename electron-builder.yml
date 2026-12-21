@@ -38,6 +38,8 @@ win:
   target: nsis
   icon: icon.ico
 nsis:
+  # A window on screen while an update installs silently.
+  include: electron/resources/installer.nsh
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true

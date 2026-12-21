@@ -20,6 +20,7 @@ win:
   target: nsis
   icon: icon.ico
 nsis:
+  include: electron/resources/installer.nsh
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
