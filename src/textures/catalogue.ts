@@ -50,9 +50,6 @@ const woodBoards = (seed: number, tone: Partial<Parameters<typeof boards>[1]>) =
     ...tone,
   });
 
-/** 140 mm boards, four across: the repeat is 560 mm high, and two boards of 1120 mm along. */
-const BOARD = { width: 2240, height: 560, unit: { width: 1120, height: 140 } } as const;
-
 const ENTRIES: readonly Entry[] = [
   {
     id: 'oak',
@@ -163,17 +160,41 @@ const ENTRIES: readonly Entry[] = [
     id: 'birch',
     name: 'Birch',
     group: 'Wood',
-    ...BOARD,
-    color: '#e5d0a6',
-    draw: woodBoards(105, {
-      light: [236, 216, 174],
-      dark: [212, 186, 142],
-      rings: 3,
-      warp: 0.6,
-      grain: 0.3,
-      ringContrast: 0.25,
-      variation: 0.06,
-    }),
+    // One sheet of whitewashed birch with no joints: faint, fine grain and a few small knots.
+    width: 1200,
+    height: 600,
+    color: '#f5efe7',
+    draw: (size) =>
+      veneer(size, {
+        seed: 105,
+        light: [246, 240, 234],
+        dark: [222, 208, 194],
+        rings: 0.5,
+        straight: 48,
+        arches: 0,
+        depth: 1,
+        warp: 1.8,
+        lines: 0.24,
+        pores: 0.08,
+        patches: 0.35,
+        flecks: 0,
+        swirl: 2,
+        softness: 0.3,
+        yearSpread: 0.75,
+        streaks: 0.25,
+        knotsAt: [
+          [0.2, 0.14, 1],
+          [0.17, 0.3, 1.2],
+          [0.55, 0.27, 1.5],
+          [0.93, 0.5, 0.9],
+          [0.21, 0.82, 1.3],
+        ],
+        knotSize: 0.048,
+        knotRuffle: 2.8,
+        knotStretch: 2,
+        knot: [224, 213, 202],
+        grain: 0.25,
+      }),
   },
   {
     id: 'plywood',

@@ -65,10 +65,11 @@ describe('texture library', () => {
   it('starts at natural sizes', () => {
     const red = textureInfo('red-brick')!;
     expect(red.unit).toEqual({ width: 225, height: 75 }); // a 215 x 65 mm brick and a 10 mm joint
-    expect(textureInfo('birch')!.unit!.height).toBe(140);
+    expect(textureInfo('dark-planks')!.unit!.height).toBe(200);
     expect(textureInfo('oak')!.unit).toBeUndefined(); // one sheet of veneer, with no boards
     expect(textureInfo('pine')!.unit).toBeUndefined();
     expect(textureInfo('cherry')!.unit).toBeUndefined();
+    expect(textureInfo('birch')!.unit).toBeUndefined();
     // A repeat holds a whole number of bricks, boards or tiles, so it tiles.
     for (const t of TEXTURES.filter((x) => x.unit)) {
       expect(t.width / t.unit!.width, t.id).toBeCloseTo(Math.round(t.width / t.unit!.width), 9);
@@ -76,7 +77,7 @@ describe('texture library', () => {
     }
   });
 
-  it('describes reddish brick and pale yellow-brown birch', () => {
+  it('describes reddish brick and whitewashed birch', () => {
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(textureInfo('red-brick')!.color.slice(i, i + 2), 16)) as [
       number,
       number,
@@ -89,8 +90,8 @@ describe('texture library', () => {
       number,
       number,
     ];
-    expect(birch[0]).toBeGreaterThan(200);
-    expect(birch[0]).toBeGreaterThan(birch[2] + 25);
+    expect(birch[2]).toBeGreaterThan(220); // nearly white
+    expect(birch[0]).toBeGreaterThan(birch[2] + 8); // and warm, not grey
   });
 });
 

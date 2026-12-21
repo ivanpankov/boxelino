@@ -47,8 +47,17 @@ export interface VeneerParams {
    * it and closes into rings about it, with a dark core. Its shape assumes a repeat twice as wide as high.
    */
   knots?: number;
+  /**
+   * Where the knots are, instead of `knots` of them placed near the middle of the sheet: each at `u`, `v`
+   * in the repeat, its size a multiple of `knotSize`.
+   */
+  knotsAt?: readonly (readonly [u: number, v: number, scale: number])[];
+  /** How far the grain is ruffled into small swirls round a knot (in rings; 0, the default, for none). */
+  knotRuffle?: number;
   /** A knot's size: the radius over which the grain bends round it, as a share of the repeat's height. */
   knotSize?: number;
+  /** How much longer a knot's core is along the grain than it is high (1, the default, is round). */
+  knotStretch?: number;
   /** The colour of a knot's core. */
   knot?: RGB;
   /** How strong a fine, even grain over the whole surface is (0, the default, to 1). */
@@ -71,24 +80,30 @@ export function veneer(size: number, p: VeneerParams): Uint8ClampedArray {
   const streaks = p.streaks ?? 0;
   const knotSize = p.knotSize ?? 0.08;
   const grain = p.grain ?? 0;
+  const ruffle = p.knotRuffle ?? 0;
+  // 1.6 counts of u to one of v make a round core; fewer make it longer along the grain.
+  const along = 1.6 / (p.knotStretch ?? 1);
   const knotColour = p.knot ?? ([0.7 * p.dark[0], 0.6 * p.dark[1], 0.55 * p.dark[2]] as const);
-  const knots = Array.from({ length: p.knots ?? 0 }, (_, k) => ({
-    u: 0.2 + 0.6 * hash2(k, 0, s + 51),
-    // Kept away from the log's middle (v = 0), where the arches already are.
-    v: 0.25 + 0.5 * hash2(k, 1, s + 53),
-  }));
+  const knots =
+    p.knotsAt?.map(([u, v, scale]) => ({ u, v, scale })) ??
+    Array.from({ length: p.knots ?? 0 }, (_, k) => ({
+      u: 0.2 + 0.6 * hash2(k, 0, s + 51),
+      // Kept away from the log's middle (v = 0), where the arches already are.
+      v: 0.25 + 0.5 * hash2(k, 1, s + 53),
+      scale: 1,
+    }));
   /**
-   * Distance from the nearest knot in knot radii, with u counted `along` times: 1.6 makes a round core in
-   * a repeat twice as wide as high, and less makes the eye-shaped sweep of grain round it longer.
+   * Distance from the nearest knot in knot radii, with u counted `times` times: 1.6 makes a round core in
+   * a repeat twice as wide as high, and less makes a longer shape, such as the eye-shaped sweep of grain.
    */
-  const knotDistance = (u: number, v: number, along: number): number => {
+  const knotDistance = (u: number, v: number, times: number): number => {
     let best = Infinity;
     for (const k of knots) {
       let du = u - k.u;
       du -= Math.round(du);
       let dv = v - k.v;
       dv -= Math.round(dv);
-      best = Math.min(best, (du * du * along * along + dv * dv) / (knotSize * knotSize));
+      best = Math.min(best, (du * du * times * times + dv * dv) / (knotSize * knotSize * k.scale * k.scale));
     }
     return Math.sqrt(best);
   };
@@ -128,15 +143,18 @@ export function veneer(size: number, p: VeneerParams): Uint8ClampedArray {
       let soft = softness;
       if (sweep < 4) {
         q += 1.5 * Math.exp(-sweep * sweep * 0.9);
+        if (ruffle > 0) q += (fbm(u, w, 28, 22, 2, s + 73) - 0.5) * ruffle * Math.exp(-sweep * sweep * 0.3);
         // Close to the knot the rings rise steeply, so the grain's own lines wrap tightly round the core.
         // Noise in the distance makes the rings and the core's edge uneven, as a branch never grows round.
-        const near = sweep < 1.5 ? knotDistance(u, w, 1.6) : Infinity;
+        const near = sweep < 1.5 ? knotDistance(u, w, along) : Infinity;
         if (near < 1.2) {
           const kd = near * (1 + (fbm(u, w, 24, 12, 2, s + 71) - 0.5) * 0.45);
           q += 2.5 * Math.exp(-(kd * kd) / 0.2);
           soft = Math.max(soft, 1 - smoothstep(0.7, 1.1, kd));
           // The core: dark, with a paler heart and a dark rim, in a faint pale halo.
-          knotCore += (1 - smoothstep(0.15, 0.24, kd)) * (0.75 + 0.25 * smoothstep(0.03, 0.1, kd));
+          // Ruffled grain goes with a ragged core, one that trails off along the grain.
+          const core = ruffle > 0 ? kd * (1 + (valueNoise(u, w, 72, 40, s + 79) - 0.5) * 1.1) : kd;
+          knotCore += (1 - smoothstep(0.15, 0.24, core)) * (0.75 + 0.25 * smoothstep(0.03, 0.1, core));
           t -= (1 - smoothstep(0.3, 1, kd)) * 0.2;
         }
       }
