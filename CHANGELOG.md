@@ -46,6 +46,10 @@ files are not changed: a file saved with a built-in texture still opens and show
   the Wood pack of **Get Textures…**. A file from before 2.0 that uses the built-in Oak shows the new
   look.
 
+- **Walnut is now one sheet of walnut veneer** instead of planks: mid brown, with soft wavy bands and
+  long flames, and no joints. It repeats every 1200 × 600 mm without a visible edge, and a Walnut
+  already in your Textures list keeps its old picture, as with Oak.
+
 - **A colour you choose now shows while the picker is open.** In a material's **Properties**, the model
   and the swatch follow the colour as you move through the colour picker, for plain and textured
   materials. Closing the picker keeps the last colour as one undo step, and `Esc` brings back the old

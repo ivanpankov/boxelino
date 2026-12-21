@@ -31,6 +31,17 @@ export interface VeneerParams {
   patches: number;
   /** How strong the pale flecks along the grain are, short glossy streaks that follow the rings (0..1). */
   flecks: number;
+  /**
+   * How far large, slow waves bend the grain (in rings), so that it folds into flames and long eyes all
+   * over the sheet, as in walnut, and not only along the log's middle. 0 (the default) leaves it straight.
+   */
+  swirl?: number;
+  /** From thin lines (0, the default) to soft bands of darker wood (1). */
+  softness?: number;
+  /** How much one year's line differs in darkness from the next (0..1; 0.375 by default). */
+  yearSpread?: number;
+  /** How strong long, broad streaks of lighter and darker wood along the grain are (0, the default, to 1). */
+  streaks?: number;
 }
 
 const TAU = Math.PI * 2;
@@ -43,6 +54,10 @@ const SUB = [-0.25, 0.25] as const;
 
 export function veneer(size: number, p: VeneerParams): Uint8ClampedArray {
   const s = p.seed;
+  const swirl = p.swirl ?? 0;
+  const softness = p.softness ?? 0;
+  const yearSpread = p.yearSpread ?? 0.375;
+  const streaks = p.streaks ?? 0;
   // The most the log's wander may change the rings along the repeat, as a share of how fast they climb.
   const wander = (0.9 * p.arches) / (p.rings * TAU * 0.12 * p.depth * TAU * 1.8);
   // Lines crowd the most near the middle of a figure, so the slow terms below are found once a pixel
@@ -53,7 +68,8 @@ export function veneer(size: number, p: VeneerParams): Uint8ClampedArray {
     const near = 0.55 + wander * (Math.sin(TAU * (u + 0.13)) + 0.4 * Math.sin(TAU * 2 * (u + 0.41)));
     const d = p.depth * near * 0.12;
     const sway = (fbm(u, v, 1, 2, 2, s + 5) - 0.5) * 0.05;
-    const bend = (fbm(u, v, 3, 8, 3, s + 9) - 0.5) * p.warp;
+    let bend = (fbm(u, v, 3, 8, 3, s + 9) - 0.5) * p.warp;
+    if (swirl > 0) bend += (fbm(u, v, 1, 4, 3, s + 41) - 0.5) * swirl;
     const pore = smoothstep(0.6, 0.85, valueNoise(u, v, 60, 420, s + 21));
     // Pale flecks: short, thin light streaks along the grain. They are found by place, not by ring, so
     // they stay thin inside the arches, where one ring is wide.
@@ -77,24 +93,38 @@ export function veneer(size: number, p: VeneerParams): Uint8ClampedArray {
       const year = Math.floor(ph);
       const ring = ph - year;
       // Early wood: a dark band of pores with a soft shoulder before it, then pale late wood.
-      const line = smoothstep(0.58, 0.9, ring) * (1 - smoothstep(0.92, 1, ring));
-      const shoulder = smoothstep(0.2, 0.9, ring) * (1 - smoothstep(0.92, 1, ring));
+      // Softer wood shows a band that darkens and fades gradually instead.
+      let line = smoothstep(0.58, 0.9, ring) * (1 - smoothstep(0.92, 1, ring));
+      let shoulder = smoothstep(0.2, 0.9, ring) * (1 - smoothstep(0.92, 1, ring));
+      if (softness > 0) {
+        const band = 0.5 + 0.5 * Math.cos(TAU * (ring - 0.85));
+        line += (band * band - line) * softness;
+        shoulder *= 1 - softness;
+      }
       // Each year's line is darker or paler, and broken into dashes along the grain.
-      const strength = 0.45 + 0.75 * valueNoise(u, (year - p.arches * u) / p.straight, 3, p.straight, s + 13);
-      const inRings = q / p.straight;
-      const dashes = 0.7 + 0.6 * valueNoise(u, inRings, 90, p.straight * 3, s + 17);
+      // It changes smoothly from ring to ring (a lattice point at the middle of each line), so that a soft
+      // band, which is not yet faded out where one ring meets the next, has no step there.
+      const yearly = valueNoise(u, (q + 0.1) / p.straight, 3, p.straight, s + 13);
+      const strength = Math.max(0, 0.825 + (yearly - 0.5) * 2 * yearSpread);
+      // Dashes and fibres follow the rings, but where one ring is wide (inside an arch or a flame) a
+      // lookup by ring alone would stretch them into blocks, so they also move on with the place across.
+      // It grows by a whole number, 3, from one repeat to the next across, so it still tiles.
+      const inRings = q / p.straight + 2 * w;
+      // Soft bands are smooth, with fewer breaks and fainter pores.
+      const dashes = 1 + (valueNoise(u, inRings, 90, p.straight * 3, s + 17) - 0.5) * 0.6 * (1 - 0.7 * softness);
       // Fibres follow the rings: fine streaks within each ring, and pores scattered over all of it.
       const fibre = valueNoise(u, inRings, 10, p.straight * 7, s + 19) - 0.5;
       t +=
         line * p.lines * strength * dashes +
         shoulder * p.lines * 0.3 * strength +
         fibre * p.pores * 1.2 +
-        pore * p.pores * (0.5 + line) -
+        pore * p.pores * (0.5 + line) * (1 - 0.8 * softness) -
         fleck * p.flecks * (1 - line);
     }
     t /= SUB.length;
     // Broad patches of lighter and darker wood, stretched along the grain.
     t += (fbm(u, v, 2, 3, 3, s + 33) - 0.5) * p.patches;
+    if (streaks > 0) t += (fbm(u, v + sway, 1, 7, 3, s + 37) - 0.5) * streaks * 2;
     mixInto(out, p.light, p.dark, t);
   });
 }
