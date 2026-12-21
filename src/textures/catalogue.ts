@@ -6,6 +6,7 @@ import { metal } from './patterns/metal';
 import { stone } from './patterns/stone';
 import { surface } from './patterns/surfaces';
 import { tiles } from './patterns/tiles';
+import { veneer } from './patterns/veneer';
 
 /** The groups the library is shown in, in order. */
 export const TEXTURE_GROUPS = ['Wood', 'Masonry', 'Tile', 'Stone', 'Surfaces', 'Metal', 'Fabric'] as const;
@@ -56,9 +57,25 @@ const ENTRIES: readonly Entry[] = [
     id: 'oak',
     name: 'Oak',
     group: 'Wood',
-    ...BOARD,
-    color: '#b48956',
-    draw: woodBoards(101, {}),
+    // One sheet of crown-cut veneer with no joints, three cathedral arches along each 1200 mm repeat.
+    width: 1200,
+    height: 600,
+    color: '#e8b377',
+    draw: (size) =>
+      veneer(size, {
+        seed: 101,
+        light: [236, 184, 124],
+        dark: [204, 142, 82],
+        rings: 22,
+        straight: 63,
+        arches: 3,
+        depth: 1,
+        warp: 1.2,
+        lines: 0.85,
+        pores: 0.25,
+        patches: 0.8,
+        flecks: 0.55,
+      }),
   },
   {
     id: 'walnut',

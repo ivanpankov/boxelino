@@ -40,6 +40,12 @@ files are not changed: a file saved with a built-in texture still opens and show
 - The desktop app may now connect to the texture packs' repository, and only to it, besides the
   Anthropic API.
 
+- **Oak is now one sheet of crown-cut oak veneer** instead of planks: light honey-coloured wood with
+  soft fine grain, pale flecks and long cathedral arches, and no joints. It repeats every 1200 × 600 mm
+  without a visible edge. An Oak already in your Textures list keeps its old picture; the new one is in
+  the Wood pack of **Get Textures…**. A file from before 2.0 that uses the built-in Oak shows the new
+  look.
+
 - **A colour you choose now shows while the picker is open.** In a material's **Properties**, the model
   and the swatch follow the colour as you move through the colour picker, for plain and textured
   materials. Closing the picker keeps the last colour as one undo step, and `Esc` brings back the old

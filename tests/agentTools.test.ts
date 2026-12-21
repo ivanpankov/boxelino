@@ -877,8 +877,8 @@ describe('textures for agents', () => {
       id: 'starter-oak',
       name: 'Oak',
       group: 'Wood',
-      width: 2240,
-      height: 560,
+      width: 1200,
+      height: 600,
       turned: false,
       color: expect.stringMatching(/^#[0-9a-f]{6}$/),
     });
@@ -935,7 +935,7 @@ describe('textures for agents', () => {
     s.history.redo();
     const oak = s.model.registry.materials.get(made.material)!;
     expect(oak).toMatchObject({ name: 'Oak floor', color: '#ffffff', opacity: 1, group: 'Wood' });
-    expect(oak.texture).toMatchObject({ width: 2240, height: 560 });
+    expect(oak.texture).toMatchObject({ width: 1200, height: 600 });
     expect(oak.texture).toHaveProperty('image');
     expect(oak.texture).not.toHaveProperty('turned');
     await s.call('paint', { material: made.material, faces: [face] });
