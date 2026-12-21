@@ -54,6 +54,10 @@ files are not changed: a file saved with a built-in texture still opens and show
   a knot, and no joints. It repeats every 1200 × 600 mm without a visible edge, and a Pine already in
   your Textures list keeps its old picture, as with Oak.
 
+- **Cherry is now one sheet of straight-grained cherry** instead of planks: a warm red-brown with fine
+  fibres, short pale dashes and a soft mottle, and no joints. It repeats every 1200 × 600 mm without a
+  visible edge, and a Cherry already in your Textures list keeps its old picture, as with Oak.
+
 - **A colour you choose now shows while the picker is open.** In a material's **Properties**, the model
   and the swatch follow the colour as you move through the colour picker, for plain and textured
   materials. Closing the picker keeps the last colour as one undo step, and `Esc` brings back the old

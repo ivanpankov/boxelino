@@ -2,6 +2,7 @@ import { releaseLattices } from './noise';
 import { boards } from './patterns/boards';
 import { bricks } from './patterns/bricks';
 import { fabric } from './patterns/fabric';
+import { fibres } from './patterns/fibres';
 import { metal } from './patterns/metal';
 import { stone } from './patterns/stone';
 import { surface } from './patterns/surfaces';
@@ -141,16 +142,22 @@ const ENTRIES: readonly Entry[] = [
     id: 'cherry',
     name: 'Cherry',
     group: 'Wood',
-    ...BOARD,
-    color: '#a25a3c',
-    draw: woodBoards(104, {
-      light: [190, 110, 74],
-      dark: [128, 64, 42],
-      rings: 4,
-      warp: 0.8,
-      grain: 0.4,
-      ringContrast: 0.5,
-    }),
+    // One sheet of straight-grained cherry with no joints: fine fibres, short pale dashes and a soft mottle.
+    width: 1200,
+    height: 600,
+    color: '#b85325',
+    draw: (size) =>
+      fibres(size, {
+        seed: 104,
+        light: [197, 98, 46],
+        dark: [165, 58, 20],
+        pale: [216, 132, 72],
+        fibres: 0.42,
+        bands: 0.6,
+        mottle: 0.75,
+        dashes: 0.65,
+        pores: 0.35,
+      }),
   },
   {
     id: 'birch',
