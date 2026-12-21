@@ -70,6 +70,7 @@ describe('texture library', () => {
     expect(textureInfo('pine')!.unit).toBeUndefined();
     expect(textureInfo('cherry')!.unit).toBeUndefined();
     expect(textureInfo('birch')!.unit).toBeUndefined();
+    expect(textureInfo('plywood')!.unit).toBeUndefined();
     // A repeat holds a whole number of bricks, boards or tiles, so it tiles.
     for (const t of TEXTURES.filter((x) => x.unit)) {
       expect(t.width / t.unit!.width, t.id).toBeCloseTo(Math.round(t.width / t.unit!.width), 9);

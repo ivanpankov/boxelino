@@ -4,6 +4,7 @@ import { bricks } from './patterns/bricks';
 import { fabric } from './patterns/fabric';
 import { fibres } from './patterns/fibres';
 import { metal } from './patterns/metal';
+import { rotary } from './patterns/rotary';
 import { stone } from './patterns/stone';
 import { surface } from './patterns/surfaces';
 import { tiles } from './patterns/tiles';
@@ -200,22 +201,21 @@ const ENTRIES: readonly Entry[] = [
     id: 'plywood',
     name: 'Plywood',
     group: 'Wood',
+    // The face of one sheet with no joints: rotary-cut veneer, broad bands that loop into long islands.
     width: 2440,
     height: 1220,
-    unit: { width: 2440, height: 1220 },
-    color: '#d3b17d',
-    draw: woodBoards(106, {
-      rows: 1,
-      segments: 1,
-      light: [218, 186, 136],
-      dark: [190, 152, 98],
-      rings: 9,
-      warp: 1.2,
-      grain: 0.55,
-      ringContrast: 0.4,
-      variation: 0.04,
-      seamWidth: 2.5,
-    }),
+    color: '#dec8ac',
+    draw: (size) =>
+      rotary(size, {
+        seed: 106,
+        light: [226, 207, 182],
+        dark: [213, 184, 151],
+        figure: 6.5,
+        lines: 9,
+        patches: 0.45,
+        streaks: 0.75,
+        grain: 0.06,
+      }),
   },
   {
     id: 'dark-planks',

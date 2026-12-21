@@ -62,6 +62,10 @@ files are not changed: a file saved with a built-in texture still opens and show
   and a few small knots, and no joints. It repeats every 1200 × 600 mm without a visible edge, and a
   Birch already in your Textures list keeps its old picture, as with Oak.
 
+- **Plywood now looks like rotary-cut plywood:** pale, with broad soft bands that loop into long
+  islands, and no joint around the sheet. It repeats every 2440 × 1220 mm without a visible edge, and a
+  Plywood already in your Textures list keeps its old picture, as with Oak.
+
 - **A colour you choose now shows while the picker is open.** In a material's **Properties**, the model
   and the swatch follow the colour as you move through the colour picker, for plain and textured
   materials. Closing the picker keeps the last colour as one undo step, and `Esc` brings back the old
