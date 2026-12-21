@@ -72,6 +72,10 @@ Check for Updates…**:
   the question you get when closing the window, if there is unsaved work: save, don't save or cancel.
   Cancel there keeps Boxelino open. Later, and a cancel at that question, install the update when you
   next quit Boxelino. Your settings and autosaved work are kept.
+- While an update installs, Boxelino is closed and a small window says what is happening. It has
+  nothing to press and closes by itself. After **Restart now** it says **Updating Boxelino**, and
+  Boxelino opens again when it is done. When the update installs as you quit, it says **Installing
+  Boxelino**: wait for the window to close before you open Boxelino again.
 - An update that is damaged, or does not match its checksum, is deleted and not installed, and your
   version keeps working. If a download is interrupted, you can try again.
 

@@ -118,6 +118,10 @@ files are not changed: a file saved with a built-in texture still opens and show
   or go as the pointer changes.
 - The scene strip no longer offers to move a scene left or right when there is only one scene, and
   greys out Move left on the first scene and Move right on the last.
+- **A window while an update installs.** The Windows app installs an update with Boxelino closed, and
+  nothing showed on screen until the new version appeared. The installer now shows a small window with
+  the new version for as long as it works: **Updating Boxelino** after **Restart now**, and
+  **Installing Boxelino** when the update installs as you quit. It closes by itself.
 
 ## 1.6.0 - 2026-12-15
 
