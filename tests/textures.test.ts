@@ -65,8 +65,8 @@ describe('texture library', () => {
   it('starts at natural sizes', () => {
     const red = textureInfo('red-brick')!;
     expect(red.unit).toEqual({ width: 225, height: 75 }); // a 215 x 65 mm brick and a 10 mm joint
-    expect(textureInfo('dark-planks')!.unit!.height).toBe(200);
     expect(textureInfo('oak')!.unit).toBeUndefined(); // one sheet of veneer, with no boards
+    expect(textureInfo('dark-planks')!.unit).toBeUndefined();
     expect(textureInfo('pine')!.unit).toBeUndefined();
     expect(textureInfo('cherry')!.unit).toBeUndefined();
     expect(textureInfo('birch')!.unit).toBeUndefined();

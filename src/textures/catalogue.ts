@@ -1,5 +1,4 @@
 import { releaseLattices } from './noise';
-import { boards } from './patterns/boards';
 import { bricks } from './patterns/bricks';
 import { fabric } from './patterns/fabric';
 import { fibres } from './patterns/fibres';
@@ -32,24 +31,6 @@ export interface TextureInfo {
 interface Entry extends TextureInfo {
   draw: (size: number) => Uint8ClampedArray;
 }
-
-const woodBoards = (seed: number, tone: Partial<Parameters<typeof boards>[1]>) => (size: number) =>
-  boards(size, {
-    seed,
-    rows: 4,
-    segments: 2,
-    light: [196, 152, 98],
-    dark: [150, 106, 62],
-    variation: 0.12,
-    rings: 5,
-    warp: 0.8,
-    grain: 0.45,
-    ringContrast: 0.4,
-    knots: 0,
-    seam: [52, 36, 24],
-    seamWidth: 2,
-    ...tone,
-  });
 
 const ENTRIES: readonly Entry[] = [
   {
@@ -221,21 +202,30 @@ const ENTRIES: readonly Entry[] = [
     id: 'dark-planks',
     name: 'Dark planks',
     group: 'Wood',
-    width: 2400,
+    // One sheet of dark wood with no joints: fine fibres and pores, and a few long, wandering veins.
+    width: 1200,
     height: 600,
-    unit: { width: 1200, height: 200 },
-    color: '#45372e',
-    draw: woodBoards(107, {
-      rows: 3,
-      light: [78, 62, 52],
-      dark: [46, 36, 30],
-      rings: 4,
-      warp: 0.8,
-      grain: 0.4,
-      ringContrast: 0.35,
-      variation: 0.14,
-      seam: [22, 18, 16],
-    }),
+    color: '#5a3523',
+    draw: (size) =>
+      fibres(size, {
+        seed: 107,
+        light: [112, 69, 47],
+        dark: [66, 35, 22],
+        pale: [124, 80, 56],
+        fibres: 0.34,
+        bands: 0.8,
+        mottle: 0.3,
+        dashes: 0.45,
+        pores: 0.45,
+        veins: [
+          [0.23, 0.007, 0.9],
+          [0.37, 0.005, 0.42],
+          [0.57, 0.004, 0.42],
+          [0.9, 0.007, 0.72],
+          [0.05, 0.014, 0.25],
+        ],
+        ripple: 0.14,
+      }),
   },
 
   {
