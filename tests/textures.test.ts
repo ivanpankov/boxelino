@@ -65,8 +65,9 @@ describe('texture library', () => {
   it('starts at natural sizes', () => {
     const red = textureInfo('red-brick')!;
     expect(red.unit).toEqual({ width: 225, height: 75 }); // a 215 x 65 mm brick and a 10 mm joint
-    expect(textureInfo('pine')!.unit!.height).toBe(140);
+    expect(textureInfo('cherry')!.unit!.height).toBe(140);
     expect(textureInfo('oak')!.unit).toBeUndefined(); // one sheet of veneer, with no boards
+    expect(textureInfo('pine')!.unit).toBeUndefined();
     // A repeat holds a whole number of bricks, boards or tiles, so it tiles.
     for (const t of TEXTURES.filter((x) => x.unit)) {
       expect(t.width / t.unit!.width, t.id).toBeCloseTo(Math.round(t.width / t.unit!.width), 9);

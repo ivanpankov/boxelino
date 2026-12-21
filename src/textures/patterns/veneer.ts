@@ -1,5 +1,5 @@
-import { fbm, valueNoise } from '../noise';
-import { type RGB, mixInto, render, smoothstep } from './shared';
+import { fbm, hash2, valueNoise } from '../noise';
+import { type RGB, blendOver, mixInto, render, smoothstep } from './shared';
 
 /**
  * One sheet of flat-sawn (crown-cut) wood with no joints: fine growth lines along the repeat's width that
@@ -42,6 +42,17 @@ export interface VeneerParams {
   yearSpread?: number;
   /** How strong long, broad streaks of lighter and darker wood along the grain are (0, the default, to 1). */
   streaks?: number;
+  /**
+   * Knots in one repeat (0, the default). A knot is a bump in the growth rings, so the grain bends round
+   * it and closes into rings about it, with a dark core. Its shape assumes a repeat twice as wide as high.
+   */
+  knots?: number;
+  /** A knot's size: the radius over which the grain bends round it, as a share of the repeat's height. */
+  knotSize?: number;
+  /** The colour of a knot's core. */
+  knot?: RGB;
+  /** How strong a fine, even grain over the whole surface is (0, the default, to 1). */
+  grain?: number;
 }
 
 const TAU = Math.PI * 2;
@@ -58,6 +69,29 @@ export function veneer(size: number, p: VeneerParams): Uint8ClampedArray {
   const softness = p.softness ?? 0;
   const yearSpread = p.yearSpread ?? 0.375;
   const streaks = p.streaks ?? 0;
+  const knotSize = p.knotSize ?? 0.08;
+  const grain = p.grain ?? 0;
+  const knotColour = p.knot ?? ([0.7 * p.dark[0], 0.6 * p.dark[1], 0.55 * p.dark[2]] as const);
+  const knots = Array.from({ length: p.knots ?? 0 }, (_, k) => ({
+    u: 0.2 + 0.6 * hash2(k, 0, s + 51),
+    // Kept away from the log's middle (v = 0), where the arches already are.
+    v: 0.25 + 0.5 * hash2(k, 1, s + 53),
+  }));
+  /**
+   * Distance from the nearest knot in knot radii, with u counted `along` times: 1.6 makes a round core in
+   * a repeat twice as wide as high, and less makes the eye-shaped sweep of grain round it longer.
+   */
+  const knotDistance = (u: number, v: number, along: number): number => {
+    let best = Infinity;
+    for (const k of knots) {
+      let du = u - k.u;
+      du -= Math.round(du);
+      let dv = v - k.v;
+      dv -= Math.round(dv);
+      best = Math.min(best, (du * du * along * along + dv * dv) / (knotSize * knotSize));
+    }
+    return Math.sqrt(best);
+  };
   // The most the log's wander may change the rings along the repeat, as a share of how fast they climb.
   const wander = (0.9 * p.arches) / (p.rings * TAU * 0.12 * p.depth * TAU * 1.8);
   // Lines crowd the most near the middle of a figure, so the slow terms below are found once a pixel
@@ -76,6 +110,7 @@ export function veneer(size: number, p: VeneerParams): Uint8ClampedArray {
     const fleck = smoothstep(0.64, 0.86, valueNoise(u, v + sway, 24, 300, s + 23));
 
     let t = 0;
+    let knotCore = 0;
     for (const dv of SUB) {
       const w = v + dv / size;
       // Across the sheet: the log's middle runs along v = 0, and its distance from it repeats smoothly.
@@ -85,6 +120,19 @@ export function veneer(size: number, p: VeneerParams): Uint8ClampedArray {
       // The rings without their climb along the repeat: periodic, so noise that follows the rings can be
       // looked up from it. It grows by `straight` from one repeat to the next across, by nothing along.
       let q = r * p.rings * TAU + p.straight * w + bend;
+      // A knot raises the rings about it: a smooth bump, so the grain flows round it and closes into a few
+      // rings about its core.
+      const sweep = knots.length > 0 ? knotDistance(u, w, 0.5) : Infinity;
+      if (sweep < 4) {
+        q += 1.5 * Math.exp(-sweep * sweep * 0.9);
+        // The core: dark, with a paler heart and a dark rim, then a few tight rings round it in a pale halo.
+        const kd = sweep < 1.5 ? knotDistance(u, w, 1.6) : Infinity;
+        if (kd < 1) {
+          knotCore += (1 - smoothstep(0.16, 0.24, kd)) * (0.75 + 0.25 * smoothstep(0.03, 0.1, kd));
+          const around = 1 - smoothstep(0.3, 0.6, kd);
+          t += around * (0.5 + 0.5 * Math.cos(kd * TAU * 7)) * 0.8 - (1 - smoothstep(0.35, 0.9, kd)) * 0.35;
+        }
+      }
       // Some years grew more than others, so the rings are not evenly spaced; gently enough that they
       // never run backwards, which would break a line into dashes.
       q += (valueNoise(q / p.straight, 0, Math.round(p.straight / 3), 1, s + 11) - 0.5) * 1.1;
@@ -122,9 +170,12 @@ export function veneer(size: number, p: VeneerParams): Uint8ClampedArray {
         fleck * p.flecks * (1 - line);
     }
     t /= SUB.length;
+    knotCore /= SUB.length;
+    if (grain > 0) t += (valueNoise(u, v, 96, 512, s + 61) - 0.5) * grain;
     // Broad patches of lighter and darker wood, stretched along the grain.
     t += (fbm(u, v, 2, 3, 3, s + 33) - 0.5) * p.patches;
     if (streaks > 0) t += (fbm(u, v + sway, 1, 7, 3, s + 37) - 0.5) * streaks * 2;
     mixInto(out, p.light, p.dark, t);
+    if (knotCore > 0) blendOver(out, knotColour, knotCore);
   });
 }
