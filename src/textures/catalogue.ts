@@ -200,7 +200,7 @@ const ENTRIES: readonly Entry[] = [
   },
   {
     id: 'dark-planks',
-    name: 'Dark planks',
+    name: 'Dark wood',
     group: 'Wood',
     // One sheet of dark wood with no joints: fine fibres and pores, and a few long, wandering veins.
     width: 1200,
