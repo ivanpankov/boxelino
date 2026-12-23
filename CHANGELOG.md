@@ -4,7 +4,7 @@ Boxelino follows [Semantic Versioning](https://semver.org/): a major version for
 saved `.boxe` files or how people work, a minor version for new features, a patch version for fixes.
 The version lives in `package.json` and is shown in Help → About. Newest first.
 
-## 2.0.0 - Unreleased
+## 2.0.0 - 2026-12-23
 
 The built-in texture library is replaced by a list of textures, **Textures**, that you shape yourself.
 That changes how you find textures, which is why this is a new major version. Your models and `.boxe`
