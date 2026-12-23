@@ -1,5 +1,15 @@
 // The keyboard checks of `npm run check:a11y`: real key presses in the built app.
-import { doubleClick, focusPageStart, mouse, press, settle, standInImagePicker, steady, waitFor } from './a11y-cdp.mjs';
+import {
+  doubleClick,
+  focusPageStart,
+  mouse,
+  press,
+  settle,
+  standInFilePicker,
+  standInImagePicker,
+  steady,
+  waitFor,
+} from './a11y-cdp.mjs';
 
 /** What has the focus, as the checks read it. */
 const AT = `(() => {
@@ -973,6 +983,65 @@ export async function keyboardChecks({ browser, check }) {
       'Import from .boxe: Enter opens the file dialog, a file that is not a Boxelino file is reported by name, Enter closes the message and the focus is back on the button',
       /a11y-broken\.boxe/.test(message) && /not a Boxelino file/.test(message) && (await focusKey()) === 'import boxe',
       `${JSON.stringify(message)}; focus ${await focusKey()}`,
+    );
+  }
+
+  // ------------------------------------------------ attaching files to an assistant message
+  {
+    const restorePicker = await standInFilePicker(browser, [
+      { name: 'a11y-chair.png', png: { width: 80, height: 60 } },
+    ]);
+    const waitingNames = `[...document.querySelectorAll('.assistant-files li .assistant-file-name')].map((n) => n.textContent).join()`;
+    await evaluate(`document.querySelector('.assistant-input textarea').focus()`);
+    await press(browser, 'Tab');
+    const attach = await at();
+    check(
+      'Assistant: Tab from the message box reaches the Attach button, with a visible focus outline',
+      attach.tag === 'BUTTON' && attach.name === 'Attach' && attach.outline === 'solid',
+      `${describe(attach)} outline ${attach.outline}`,
+    );
+    await press(browser, 'Enter');
+    await waitFor(browser, `${waitingNames} === 'a11y-chair.png'`, { timeout: 10000 });
+    const picked = await evaluate(
+      `({ picks: window.__picks, waiting: ${waitingNames}, listShown: !document.querySelector('.assistant-files').hidden })`,
+    );
+    check(
+      'Assistant: Enter on Attach opens the file dialog; the file waits above the message box and the focus stays on Attach',
+      picked.picks === 1 && picked.waiting === 'a11y-chair.png' && picked.listShown && (await at()).name === 'Attach',
+      `${JSON.stringify(picked)}; focus ${describe(await at())}`,
+    );
+    await evaluate(`document.querySelector('.assistant-input textarea').focus()`);
+    await press(browser, 'Tab', { shift: true });
+    const remove = await at();
+    check(
+      "Assistant: Shift+Tab from the message box reaches the file's Remove button, named with the file",
+      remove.tag === 'BUTTON' && remove.name === 'Remove a11y-chair.png',
+      describe(remove),
+    );
+    await press(browser, 'Enter');
+    await waitFor(browser, `document.querySelector('.assistant-files').hidden`, { timeout: 5000 });
+    const after = await at();
+    check(
+      'Assistant: Enter on Remove takes the file away and puts the focus in the message box',
+      after.tag === 'TEXTAREA' && (await evaluate(waitingNames)) === '',
+      `${describe(after)}; waiting "${await evaluate(waitingNames)}"`,
+    );
+    await restorePicker();
+
+    // Ctrl+K from the message box closes the pane and is kept from the browser (its address bar); typing stays.
+    await evaluate(
+      `window.__ctrlK = []; window.addEventListener('keydown', (e) => { if (e.ctrlKey && e.key === 'k') window.__ctrlK.push(e.defaultPrevented); });`,
+    );
+    await evaluate(`document.querySelector('.assistant-input textarea').focus()`);
+    await press(browser, 'k', { ctrl: true });
+    await waitFor(browser, `document.querySelector('.assistant').hidden`, { timeout: 5000 });
+    const kept = await evaluate(`window.__ctrlK.join()`);
+    await press(browser, 'k', { ctrl: true });
+    await waitFor(browser, `!document.querySelector('.assistant').hidden`, { timeout: 5000 });
+    check(
+      'Assistant: Ctrl+K typed in the message box closes the pane, is not left to the browser, and opens the pane again with the focus in the box',
+      kept === 'true' && (await at()).tag === 'TEXTAREA',
+      `defaultPrevented ${kept}; ${describe(await at())}`,
     );
   }
 }

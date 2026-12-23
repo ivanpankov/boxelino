@@ -5,12 +5,15 @@ import { type Message, type MessageParam, StreamError, type Streamer } from './s
  * `?assistant=scripted`: no key is sent anywhere and nothing is billed. Every message gets the same
  * reply, built from the real tool results: draw a 1 m square, push it up 1 m, group it, set the iso
  * view and capture it (three calls in one reply), then finish. It streams in small pieces with
- * pauses, so a check can press Stop part-way.
+ * pauses, so a check can press Stop part-way. A message carrying a PDF whose name contains "unreadable"
+ * is refused as a bad request, as the service refuses a file it cannot read.
  */
 export function scriptedStreamer(pause = 250): Streamer {
   return {
     async stream(request, handlers, signal) {
       const step = stepOf(request.messages);
+      if (step === 0 && hasUnreadableFile(request.messages))
+        throw new StreamError('bad_request', 'messages.0.content.1.document: the PDF specified was not valid');
       const wait = (ms: number) =>
         new Promise<void>((resolve, reject) => {
           if (signal.aborted) return reject(new StreamError('aborted', 'Stopped'));
@@ -63,6 +66,14 @@ export function scriptedStreamer(pause = 250): Streamer {
       } as unknown as Message;
     },
   };
+}
+
+/** Whether the person's last message carries a document named "unreadable": the stand-in's way to refuse a file. */
+function hasUnreadableFile(messages: readonly MessageParam[]): boolean {
+  const content = messages.at(-1)?.content;
+  return (
+    Array.isArray(content) && content.some((b) => b.type === 'document' && /unreadable/i.test(String(b.title ?? '')))
+  );
 }
 
 /** How many replies Claude has given since the person's last message. */

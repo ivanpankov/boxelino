@@ -275,7 +275,8 @@ const SECTIONS = [
     id: 'roles',
     title: 'Roles and announcements',
     needs: ['axTree'],
-    run: ({ browser, check, checkNames }) => nameChecks({ browser, check, checkNames, axTree, menu }),
+    run: ({ browser, check, checkNames }) =>
+      nameChecks({ browser, check, checkNames, axTree, menu, reload: () => reload(browser) }),
   },
   { id: 'keyboard', title: 'Keyboard', run: ({ browser, check }) => keyboardChecks({ browser, check }) },
   {

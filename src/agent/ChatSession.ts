@@ -1,6 +1,7 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import type { Command } from '../commands/Command';
 import type { History, MergeHandle } from '../commands/History';
+import type { PreparedAttachment } from './attachments';
 import { type AgentHost, ModelApi, type Recorder } from './ModelApi';
 import { SYSTEM_PROMPT } from './systemPrompt';
 import { AGENT_TOOLS, resultText, runTool, type ToolResult } from './tools';
@@ -34,10 +35,22 @@ export interface ToolCall {
   input: unknown;
 }
 
+/** A message that was taken back out of the conversation, for the pane to put in the message box again. */
+export interface GivenBack {
+  text: string;
+  attachments: readonly PreparedAttachment[];
+}
+
 export interface TurnEnd {
   reason: TurnEndReason;
   /** Set when `reason` is `error`. */
   error?: { kind: Exclude<StreamErrorKind, 'aborted'>; message: string };
+  /**
+   * Set when the service refused the turn's first request as a bad request and the message had
+   * attachments: the message is no longer in the conversation, so the person can remove the file and
+   * send again instead of every later message failing too.
+   */
+  givenBack?: GivenBack;
   /** The turn's one undo step, or null when it changed nothing. */
   step: Command | null;
   label: string;
@@ -83,6 +96,10 @@ const API_TOOLS: Tool[] = AGENT_TOOLS.map((tool) => ({
 export class ChatSession {
   private readonly conversation: MessageParam[] = [];
   private abort: AbortController | null = null;
+  /** The bytes, as sent, of the attachments in the conversation. */
+  private bytes = 0;
+  /** The last message the person sent: what a retry resends and a refused message gives back. */
+  private lastSent: (GivenBack & { label: string }) | null = null;
 
   constructor(private readonly options: ChatSessionOptions) {}
 
@@ -95,16 +112,29 @@ export class ChatSession {
     return this.conversation;
   }
 
-  /** Sends a message and runs the turn to its end. Resolves with how it ended; never rejects for a service error. */
-  async send(text: string): Promise<TurnEnd> {
+  /** The bytes, as sent, of all the attachments in the conversation. New chat empties it. */
+  get attachmentBytes(): number {
+    return this.bytes;
+  }
+
+  /**
+   * Sends a message and runs the turn to its end. Resolves with how it ended; never rejects for a service
+   * error. The message's blocks are the context note, the attachments in the order given, then the text
+   * (left out when empty); with no text the turn is labelled with the first attachment's name.
+   */
+  async send(text: string, attachments: readonly PreparedAttachment[] = []): Promise<TurnEnd> {
     if (this.running) throw new Error('A turn is already running');
-    const label = `Assistant: ${shorten(text)}`;
+    const first = attachments[0];
+    const label = `Assistant: ${shorten(text || first?.name || '')}`;
     return this.turn(label, (api) => {
+      this.lastSent = { text, attachments, label };
+      this.bytes += totalBytes(attachments);
       this.conversation.push({
         role: 'user',
         content: [
           { type: 'text', text: contextNote(api) },
-          { type: 'text', text },
+          ...attachments.map((a) => a.block),
+          ...(text ? [{ type: 'text' as const, text }] : []),
         ],
       });
     });
@@ -114,9 +144,12 @@ export class ChatSession {
   async retry(): Promise<TurnEnd | null> {
     if (this.running || this.conversation.at(-1)?.role !== 'user') return null;
     const typed = [...this.conversation].reverse().find(isTyped);
-    const block = typed && Array.isArray(typed.content) ? typed.content[1] : undefined;
-    const text = block?.type === 'text' ? block.text : 'retry';
-    return this.turn(`Assistant: ${shorten(text)}`, () => {});
+    // The text is the text block after the context note: attachments sit between them, and may be all there is.
+    const block =
+      typed && Array.isArray(typed.content) ? typed.content.slice(1).find((b) => b.type === 'text') : undefined;
+    const label =
+      block?.type === 'text' ? `Assistant: ${shorten(block.text)}` : (this.lastSent?.label ?? 'Assistant: retry');
+    return this.turn(label, () => {});
   }
 
   /** Stops the running turn. The tool call that is running finishes; edits made so far stay. */
@@ -128,6 +161,8 @@ export class ChatSession {
   reset(): void {
     this.stop();
     this.conversation.length = 0;
+    this.bytes = 0;
+    this.lastSent = null;
   }
 
   // ----------------------------------------------------------------------------------------------
@@ -175,7 +210,12 @@ export class ChatSession {
         if (signal.aborted || (error instanceof StreamError && error.kind === 'aborted')) return { reason: 'stopped' };
         const kind = error instanceof StreamError ? error.kind : 'other';
         const text = error instanceof Error ? error.message : String(error);
-        return { reason: 'error', error: { kind: kind === 'aborted' ? 'other' : kind, message: text } };
+        const failure: Omit<TurnEnd, 'step' | 'label'> = {
+          reason: 'error',
+          error: { kind: kind === 'aborted' ? 'other' : kind, message: text },
+        };
+        const back = kind === 'bad_request' ? this.takeBack() : null;
+        return back ? { ...failure, givenBack: back } : failure;
       }
 
       // Keep the whole reply, thinking blocks included, unchanged.
@@ -212,6 +252,21 @@ export class ChatSession {
       if (message.stop_reason === 'max_tokens') return { reason: 'max_tokens' };
       return { reason: 'done' };
     }
+  }
+
+  /**
+   * Takes the person's message out of the conversation when it is its last entry (nothing after it was
+   * sent, so the service never read it) and has attachments: a file the service cannot read would
+   * otherwise make every later message fail too. Null when there is nothing to take back.
+   */
+  private takeBack(): GivenBack | null {
+    const sent = this.lastSent;
+    const last = this.conversation.at(-1);
+    if (!sent || !sent.attachments.length || !last || !isTyped(last)) return null;
+    this.conversation.pop();
+    this.bytes -= totalBytes(sent.attachments);
+    this.lastSent = null;
+    return { text: sent.text, attachments: sent.attachments };
   }
 
   private request(): MessageRequest {
@@ -267,6 +322,10 @@ function toResultBlock(id: string, result: ToolResult): ToolResultBlock {
 function isTyped(message: MessageParam): boolean {
   const first = Array.isArray(message.content) ? message.content[0] : undefined;
   return first?.type === 'text' && first.text.startsWith('<context>');
+}
+
+function totalBytes(attachments: readonly PreparedAttachment[]): number {
+  return attachments.reduce((sum, a) => sum + a.bytes.length, 0);
 }
 
 function shorten(text: string): string {

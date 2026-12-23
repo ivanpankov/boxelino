@@ -591,8 +591,16 @@ export class InputManager {
       record(combo.key === 'escape' && !combo.ctrl && !combo.shift && !combo.alt ? null : combo);
       return;
     }
-    if (keyStaysLocal(describeTarget(e.target), key)) {
+    const target = describeTarget(e.target);
+    if (keyStaysLocal(target, key)) {
       this.tap.interrupt();
+      // Where text is typed, a few Ctrl shortcuts still work: the browser's own use of the key (Ctrl+K
+      // goes to the address bar) must not win.
+      const command = textFieldShortcut(comboOf(e), this.keymap, target);
+      if (command) {
+        e.preventDefault();
+        this.handler.command(command);
+      }
       return;
     }
     if (!e.repeat) this.tap.down(key, e.timeStamp, !e.shiftKey && !e.altKey && !this.recording);
@@ -744,6 +752,20 @@ export function keyStaysLocal(target: KeyTarget | null, key: string): boolean {
     target.link ||
     ACTIVATED_ROLES.has(target.role ?? '');
   return activates && ACTIVATING_KEYS.has(key);
+}
+
+/** The commands a Ctrl shortcut runs even while the focus is in a text field or a control that keeps its keys. */
+const TEXT_FIELD_COMMANDS: ReadonlySet<CommandId> = new Set(['toggleAssistant']);
+
+/**
+ * The command to run for a key pressed where its element keeps the keys (`keyStaysLocal`), or null. Only
+ * a Ctrl combination in the page itself counts, never one in a modal dialog, and only for the commands
+ * that are useful from the assistant's message box.
+ */
+export function textFieldShortcut(combo: KeyCombo, keymap: Keymap, target: KeyTarget | null): CommandId | null {
+  if (!target || target.inDialog || !combo.ctrl) return null;
+  const command = keymap.lookup(combo);
+  return command && TEXT_FIELD_COMMANDS.has(command) ? command : null;
 }
 
 const COMPOSITES = '[role=tree], [role=tablist], [role=listbox], [role=menu], [role=menubar]';

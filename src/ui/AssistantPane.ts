@@ -1,9 +1,13 @@
-import type { ChatSession, SessionEvents, ToolCall, TurnEnd } from '../agent/ChatSession';
+import { type PreparedAttachment, checkCount, checkRoom, imageDataUrl, prepareAttachment } from '../agent/attachments';
+import type { ChatSession, GivenBack, SessionEvents, ToolCall, TurnEnd } from '../agent/ChatSession';
 import { describeCall } from '../agent/describe';
 import type { ToolResult } from '../agent/tools';
 import { type AssistantSettings, PANE_WIDTH } from '../app/AssistantSettings';
 import type { Command } from '../commands/Command';
 import type { History } from '../commands/History';
+import { type ReadFile, carriesFiles, readDroppedFiles } from '../io/platform/droppedFiles';
+import type { ImageCodec } from '../render/imageCodec';
+import { sizeLabel } from './GetTexturesDialog';
 import { releaseFocus } from './focus';
 import { renderMarkdown } from './markdown';
 
@@ -20,6 +24,10 @@ export interface AssistantPaneHost {
   openPreferences(): void;
   /** A turn started or ended: the app stops the active tool's operation and shows the status text. */
   setWorking(working: boolean): void;
+  /** Shows the file picker for Attach; null when the person cancels. */
+  pickAttachment(): Promise<ReadFile | null>;
+  /** The canvas work of shrinking an image before it is sent. */
+  readonly codec: ImageCodec;
 }
 
 /** One exchange in the message list: the person's message, Claude's reply, and its footer. */
@@ -53,6 +61,13 @@ export class AssistantPane {
   private readonly notice: HTMLElement;
   private readonly input: HTMLTextAreaElement;
   private readonly send: HTMLButtonElement;
+  /** The list of files waiting above the message box, and the line that says why a file was refused. */
+  private readonly files: HTMLElement;
+  private readonly attachNote: HTMLElement;
+  /** The files that wait for the next message, in the order attached. */
+  private waiting: PreparedAttachment[] = [];
+  /** Attaching one batch of files after another, so the limits count each file once. */
+  private attaching: Promise<void> = Promise.resolve();
   private readonly turns: TurnView[] = [];
   private session: ChatSession | null = null;
   private current: TurnView | null = null;
@@ -115,7 +130,27 @@ export class AssistantPane {
       if (this.busy) this.session?.stop();
       else this.submit();
     });
-    form.append(this.input, this.send);
+    this.input.addEventListener('paste', (e) => this.paste(e));
+
+    this.attachNote = document.createElement('div');
+    this.attachNote.className = 'assistant-attach-note';
+    this.attachNote.setAttribute('role', 'status');
+    this.files = document.createElement('ul');
+    this.files.className = 'assistant-files';
+    this.files.setAttribute('role', 'list');
+    this.files.setAttribute('aria-label', 'Files to send');
+    this.files.hidden = true;
+    const attach = this.button(
+      'Attach',
+      'Attach images or PDF files (you can also paste or drop them here)',
+      () => void this.pick(),
+    );
+    attach.classList.add('assistant-attach');
+    const actions = document.createElement('div');
+    actions.className = 'assistant-actions';
+    actions.append(attach, this.send);
+    form.append(this.attachNote, this.files, this.input, actions);
+    this.acceptDrops();
 
     el.append(handle, header, this.log, this.notice, form);
     host.settings.onChange(() => this.refresh());
@@ -145,12 +180,21 @@ export class AssistantPane {
     return this.busy;
   }
 
-  /** New chat: stops any turn and clears the conversation. The model and undo history are not touched. */
-  reset(): void {
+  /**
+   * New chat: stops any turn and clears the conversation. The model and undo history are not touched.
+   * The text and files waiting in the message box stay, so a new chat can make room for the file that
+   * was refused; a new or opened document passes `forgetWaiting` to start over completely.
+   */
+  reset(forgetWaiting = false): void {
     this.session?.reset();
     this.turns.length = 0;
     this.current = null;
     this.log.replaceChildren();
+    if (forgetWaiting) {
+      this.waiting = [];
+      this.drawWaiting();
+    }
+    this.showRefusals([]);
     this.refresh();
   }
 
@@ -160,7 +204,7 @@ export class AssistantPane {
     this.notice.hidden = hasKey;
     this.send.textContent = this.busy ? 'Stop' : 'Send';
     this.send.title = this.busy ? 'Stop the assistant (edits made so far stay)' : 'Send (Enter)';
-    this.send.disabled = !this.busy && (!hasKey || !this.input.value.trim());
+    this.send.disabled = !this.busy && (!hasKey || (!this.input.value.trim() && this.waiting.length === 0));
     const { history } = this.host;
     for (const turn of this.turns) {
       if (!turn.undo) continue;
@@ -176,20 +220,28 @@ export class AssistantPane {
 
   private submit(): void {
     const text = this.input.value.trim();
-    if (!text || this.busy || !this.host.canSend) return;
+    const files = this.waiting;
+    if ((!text && files.length === 0) || this.busy || !this.host.canSend) return;
     this.input.value = '';
-    void this.run(text, (session) => session.send(text));
+    this.waiting = [];
+    this.drawWaiting();
+    this.showRefusals([]);
+    void this.run(text, files, (session) => session.send(text, files));
   }
 
   private retry(): void {
     if (this.busy || !this.session) return;
-    void this.run(null, async (session) => (await session.retry()) ?? undefined);
+    void this.run(null, [], async (session) => (await session.retry()) ?? undefined);
   }
 
   /** Runs a turn: shows the person's message (unless retrying) and the reply as it comes. */
-  private async run(text: string | null, start: (session: ChatSession) => Promise<TurnEnd | undefined>): Promise<void> {
+  private async run(
+    text: string | null,
+    files: readonly PreparedAttachment[],
+    start: (session: ChatSession) => Promise<TurnEnd | undefined>,
+  ): Promise<void> {
     this.busy = true;
-    const turn = this.addTurn(text);
+    const turn = this.addTurn(text, files);
     this.refresh();
     try {
       this.session ??= await this.host.createSession(this.events());
@@ -228,15 +280,18 @@ export class AssistantPane {
     };
   }
 
-  private addTurn(text: string | null): TurnView {
+  private addTurn(text: string | null, files: readonly PreparedAttachment[] = []): TurnView {
     const stick = this.atBottom();
     const wrap = document.createElement('div');
     wrap.className = 'assistant-turn';
     if (text !== null) {
-      const user = document.createElement('div');
-      user.className = 'assistant-user';
-      user.textContent = text;
-      wrap.append(user);
+      if (files.length) wrap.append(this.sentFiles(files));
+      if (text) {
+        const user = document.createElement('div');
+        user.className = 'assistant-user';
+        user.textContent = text;
+        wrap.append(user);
+      }
     }
     const reply = document.createElement('div');
     reply.className = 'assistant-reply';
@@ -335,10 +390,19 @@ export class AssistantPane {
     turn.reply.querySelector('.assistant-working')?.remove();
     turn.step = end.step;
     const parts: (string | HTMLElement)[] = [];
-    if (end.reason === 'stopped') parts.push(this.note('Stopped.'));
+    if (end.givenBack) {
+      // The service never read the message: it is out of the conversation and back in the box, so there is nothing to retry.
+      this.takeBack(turn, end.givenBack);
+      parts.push(
+        this.note(
+          'The service could not read an attached file. Your message and its files are back in the message box: remove the file that failed, then send again.',
+          true,
+        ),
+      );
+    } else if (end.reason === 'stopped') parts.push(this.note('Stopped.'));
     if (end.reason === 'refusal') parts.push(this.note('Claude declined this request.'));
     if (end.reason === 'max_tokens') parts.push(this.note('The reply was cut off at its length limit.'));
-    if (end.reason === 'error' && end.error) {
+    if (end.reason === 'error' && end.error && !end.givenBack) {
       const message = ERRORS[end.error.kind];
       const detail = end.error.kind === 'bad_request' || end.error.kind === 'other' ? ` ${end.error.message}` : '';
       parts.push(this.note(message + detail, true));
@@ -372,6 +436,174 @@ export class AssistantPane {
     const working = turn.reply.querySelector('.assistant-working');
     turn.reply.insertBefore(element, working);
     if (stick) this.scrollToEnd();
+  }
+
+  // ---------------------------------------------------------------------------------- attachments
+
+  /** Attach: asks for one file and adds it to those waiting. */
+  private async pick(): Promise<void> {
+    const file = await this.host.pickAttachment();
+    if (file) await this.attach([file]);
+  }
+
+  /** Pasting files into the message box attaches them; pasting text works as always. */
+  private paste(event: ClipboardEvent): void {
+    const data = event.clipboardData;
+    if (!data || data.files.length === 0) return;
+    event.preventDefault();
+    void readDroppedFiles(data).then((files) => this.attach(files));
+  }
+
+  /**
+   * Dropping files on the pane attaches them, and the pane is highlighted while files are over it.
+   * Files dropped anywhere else are refused here too, so the browser does not leave the page to show them.
+   */
+  private acceptDrops(): void {
+    const pane = this.element;
+    let over = 0; // enter and leave come for every child the pointer crosses
+    const stop = () => {
+      over = 0;
+      pane.classList.remove('assistant-dragging');
+    };
+    pane.addEventListener('dragenter', (e) => {
+      if (!carriesFiles(e.dataTransfer)) return;
+      over++;
+      pane.classList.add('assistant-dragging');
+    });
+    pane.addEventListener('dragover', (e) => {
+      if (!carriesFiles(e.dataTransfer)) return;
+      e.preventDefault(); // allows the drop
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+    });
+    pane.addEventListener('dragleave', (e) => {
+      if (!carriesFiles(e.dataTransfer)) return;
+      if (--over <= 0) stop();
+    });
+    pane.addEventListener('drop', (e) => {
+      if (!carriesFiles(e.dataTransfer)) return;
+      e.preventDefault();
+      stop();
+      void readDroppedFiles(e.dataTransfer).then((files) => this.attach(files));
+    });
+    const outside = (e: DragEvent) => carriesFiles(e.dataTransfer) && !pane.contains(e.target as Node | null);
+    document.addEventListener('dragover', (e) => {
+      if (!outside(e)) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'none';
+    });
+    document.addEventListener('drop', (e) => {
+      if (outside(e)) e.preventDefault();
+    });
+  }
+
+  /** Checks and prepares each file in turn and adds those that pass; says why for the others. */
+  private attach(files: readonly ReadFile[]): Promise<void> {
+    this.attaching = this.attaching.then(async () => {
+      const refusals: string[] = [];
+      for (const file of files) {
+        const refusal = await this.admit(file);
+        if (refusal) refusals.push(refusal);
+      }
+      this.drawWaiting();
+      this.showRefusals(refusals);
+      this.refresh();
+    });
+    return this.attaching;
+  }
+
+  /** Adds one file to those waiting; the message saying why not, or null. */
+  private async admit(file: ReadFile): Promise<string | null> {
+    const full = checkCount(file.name, this.waiting.length);
+    if (full) return full;
+    const prepared = await prepareAttachment(file.name, file.bytes, this.host.codec);
+    if (!prepared.ok) return prepared.message;
+    const noRoom = checkRoom(prepared.attachment, this.waiting, this.session?.attachmentBytes ?? 0);
+    if (noRoom) return noRoom;
+    this.waiting.push(prepared.attachment);
+    return null;
+  }
+
+  /** The waiting files above the message box, each with a button that removes it. */
+  private drawWaiting(): void {
+    this.files.hidden = this.waiting.length === 0;
+    this.files.replaceChildren(
+      ...this.waiting.map((file) => {
+        const item = document.createElement('li');
+        item.className = 'assistant-file';
+        const name = document.createElement('span');
+        name.className = 'assistant-file-name';
+        name.textContent = file.name;
+        name.title = file.name;
+        const size = document.createElement('span');
+        size.className = 'assistant-file-size';
+        size.textContent = sizeLabel(file.bytes.length);
+        const remove = this.button('×', `Remove ${file.name}`, () => {
+          this.waiting = this.waiting.filter((other) => other !== file);
+          this.drawWaiting();
+          this.refresh();
+          this.input.focus();
+        });
+        remove.setAttribute('aria-label', `Remove ${file.name}`);
+        remove.classList.add('assistant-file-remove');
+        item.append(name, size, remove);
+        return item;
+      }),
+    );
+  }
+
+  /** Says why files were not attached, or clears an earlier message. */
+  private showRefusals(messages: readonly string[]): void {
+    this.attachNote.replaceChildren(
+      ...messages.map((message) => {
+        const line = document.createElement('p');
+        line.textContent = message;
+        return line;
+      }),
+    );
+  }
+
+  /** A sent message's attachments: a small picture for an image, an item with its name and size for a PDF. */
+  private sentFiles(files: readonly PreparedAttachment[]): HTMLElement {
+    const list = document.createElement('ul');
+    list.className = 'assistant-sent';
+    list.setAttribute('role', 'list');
+    list.setAttribute('aria-label', 'Attachments');
+    for (const file of files) {
+      const item = document.createElement('li');
+      const url = file.kind === 'image' ? imageDataUrl(file) : null;
+      if (url) {
+        item.className = 'assistant-sent-image';
+        const picture = document.createElement('img');
+        picture.src = url;
+        picture.alt = file.name;
+        item.append(picture);
+      } else {
+        item.className = 'assistant-sent-pdf';
+        const badge = document.createElement('span');
+        badge.className = 'assistant-sent-badge';
+        badge.setAttribute('aria-hidden', 'true');
+        badge.textContent = 'PDF';
+        const name = document.createElement('span');
+        name.className = 'assistant-file-name';
+        name.textContent = file.name;
+        const size = document.createElement('span');
+        size.className = 'assistant-file-size';
+        size.textContent = sizeLabel(file.bytes.length);
+        item.append(badge, name, size);
+      }
+      list.append(item);
+    }
+    return list;
+  }
+
+  /** A message the service refused: its turn shows only the note, and its text and files go back in the box. */
+  private takeBack(turn: TurnView, back: GivenBack): void {
+    const wrap = turn.reply.parentElement;
+    wrap?.querySelector('.assistant-user')?.remove();
+    wrap?.querySelector('.assistant-sent')?.remove();
+    this.input.value = this.input.value ? `${back.text}\n${this.input.value}` : back.text;
+    this.waiting = [...back.attachments, ...this.waiting];
+    this.drawWaiting();
   }
 
   // ---------------------------------------------------------------------------------- helpers
