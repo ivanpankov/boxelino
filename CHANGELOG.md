@@ -17,6 +17,8 @@ The version lives in `package.json` and is shown in Help → About. Newest first
   above its text. If Anthropic cannot read a file, the message and its files go back in the message
   box so you can remove the file and send again. Attachments live only for the chat: they are not saved
   in documents, autosaves or the browser. The guide's AI assistant and Privacy pages explain it.
+- **`Ctrl+K` works while you type in the assistant's message box.** It closes the pane, and again
+  opens it. Before, the key did nothing there, and a browser took it for its address bar.
 - The desktop app's update check uses a newer `semver` (7.8.6), which fixes a slow pattern in how it
   reads version ranges.
 

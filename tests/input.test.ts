@@ -5,7 +5,7 @@ import { ModifierTracker } from '../src/input/ModifierTracker';
 import { thresholdsFor } from '../src/input/thresholds';
 import { routeKey } from '../src/input/vcbKeys';
 import { type CommandId, type KeyCombo, Keymap, comboLabel, commandsFor } from '../src/input/Keymap';
-import { type KeyTarget, comboOf, keyStaysLocal, routeKeyPress } from '../src/input/InputManager';
+import { type KeyTarget, comboOf, keyStaysLocal, routeKeyPress, textFieldShortcut } from '../src/input/InputManager';
 import type { ToolAction, VcbKey } from '../src/input/types';
 import { MemoryPlatform } from '../src/io/platform/MemoryPlatform';
 import { createTools } from '../src/tools/catalog';
@@ -175,6 +175,51 @@ describe('keys a focused control uses', () => {
       target({ tag: 'BUTTON', inDialog: true }),
     ])
       expect(local(t, KEYS), `${t.tag} ${t.type}`).toEqual(KEYS);
+  });
+});
+
+describe('shortcuts that work in a text field', () => {
+  const keymap = new Keymap(commandsFor(Object.values(createTools()).flat()));
+  const field: KeyTarget = {
+    tag: 'TEXTAREA',
+    type: '',
+    editable: false,
+    inDialog: false,
+    role: null,
+    link: false,
+    composite: false,
+  };
+
+  it('runs Ctrl+K, the assistant, from a text field, so the browser does not take it for its address bar', () => {
+    expect(textFieldShortcut({ key: 'k', ctrl: true }, keymap, field)).toBe('toggleAssistant');
+    expect(textFieldShortcut({ key: 'k', ctrl: true }, keymap, { ...field, tag: 'INPUT', type: 'text' })).toBe(
+      'toggleAssistant',
+    );
+  });
+
+  it('follows a remapped key', () => {
+    const remapped = new Keymap(commandsFor(Object.values(createTools()).flat()));
+    remapped.clear('toggleAssistant');
+    remapped.assign('toggleAssistant', { key: 'j', ctrl: true });
+    expect(textFieldShortcut({ key: 'j', ctrl: true }, remapped, field)).toBe('toggleAssistant');
+    expect(textFieldShortcut({ key: 'k', ctrl: true }, remapped, field)).toBeNull();
+  });
+
+  it('leaves every other key to the field: editing keys, letters, other commands', () => {
+    for (const combo of [
+      { key: 'z', ctrl: true },
+      { key: 'a', ctrl: true },
+      { key: 'c', ctrl: true },
+      { key: 'k' },
+      { key: 'l' },
+      { key: 's', ctrl: true },
+    ])
+      expect(textFieldShortcut(combo, keymap, field), JSON.stringify(combo)).toBeNull();
+  });
+
+  it('leaves Ctrl+K to a modal dialog', () => {
+    expect(textFieldShortcut({ key: 'k', ctrl: true }, keymap, { ...field, inDialog: true })).toBeNull();
+    expect(textFieldShortcut({ key: 'k', ctrl: true }, keymap, null)).toBeNull();
   });
 });
 

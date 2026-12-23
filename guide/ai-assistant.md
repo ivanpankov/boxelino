@@ -25,7 +25,8 @@ Under the same heading in Preferences you can choose the **Model** and the **Eff
 
 ## Use it
 
-Type what you want and press `Enter` (`Shift+Enter` for a new line). Your message goes with what you
+Type what you want and press `Enter` (`Shift+Enter` for a new line). `Ctrl+K` closes the pane, also
+while you type in the message box. Your message goes with what you
 have selected, the group you are editing and your display unit, so "make this 20 cm taller" can
 work. To answer, Claude also reads the model.
 

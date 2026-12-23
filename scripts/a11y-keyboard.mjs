@@ -1034,6 +1034,22 @@ export async function keyboardChecks({ browser, check }) {
       `${describe(after)}; waiting "${await evaluate(waitingNames)}"`,
     );
     await restorePicker();
+
+    // Ctrl+K from the message box closes the pane and is kept from the browser (its address bar); typing stays.
+    await evaluate(
+      `window.__ctrlK = []; window.addEventListener('keydown', (e) => { if (e.ctrlKey && e.key === 'k') window.__ctrlK.push(e.defaultPrevented); });`,
+    );
+    await evaluate(`document.querySelector('.assistant-input textarea').focus()`);
+    await press(browser, 'k', { ctrl: true });
+    await waitFor(browser, `document.querySelector('.assistant').hidden`, { timeout: 5000 });
+    const kept = await evaluate(`window.__ctrlK.join()`);
+    await press(browser, 'k', { ctrl: true });
+    await waitFor(browser, `!document.querySelector('.assistant').hidden`, { timeout: 5000 });
+    check(
+      'Assistant: Ctrl+K typed in the message box closes the pane, is not left to the browser, and opens the pane again with the focus in the box',
+      kept === 'true' && (await at()).tag === 'TEXTAREA',
+      `defaultPrevented ${kept}; ${describe(await at())}`,
+    );
   }
 }
 
