@@ -18,4 +18,8 @@
 
 - Boxelino uses Semantic Versioning, from 1.0.0. `package.json` holds the version (and `package-lock.json` its two copies); the build shows it in Help → About.
 - Add every user-visible change to `CHANGELOG.md` under the next version, newest first. Breaking changes (including to the `.boxe` format) bump the major version, new features the minor, fixes the patch.
-- When the user asks for a release: bump the version, finish the changelog entry, run typecheck, lint, tests and build, commit, and tag `vX.Y.Z`. Push the tag only if asked.
+- When the user asks for a release: on a release branch, bump the version, finish the changelog entry, run typecheck, lint, tests and build, commit, and open a pull request. Once it is merged, tag the merge commit on `main` as `vX.Y.Z`. Push the tag only if asked.
+
+## Branches
+
+- `main` is protected: it takes no direct pushes, only pull requests whose CI checks (`build` and `guide`) pass. Make every change on a feature branch and open a pull request for it.
