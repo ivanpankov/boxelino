@@ -135,7 +135,7 @@ export async function updateChecks({ browser, check, checkNames, serverUrl, them
         })
       ).identifier;
     }
-    await browser.send('Page.navigate', { url: serverUrl });
+    await browser.navigate(serverUrl);
     await waitFor(
       browser,
       shell ? `window.__fake?.menus.length > 0` : `!!document.querySelector('.menubar .menu-title')`,
@@ -253,7 +253,7 @@ export async function updateChecks({ browser, check, checkNames, serverUrl, them
   await browser.evaluate(`document.querySelector('#pref-checkUpdates').click()`);
   await clickButton(browser, 'OK');
   await waitFor(browser, `!document.querySelector('dialog[open]')`, { required: true, what: 'Preferences to close' });
-  await browser.send('Page.reload');
+  await browser.reload();
   await waitFor(browser, `${NATIVE_MENU('Help')}?.includes('Check for Updates…')`, { required: true, what: 'the app again' });
   await clickNative(browser, 'Edit', 'Preferences…');
   await waitFor(browser, `!!document.querySelector('#pref-checkUpdates')`, { required: true, what: 'the Updates section' });

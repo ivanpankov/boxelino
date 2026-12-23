@@ -1,5 +1,11 @@
 // The browser side of `npm run check:a11y`: headless Chromium driven over the DevTools protocol with
-// Node's built-in WebSocket, on `vite preview` of the built app.
+// Node's built-in WebSocket, on `vite preview` of the built app, and the helpers the sections share.
+//
+// The browser interface the sections use, which `a11y-firefox.mjs` provides too (a11y-browser.mjs picks
+// the driver): `evaluate(expression)`, `errors`, `close()`, `navigate(url)`, `reload()`,
+// `screenshot()` (a PNG, base64), `setViewport({ width, height })`, `wheel(x, y, deltaX, deltaY)`,
+// `press(key, { ctrl, shift })` and `mouse(x, y, type)`. `send` (a raw DevTools call) is Chromium's own:
+// what needs it is marked in a11y-browser.mjs.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
@@ -170,7 +176,41 @@ export async function launch({ width = 1400, height = 1300, software = true, fla
       /* a helper process still held it: the system clears its temporary folder */
     }
   };
-  return { send, evaluate, errors, close };
+
+  const navigate = (url) => send('Page.navigate', { url });
+  const reload = () => send('Page.reload');
+  const screenshot = async () => (await send('Page.captureScreenshot', { format: 'png' })).data;
+  const setViewport = ({ width, height }) =>
+    send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+  const wheel = (x, y, deltaX, deltaY) =>
+    send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX, deltaY });
+
+  const press = async (key, { ctrl = false, shift = false } = {}) => {
+    // With Ctrl held a key types nothing.
+    const character = ctrl ? undefined : key.length === 1 ? key : key === 'Enter' ? '\r' : undefined;
+    const virtual = KEY_CODES[key] ?? key.toUpperCase().charCodeAt(0);
+    const code =
+      key === ' ' ? 'Space' : key.length === 1 ? (/\d/.test(key) ? `Digit${key}` : `Key${key.toUpperCase()}`) : key;
+    const base = { key, code, windowsVirtualKeyCode: virtual, modifiers: (ctrl ? 2 : 0) | (shift ? 8 : 0) };
+    await send('Input.dispatchKeyEvent', {
+      ...base,
+      type: character ? 'keyDown' : 'rawKeyDown',
+      ...(character && { text: character }),
+    });
+    // Chromium answers once the page has handled the event, so what the key did can be read at once.
+    await send('Input.dispatchKeyEvent', { ...base, type: 'keyUp' });
+  };
+
+  const mouse = async (x, y, type) => {
+    const dispatch = (event, extra = {}) =>
+      send('Input.dispatchMouseEvent', { type: event, x, y, button: 'none', pointerType: 'mouse', ...extra });
+    if (type) return dispatch(type.event, type.extra);
+    await dispatch('mouseMoved');
+    await dispatch('mousePressed', { button: 'left', buttons: 1, clickCount: 1 });
+    await dispatch('mouseReleased', { button: 'left', clickCount: 1 });
+  };
+
+  return { send, evaluate, errors, close, navigate, reload, screenshot, setViewport, wheel, press, mouse };
 }
 
 const KEY_CODES = {
@@ -190,21 +230,7 @@ const KEY_CODES = {
 };
 
 /** One key press, as the keyboard would send it. `ctrl` and `shift` hold those keys. */
-export async function press(browser, key, { ctrl = false, shift = false } = {}) {
-  // With Ctrl held a key types nothing.
-  const character = ctrl ? undefined : key.length === 1 ? key : key === 'Enter' ? '\r' : undefined;
-  const virtual = KEY_CODES[key] ?? key.toUpperCase().charCodeAt(0);
-  const code =
-    key === ' ' ? 'Space' : key.length === 1 ? (/\d/.test(key) ? `Digit${key}` : `Key${key.toUpperCase()}`) : key;
-  const base = { key, code, windowsVirtualKeyCode: virtual, modifiers: (ctrl ? 2 : 0) | (shift ? 8 : 0) };
-  await browser.send('Input.dispatchKeyEvent', {
-    ...base,
-    type: character ? 'keyDown' : 'rawKeyDown',
-    ...(character && { text: character }),
-  });
-  // Chromium answers once the page has handled the event, so what the key did can be read at once.
-  await browser.send('Input.dispatchKeyEvent', { ...base, type: 'keyUp' });
-}
+export const press = (browser, key, held) => browser.press(key, held);
 
 /** Takes the focus and makes the next Tab start from the top of the page (a blur alone would carry on from where it was). */
 export const focusPageStart = (browser) =>
@@ -212,15 +238,12 @@ export const focusPageStart = (browser) =>
     `(() => { document.body.tabIndex = -1; document.body.focus(); document.body.blur(); document.body.removeAttribute('tabindex'); })()`,
   );
 
-/** A mouse click, or with `type`, one mouse event, at a place in the page. */
-export async function mouse(browser, x, y, type) {
-  const send = (event, extra = {}) =>
-    browser.send('Input.dispatchMouseEvent', { type: event, x, y, button: 'none', pointerType: 'mouse', ...extra });
-  if (type) return send(type.event, type.extra);
-  await send('mouseMoved');
-  await send('mousePressed', { button: 'left', buttons: 1, clickCount: 1 });
-  await send('mouseReleased', { button: 'left', clickCount: 1 });
-}
+/**
+ * A mouse click, or with `type`, one mouse event, at a place in the page. `type` is `{ event, extra }`:
+ * `event` is `mouseMoved`, `mousePressed` or `mouseReleased`, and `extra` has `button` (`left`, `right`),
+ * `buttons` and `clickCount`.
+ */
+export const mouse = (browser, x, y, type) => browser.mouse(x, y, type);
 
 /**
  * Stands in for the browser's file dialog, which a script cannot operate: `showOpenFilePicker` gives a

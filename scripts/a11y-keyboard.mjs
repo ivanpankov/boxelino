@@ -55,7 +55,7 @@ export async function keyboardChecks({ browser, check }) {
       `(() => { const t = document.querySelector('.overlay-tooltip'); return t.hidden ? '' : t.textContent; })()`,
     );
   const cube = () => evaluate(`document.querySelector('.vc-cube').style.transform`);
-  const picture = async () => (await browser.send('Page.captureScreenshot', { format: 'png' })).data;
+  const picture = () => browser.screenshot();
 
   // ------------------------------------------------ the mouse leaves no focus
   await clickOn('.tool-button', 'Line');
@@ -240,8 +240,8 @@ export async function keyboardChecks({ browser, check }) {
 
   // ------------------------------------------------ Space on a button
   await clickOn('.tool-button', 'Line');
-  for (let i = 0; i < 6; i++)
-    await browser.send('Input.dispatchMouseEvent', { type: 'mouseWheel', ...inView(0.5, 0.5), deltaX: 0, deltaY: 200 });
+  const centre = inView(0.5, 0.5);
+  for (let i = 0; i < 6; i++) await browser.wheel(centre.x, centre.y, 0, 200);
   await settle(browser);
   await fromStart();
   await tabTo((x) => x.cls === 'vc-zoom', 'Zoom Extents');

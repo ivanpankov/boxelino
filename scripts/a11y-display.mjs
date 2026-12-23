@@ -7,7 +7,7 @@ import { emulate } from './a11y-motion.mjs';
 
 /** A screenshot, kept in the folder `A11Y_SHOTS` names, if it does. */
 async function shot(browser, name) {
-  const { data } = await browser.send('Page.captureScreenshot', { format: 'png' });
+  const data = await browser.screenshot();
   if (process.env.A11Y_SHOTS) writeFileSync(join(process.env.A11Y_SHOTS, `${name}.png`), Buffer.from(data, 'base64'));
   return data;
 }

@@ -144,8 +144,8 @@ async function checks({ browser, check, checkNames, theme, url }) {
   const { evaluate } = browser;
   const need = (expression, what) => waitFor(browser, expression, { required: true, timeout: 15000, what });
   const visit = async (page) => {
-    await browser.send('Page.navigate', { url: 'about:blank' });
-    await browser.send('Page.navigate', { url: url + page });
+    await browser.navigate('about:blank');
+    await browser.navigate(url + page);
     await need(`document.readyState === 'complete' && !!document.querySelector('#app .Layout')`, `the page ${page}`);
     await evaluate(`document.fonts.ready.then(() => true)`);
     await settle(browser, 4);
@@ -299,7 +299,7 @@ async function checks({ browser, check, checkNames, theme, url }) {
   focusShown('wide window');
 
   // ------------------------------------------------ narrow: the menus
-  await browser.send('Emulation.setDeviceMetricsOverride', { ...NARROW, deviceScaleFactor: 1, mobile: false });
+  await browser.setViewport(NARROW);
   await visit('tools/draw.html');
   await focusPageStart(browser);
   await tabTo(named('Menu', 'VPLocalNav'), 'Menu');
@@ -329,12 +329,7 @@ async function checks({ browser, check, checkNames, theme, url }) {
   focusShown('narrow window');
 
   // ------------------------------------------------ scrolling from script
-  await browser.send('Emulation.setDeviceMetricsOverride', {
-    width: 1400,
-    height: 900,
-    deviceScaleFactor: 1,
-    mobile: false,
-  });
+  await browser.setViewport({ width: 1400, height: 900 });
   /** Clicks a heading's own link and returns how many scroll positions were drawn after. */
   const headingJump = async () => {
     await visit('tools/draw.html');

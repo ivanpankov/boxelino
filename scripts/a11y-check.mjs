@@ -21,7 +21,8 @@ import { sheetChecks } from './a11y-sheet.mjs';
 import { submenuChecks } from './a11y-submenu.mjs';
 import { toolbarChecks } from './a11y-toolbar.mjs';
 import { updateChecks } from './a11y-updates.mjs';
-import { focusPageStart, launch, press, serve, settle, waitFor } from './a11y-cdp.mjs';
+import { browsersFor, launch } from './a11y-browser.mjs';
+import { focusPageStart, press, serve, settle, waitFor } from './a11y-cdp.mjs';
 
 const FIXTURE = readFileSync(new URL('./a11y-fixture.json', import.meta.url), 'utf8');
 
@@ -62,7 +63,7 @@ async function restore(browser) {
 
 /** Opens the app with the fixture restored, every panel shown and the assistant pane open. */
 async function openApp(browser, url, preferences = {}) {
-  await browser.send('Page.navigate', { url });
+  await browser.navigate(url);
   // The app makes its database when it starts; the fixture can go in once it is there.
   await waitFor(browser, `indexedDB.databases().then((all) => all.some((d) => d.name === 'boxelino'))`, {
     required: true,
@@ -82,13 +83,13 @@ async function openApp(browser, url, preferences = {}) {
       tx.onerror = () => reject(tx.error);
     };
   })`);
-  await browser.send('Page.reload');
+  await browser.reload();
   await restore(browser);
 }
 
 /** Reloads the page, keeping what is stored, and answers the offer to restore. */
 async function reload(browser) {
-  await browser.send('Page.reload');
+  await browser.reload();
   await restore(browser);
 }
 
@@ -230,12 +231,15 @@ function byRegion(stops) {
 /**
  * Each section runs in a fresh browser, with the app open unless it has a site of its own. Most check behaviour that is the same in either theme and run
  * in the light one; `bothThemes` marks those that look at colours or pixels.
+ * `needs` lists what the section uses that only some browsers offer (the keys of `CAPABILITIES` in
+ * a11y-browser.mjs); `--list` shows the browsers that have it all.
  * `run({ browser, check, checkNames, log, theme })`.
  */
 const SECTIONS = [
   {
     id: 'names',
     title: 'Names and Tab',
+    needs: ['axTree'],
     run: async ({ browser, check, checkNames, log }) => {
       await checkNames(browser, 'The app');
       const stops = await tabWalk(browser);
@@ -261,49 +265,62 @@ const SECTIONS = [
   {
     id: 'roles',
     title: 'Roles and announcements',
+    needs: ['axTree'],
     run: ({ browser, check, checkNames }) => nameChecks({ browser, check, checkNames, axTree, menu }),
   },
   { id: 'keyboard', title: 'Keyboard', run: ({ browser, check }) => keyboardChecks({ browser, check }) },
   {
     id: 'submenu',
     title: 'Recent submenu',
+    needs: ['axTree'],
     run: ({ browser, check, checkNames }) => submenuChecks({ browser, check, checkNames, axTree }),
   },
   {
     id: 'toolbar',
     title: 'Customize Toolbar',
+    needs: ['axTree'],
     run: ({ browser, check, checkNames }) =>
       toolbarChecks({ browser, check, checkNames, axTree, menu, reload: () => reload(browser) }),
   },
   {
     id: 'modifierbar',
     title: 'Modifier bar',
+    needs: ['axTree', 'touch'],
     bothThemes: true,
     run: ({ browser, check, checkNames }) => modifierBarChecks({ browser, check, checkNames, axTree, menu }),
   },
   {
     id: 'keypad',
     title: 'Number keypad',
+    needs: ['axTree'],
     bothThemes: true,
     run: ({ browser, check, checkNames }) => keypadChecks({ browser, check, checkNames, axTree }),
   },
   {
     id: 'contextmenu',
     title: 'Long-press menu',
+    needs: ['axTree', 'touch'],
     bothThemes: true,
     run: ({ browser, check, checkNames }) => contextMenuChecks({ browser, check, checkNames, axTree }),
   },
   {
     id: 'sheet',
     title: 'Panel sheet',
+    needs: ['axTree', 'touch'],
     bothThemes: true,
     run: ({ browser, check, checkNames }) => sheetChecks({ browser, check, checkNames, axTree }),
   },
   { id: 'mouse', title: 'Mouse', run: ({ browser, check }) => mouseChecks({ browser, check }) },
-  { id: 'motion', title: 'Reduced motion', run: ({ browser, check }) => motionChecks({ browser, check }) },
+  {
+    id: 'motion',
+    title: 'Reduced motion',
+    needs: ['emulateMedia'],
+    run: ({ browser, check }) => motionChecks({ browser, check }),
+  },
   {
     id: 'forced-colours',
     title: 'Forced colours',
+    needs: ['emulateMedia'],
     bothThemes: true,
     run: ({ browser, check, theme }) => forcedColorChecks({ browser, check, theme }),
   },
@@ -318,6 +335,7 @@ const SECTIONS = [
   {
     id: 'updates',
     title: 'Updating the app',
+    needs: ['scriptOnNewDocument'],
     bothThemes: true,
     ownSite: true,
     viewport: { width: 1280, height: 800 },
@@ -329,6 +347,7 @@ const SECTIONS = [
   {
     id: 'guide',
     title: 'User guide',
+    needs: ['axTree', 'emulateMedia'],
     bothThemes: true,
     ownSite: true,
     run: ({ browser, check, checkNames, theme }) => guideChecks({ browser, check, checkNames, theme }),
@@ -356,8 +375,14 @@ const chosen = SECTIONS.filter(
 
 if (flag('list') || flag('help')) {
   console.log('Sections (pass any word of an id or title to run only those):');
-  for (const s of SECTIONS) console.log(`  ${s.id.padEnd(16)}${s.title.padEnd(26)}${themesOf(s).join(', ')}`);
-  console.log('\nOptions: --theme=light|dark, --all-themes, --jobs=N (default 3), --list');
+  console.log(`  ${'id'.padEnd(16)}${'title'.padEnd(26)}${'themes'.padEnd(13)}browsers`);
+  for (const s of SECTIONS)
+    console.log(
+      `  ${s.id.padEnd(16)}${s.title.padEnd(26)}${themesOf(s).join(', ').padEnd(13)}${browsersFor(s.needs).join(', ')}`,
+    );
+  console.log(
+    '\nOptions: --browser=chromium|firefox (default chromium), --theme=light|dark, --all-themes, --jobs=N (default 3), --list',
+  );
   process.exit(0);
 }
 if (!chosen.length) {
@@ -386,12 +411,7 @@ async function runSection(section, theme) {
   const browser = await launch();
   try {
     // An exact page size: a headless window's own size includes its frame.
-    if (section.viewport)
-      await browser.send('Emulation.setDeviceMetricsOverride', {
-        ...section.viewport,
-        deviceScaleFactor: 1,
-        mobile: false,
-      });
+    if (section.viewport) await browser.setViewport(section.viewport);
     if (!section.ownSite) await openApp(browser, server.url, { 'boxelino.theme': theme });
     await section.run({ browser, check, checkNames, log, theme, serverUrl: server.url });
     check(`${section.title} (${theme}): no page errors`, !browser.errors.length, browser.errors.join('\n'));
