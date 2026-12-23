@@ -25,10 +25,10 @@ const files = readdirSync(SITE, { recursive: true })
 function tag(html, pattern, attribute) {
   const found = new RegExp(`<${pattern}[^>]*>`).exec(html)?.[0];
   return (
-    found && new RegExp(`${attribute}="([^"]*)"`).exec(found)?.[1].replaceAll('&amp;', '&').replaceAll('&quot;', '"')
+    found && new RegExp(`${attribute}="([^"]*)"`).exec(found)?.[1].replaceAll('&quot;', '"').replaceAll('&amp;', '&')
   );
 }
-const decode = (text) => text?.replaceAll('&amp;', '&').replaceAll('&#39;', "'").replaceAll('&quot;', '"');
+const decode = (text) => text?.replaceAll('&#39;', "'").replaceAll('&quot;', '"').replaceAll('&amp;', '&');
 
 const descriptions = new Map();
 const addresses = [];
