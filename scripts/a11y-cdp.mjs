@@ -336,3 +336,49 @@ export async function standInImagePicker(
   })()`);
   return () => browser.evaluate(`window.showOpenFilePicker = window.__pickerBefore`);
 }
+
+/**
+ * Stands in for the file dialog with a list of files, which `showOpenFilePicker` gives one by one, a
+ * call each (and a cancel once the list is used up), counting the calls in `window.__picks`. A file is
+ * `{ name, png: { width, height } }` (a plain picture), `{ name, pdf: true }` (a few lines that start
+ * like a PDF; `locked` adds an `/Encrypt` entry) or `{ name, text }`. They are kept in the page's
+ * private file system. Returns what restores the dialog.
+ */
+export async function standInFilePicker(browser, files) {
+  await browser.evaluate(`(async () => {
+    const root = await navigator.storage.getDirectory();
+    const handles = [];
+    for (const file of ${JSON.stringify(files)}) {
+      let blob;
+      if (file.png) {
+        const canvas = document.createElement('canvas');
+        canvas.width = file.png.width;
+        canvas.height = file.png.height;
+        const context = canvas.getContext('2d');
+        context.fillStyle = '#3070c0';
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.fillStyle = '#f0c040';
+        context.fillRect(canvas.width / 4, canvas.height / 4, canvas.width / 2, canvas.height / 2);
+        blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+      } else if (file.pdf) {
+        blob = new Blob([
+          '%PDF-1.7\\n1 0 obj\\n<< /Type /Catalog >>\\nendobj\\n' + (file.locked ? '<< /Encrypt 5 0 R >>\\n' : '') + '%%EOF\\n',
+          new Uint8Array(file.size ?? 0),
+        ]);
+      } else blob = new Blob([file.text ?? '']);
+      const handle = await root.getFileHandle(file.name, { create: true });
+      const writable = await handle.createWritable();
+      await writable.write(blob);
+      await writable.close();
+      handles.push(handle);
+    }
+    window.__pickerBefore = window.showOpenFilePicker;
+    window.__picks = 0;
+    window.showOpenFilePicker = async () => {
+      const handle = handles[window.__picks++];
+      if (!handle) throw new DOMException('cancelled', 'AbortError');
+      return [handle];
+    };
+  })()`);
+  return () => browser.evaluate(`window.showOpenFilePicker = window.__pickerBefore`);
+}

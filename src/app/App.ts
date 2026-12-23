@@ -55,7 +55,7 @@ import { customizeToolbar } from '../ui/ToolbarDialog';
 import { ToolbarLayout } from './ToolbarLayout';
 import { choiceDialog, confirmDialog, messageDialog } from '../ui/Dialog';
 import { AnnotationLabels } from '../ui/AnnotationLabels';
-import { IMPORT_FILTERS, MTL_FILTERS, baseName, extensionOf } from '../io/fileTypes';
+import { ATTACHMENT_FILTERS, IMPORT_FILTERS, MTL_FILTERS, baseName, extensionOf } from '../io/fileTypes';
 import { toText } from '../io/platform/Platform';
 import { progressDialog } from '../ui/ProgressDialog';
 import { exportDialog } from '../ui/ExportDialog';
@@ -615,6 +615,11 @@ export class App {
       },
       format: (mm) => this.units.format(mm),
       openPreferences: () => void this.editPreferences(),
+      codec: createImageCodec(),
+      pickAttachment: async () => {
+        const opened = await this.platform.openFile(ATTACHMENT_FILTERS, { remember: false });
+        return opened && { name: opened.ref.name, bytes: opened.bytes };
+      },
       setWorking: (working) => {
         this.assistantWorking = working;
         if (working) this.tools.abandon(); // drop a half-finished operation once, keeping selection and context
@@ -1078,7 +1083,7 @@ export class App {
 
   /** Moves a separately built model in as the document (`Model.adopt`: no copy, no second build). */
   private replaceModel(next: Model): void {
-    this.assistant?.reset(); // a new or opened document starts a new chat
+    this.assistant?.reset(true); // a new or opened document starts a new chat, with nothing carried over
     this.tools.active?.cancel();
     this.scenes.current = null;
     this.model.adopt(next);

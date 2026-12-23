@@ -47,6 +47,10 @@ export const MTL_FILTERS: FileFilter[] = [{ description: 'Material libraries', e
 export const IMAGE_FILTERS: FileFilter[] = [
   { description: 'Images (PNG, JPEG, WebP)', extensions: ['.png', '.jpg', '.jpeg', '.webp'] },
 ];
+/** What the assistant's Attach button offers: the images and PDF files a message can carry. */
+export const ATTACHMENT_FILTERS: FileFilter[] = [
+  { description: 'Images and PDF files', extensions: ['.png', '.jpg', '.jpeg', '.webp', '.pdf'] },
+];
 
 /** The file's name without its extension, for the new group. */
 export function baseName(fileName: string): string {

@@ -4,8 +4,19 @@ Boxelino follows [Semantic Versioning](https://semver.org/): a major version for
 saved `.boxe` files or how people work, a minor version for new features, a patch version for fixes.
 The version lives in `package.json` and is shown in Help → About. Newest first.
 
-## 2.0.1 - Unreleased
+## 2.1.0 - Unreleased
 
+- **Attach pictures and PDFs to an assistant message.** Show Claude a photo, a sketch, a floor plan
+  or a screenshot. Press **Attach** beside **Send**, paste a picture into the message box, or drop
+  files on the pane. They wait above the message box with their names and sizes, each with a button
+  named "Remove" and the file's name, and a message can be only files. PNG, JPEG and WebP images (up to
+  20 MB and 16,384 px a side) and PDF files (up to 20 MB, not locked with a password) are taken; any
+  other file is refused with a message. A message holds at most 10 files and a conversation about 20 MB
+  of attachments, checked when you attach, and **New chat** makes room. Images are scaled down to what
+  Claude reads and sent as JPEG; a PDF is sent as it is. A sent message shows its pictures and PDFs
+  above its text. If Anthropic cannot read a file, the message and its files go back in the message
+  box so you can remove the file and send again. Attachments live only for the chat: they are not saved
+  in documents, autosaves or the browser. The guide's AI assistant and Privacy pages explain it.
 - The desktop app's update check uses a newer `semver` (7.8.6), which fixes a slow pattern in how it
   reads version ranges.
 

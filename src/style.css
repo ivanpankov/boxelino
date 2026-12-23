@@ -1845,9 +1845,104 @@ button {
   color: var(--text);
   font: inherit;
 }
-.assistant-input button {
-  align-self: flex-end;
+.assistant-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.assistant-actions button {
   min-width: 5em;
+}
+.assistant-attach-note {
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
+.assistant-attach-note p {
+  margin: 0 0 4px;
+}
+.assistant-attach-note:empty {
+  margin-top: -6px; /* no gap for a line with nothing in it */
+}
+.assistant-files {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: calc(30vh / var(--ui-scale));
+  overflow-y: auto;
+}
+.assistant-files[hidden] {
+  display: none;
+}
+.assistant-file {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+}
+.assistant-file-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.assistant-file-size {
+  flex: none;
+  color: var(--muted);
+}
+.assistant-file-remove {
+  flex: none;
+  min-width: 0;
+  padding: 0 8px;
+}
+.assistant-dragging {
+  outline: 2px dashed var(--accent);
+  outline-offset: -4px;
+  background: var(--accent-soft);
+}
+.assistant-sent {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+}
+.assistant-sent-image img {
+  display: block;
+  max-width: 120px;
+  max-height: 120px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  object-fit: contain;
+  background: var(--panel);
+}
+.assistant-sent-pdf {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--accent-soft);
+}
+.assistant-sent-badge {
+  flex: none;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--accent-text);
+  color: var(--panel);
+  font-size: 0.75em;
+  font-weight: 700;
 }
 
 /* ------------------------------------------------------------- UI scale */

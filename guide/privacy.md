@@ -23,7 +23,10 @@ Only things you choose to use:
   editing, your display unit and what Claude reads of the model, go straight from your browser to
   Anthropic, with your key. Boxelino does not see them. [Anthropic's privacy
   policy](https://www.anthropic.com/legal/privacy) applies to them. Without a key, nothing is sent.
-  See [AI assistant](./ai-assistant.md).
+  The pictures and PDF files you attach go the same way, with the message and with every later
+  message of that chat. Boxelino keeps them only until the chat ends: they are not saved in your
+  documents, the autosaved copy or the browser, and **New chat**, opening or starting a document, or
+  reloading the page forgets them. See [AI assistant](./ai-assistant.md).
 - **Get Textures….** Pressing it asks GitHub for the list of texture packs, and for the one pack you
   choose. It is the only time the app asks for textures, and nothing from your models, files or
   settings is sent: the requests carry no cookies and no page address. As for any website, GitHub

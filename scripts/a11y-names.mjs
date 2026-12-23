@@ -1,11 +1,11 @@
 // The name, role and announcement checks of `npm run check:a11y`.
-import { focusPageStart, mouse, press, settle, standInImagePicker, waitFor } from './a11y-cdp.mjs';
+import { focusPageStart, mouse, press, settle, standInFilePicker, standInImagePicker, waitFor } from './a11y-cdp.mjs';
 
 /**
  * `checkNames(where)` reports the unnamed nodes of what is on screen; `axTree` is the page as
  * assistive technology gets it; `menu(item)` runs a menu item by its label.
  */
-export async function nameChecks({ browser, check, checkNames, axTree, menu }) {
+export async function nameChecks({ browser, check, checkNames, axTree, menu, reload }) {
   const { evaluate } = browser;
   const nodes = async () => axTree(browser);
   const named = (list, role) => list.filter((n) => n.role?.value === role).map((n) => String(n.name?.value ?? ''));
@@ -523,6 +523,109 @@ export async function nameChecks({ browser, check, checkNames, axTree, menu }) {
   );
   await press(browser, 'Escape');
   await press(browser, ' ');
+
+  await assistantAttachmentChecks({ browser, check, checkNames, axTree, reload });
+}
+
+/**
+ * Files attached to an assistant message: the Attach button, the waiting list with its Remove buttons,
+ * the announced refusal, and a sent message's attachments. Sending needs a key, so a made-up one is
+ * stored and `fetch` is replaced before the page loads: the request fails at once and nothing leaves the
+ * machine. Expects the assistant pane open; leaves the key and the replacement removed.
+ */
+async function assistantAttachmentChecks({ browser, check, checkNames, axTree, reload }) {
+  const { evaluate } = browser;
+  const nodes = () => axTree(browser);
+  const named = (list, role) => list.filter((n) => n.role?.value === role).map((n) => String(n.name?.value ?? ''));
+  const waitingCount = (n) => `document.querySelectorAll('.assistant-files li').length === ${n}`;
+  const pick = async () => {
+    await evaluate(`document.querySelector('.assistant-attach').click()`);
+  };
+
+  const restorePicker = await standInFilePicker(browser, [
+    { name: 'a11y-chair.png', png: { width: 80, height: 60 } },
+    { name: 'a11y-plans.pdf', pdf: true },
+    { name: 'a11y-notes.txt', text: 'not a picture' },
+  ]);
+  await pick();
+  await waitFor(browser, waitingCount(1), { timeout: 10000 });
+  await pick();
+  await waitFor(browser, waitingCount(2), { timeout: 10000 });
+  await pick();
+  await waitFor(browser, `document.querySelector('.assistant-attach-note').textContent.includes('a11y-notes.txt')`, {
+    timeout: 10000,
+  });
+  await settle(browser);
+  let tree = await nodes();
+  const list = tree.find((n) => n.role?.value === 'list' && n.name?.value === 'Files to send');
+  const note = await evaluate(
+    `(() => { const n = document.querySelector('.assistant-attach-note'); return { role: n.getAttribute('role'), text: n.textContent }; })()`,
+  );
+  check(
+    'Assistant: the Attach button is named, the waiting files are a list named "Files to send", and each has a Remove button named with its file',
+    named(tree, 'button').includes('Attach') &&
+      !!list &&
+      named(tree, 'button').includes('Remove a11y-chair.png') &&
+      named(tree, 'button').includes('Remove a11y-plans.pdf'),
+    `list ${!!list}; buttons ${named(tree, 'button')
+      .filter((b) => /Attach|Remove/.test(b))
+      .join(', ')}`,
+  );
+  check(
+    'Assistant: a refused file is announced through a status region that names the file',
+    note.role === 'status' &&
+      /"a11y-notes\.txt"/.test(note.text) &&
+      /PNG, JPEG and WebP images and PDF files/.test(note.text),
+    JSON.stringify(note),
+  );
+  await checkNames(browser, 'With files waiting in the assistant pane');
+  await restorePicker();
+  await evaluate(`document.querySelectorAll('.assistant-file-remove').forEach((b) => b.click())`);
+
+  // A sent message, with a key that is never used and no way to reach the network.
+  const stored = await evaluate(`localStorage.getItem('boxelino.assistant')`);
+  const script = await browser.addScript(`window.fetch = () => Promise.reject(new TypeError('offline'));`);
+  await evaluate(
+    `localStorage.setItem('boxelino.assistant', JSON.stringify({ ...JSON.parse(localStorage.getItem('boxelino.assistant') ?? '{}'), paneOpen: true, apiKey: 'sk-ant-made-up-for-a-check' }))`,
+  );
+  await reload();
+  await waitFor(
+    browser,
+    `!!document.querySelector('.assistant-attach') && !document.querySelector('.assistant').hidden`,
+    {
+      timeout: 10000,
+    },
+  );
+  const restoreAgain = await standInFilePicker(browser, [
+    { name: 'a11y-chair.png', png: { width: 80, height: 60 } },
+    { name: 'a11y-plans.pdf', pdf: true },
+  ]);
+  await pick();
+  await waitFor(browser, waitingCount(1), { timeout: 10000 });
+  await pick();
+  await waitFor(browser, waitingCount(2), { timeout: 10000 });
+  await evaluate(`document.querySelector('.assistant-actions .primary').click()`);
+  await waitFor(browser, `!!document.querySelector('.assistant-sent')`, { timeout: 10000 });
+  await settle(browser);
+  tree = await nodes();
+  const sentList = tree.find((n) => n.role?.value === 'list' && n.name?.value === 'Attachments');
+  const picture = tree.find((n) => /^(img|image)$/.test(n.role?.value ?? '') && n.name?.value === 'a11y-chair.png');
+  const pdfText = await evaluate(
+    `document.querySelector('.assistant-sent-pdf')?.innerText.replace(/\\s+/g, ' ') ?? ''`,
+  );
+  check(
+    'Assistant: a sent message\'s attachments are a list named "Attachments"; a picture is named by its file name and a PDF reads its name and size',
+    !!sentList && !!picture && /a11y-plans\.pdf/.test(pdfText) && /\d+ KB/.test(pdfText),
+    `list ${!!sentList}; picture ${!!picture}; pdf "${pdfText}"`,
+  );
+  await checkNames(browser, 'With a sent message that has attachments');
+  await restoreAgain();
+  await browser.removeScript(script);
+  await evaluate(
+    stored === null
+      ? `localStorage.removeItem('boxelino.assistant')`
+      : `localStorage.setItem('boxelino.assistant', ${JSON.stringify(stored)})`,
+  );
 }
 
 /** A section plane's Outliner row and Entity Info. The fixture has one, inactive. */

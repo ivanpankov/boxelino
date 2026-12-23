@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { PreparedAttachment } from '../src/agent/attachments';
 import { ChatSession, type SessionSettings, type TurnEnd } from '../src/agent/ChatSession';
 import type { CapturedImage } from '../src/agent/ModelApi';
 import { SYSTEM_PROMPT } from '../src/agent/systemPrompt';
@@ -377,7 +378,181 @@ describe('ChatSession stop, errors and the merge', () => {
   });
 });
 
+/** A prepared attachment of `size` bytes, as the attachments module would hand it over. */
+const attachment = (name: string, kind: 'image' | 'pdf' = 'image', size = 100): PreparedAttachment => ({
+  kind,
+  name,
+  bytes: new Uint8Array(size),
+  mediaType: kind === 'image' ? 'image/jpeg' : 'application/pdf',
+  block:
+    kind === 'image'
+      ? { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: `data-${name}` } }
+      : {
+          type: 'document',
+          title: name,
+          source: { type: 'base64', media_type: 'application/pdf', data: `data-${name}` },
+        },
+});
+
+describe('ChatSession attachments', () => {
+  it('sends the context note, the attachments in order, then the text', async () => {
+    const s = setup([done()]);
+    await s.session.send('build this', [attachment('chair.jpg'), attachment('plans.pdf', 'pdf')]);
+    const [message] = userMessages(s.session.messages).map(blocks);
+    expect(message!.map((b) => b.type)).toEqual(['text', 'image', 'document', 'text']);
+    expect(message![0]!.text).toContain('<context>');
+    expect(message![1]).toMatchObject({ source: { data: 'data-chair.jpg' } });
+    expect(message![2]).toMatchObject({ title: 'plans.pdf' });
+    expect(message![3]!.text).toBe('build this');
+    expect(s.requests[0]!.messages[0]!.content).toEqual(message);
+  });
+
+  it('sends a message of only attachments, with no text block, labelled with the first file', async () => {
+    const s = setup([{ content: [rectangle('a')], stop_reason: 'tool_use' }, done()]);
+    const end = await s.session.send('', [attachment('chair.jpg'), attachment('plans.pdf', 'pdf')]);
+    expect(blocks(s.session.messages[0]!).map((b) => b.type)).toEqual(['text', 'image', 'document']);
+    expect(end.label).toBe('Assistant: chair.jpg');
+    expect(s.history.undoLabel).toBe('Assistant: chair.jpg');
+    expect(s.log[0]).toBe('start Assistant: chair.jpg');
+  });
+
+  it('labels a message with text by its text, whatever it carries', async () => {
+    const s = setup([done()]);
+    const end = await s.session.send('Make it taller', [attachment('chair.jpg')]);
+    expect(end.label).toBe('Assistant: Make it taller');
+  });
+
+  it('leaves a message with text only exactly as before', async () => {
+    const s = setup([done()]);
+    await s.session.send('Hello');
+    await s.session.send('Again', []);
+    const [first, second] = userMessages(s.session.messages).map(blocks);
+    expect(first!.map((b) => b.type)).toEqual(['text', 'text']);
+    expect(second!.map((b) => b.type)).toEqual(['text', 'text']);
+    expect(s.session.attachmentBytes).toBe(0);
+  });
+
+  it('counts the bytes of attachments over turns, and New chat empties the count', async () => {
+    const s = setup([done(), done(), done()]);
+    expect(s.session.attachmentBytes).toBe(0);
+    await s.session.send('one', [attachment('a.jpg', 'image', 300)]);
+    expect(s.session.attachmentBytes).toBe(300);
+    await s.session.send('two', [attachment('b.pdf', 'pdf', 1000), attachment('c.jpg', 'image', 20)]);
+    expect(s.session.attachmentBytes).toBe(1320);
+    s.session.reset();
+    expect(s.session.attachmentBytes).toBe(0);
+    await s.session.send('three');
+    expect(s.session.attachmentBytes).toBe(0);
+  });
+
+  it('retries a message with attachments: the attachments stay, the text is found by type', async () => {
+    const s = setup([new StreamError('network', 'offline'), done()]);
+    expect((await s.session.send('build this', [attachment('chair.jpg')])).reason).toBe('error');
+    const end = await s.session.retry();
+    expect(end?.reason).toBe('done');
+    expect(end?.label).toBe('Assistant: build this');
+    expect(userMessages(s.session.messages)).toHaveLength(1);
+    expect(s.requests[1]!.messages).toEqual(s.requests[0]!.messages);
+    expect(s.session.attachmentBytes).toBe(100);
+  });
+
+  it('retries a message of only attachments with its first file as the label', async () => {
+    const s = setup([new StreamError('network', 'offline'), done()]);
+    await s.session.send('', [attachment('chair.jpg')]);
+    const end = await s.session.retry();
+    expect(end?.reason).toBe('done');
+    expect(end?.label).toBe('Assistant: chair.jpg');
+  });
+
+  it('retries a message without attachments as before', async () => {
+    const s = setup([new StreamError('overloaded', 'busy'), done()]);
+    await s.session.send('Hello');
+    expect((await s.session.retry())?.label).toBe('Assistant: Hello');
+  });
+});
+
+describe('ChatSession gives back a message the service cannot read', () => {
+  it('takes the message out of the conversation, reports it and leaves the model and history alone', async () => {
+    const s = setup([new StreamError('bad_request', 'document could not be read'), done()]);
+    const files = [attachment('plans.pdf', 'pdf', 500)];
+    const end = await s.session.send('read this', files);
+    expect(end.reason).toBe('error');
+    expect(end.error).toEqual({ kind: 'bad_request', message: 'document could not be read' });
+    expect(end.givenBack).toEqual({ text: 'read this', attachments: files });
+    expect(end.step).toBeNull();
+    expect(s.session.messages).toEqual([]); // as before the send
+    expect(s.session.attachmentBytes).toBe(0);
+    expect(s.history.canUndo).toBe(false);
+    expect(s.model.root.faces.size).toBe(0);
+    expect(await s.session.retry()).toBeNull(); // nothing left to retry
+    // The next message works as if the first had never been sent.
+    expect((await s.session.send('hello')).reason).toBe('done');
+    expect(userMessages(s.session.messages)).toHaveLength(1);
+    expect(s.requests[1]!.messages).toHaveLength(1);
+  });
+
+  it('gives back the files of a message with only attachments, with empty text', async () => {
+    const s = setup([new StreamError('bad_request', 'nope')]);
+    const end = await s.session.send('', [attachment('a.jpg')]);
+    expect(end.givenBack).toMatchObject({ text: '' });
+    expect(end.givenBack!.attachments).toHaveLength(1);
+  });
+
+  it('keeps earlier messages and their attachments in the conversation', async () => {
+    const s = setup([done(), new StreamError('bad_request', 'nope')]);
+    await s.session.send('first', [attachment('a.jpg', 'image', 40)]);
+    const end = await s.session.send('second', [attachment('b.pdf', 'pdf', 60)]);
+    expect(end.givenBack).toBeDefined();
+    expect(s.session.messages.map((m) => m.role)).toEqual(['user', 'assistant']);
+    expect(s.session.attachmentBytes).toBe(40);
+  });
+
+  it('ends the turn as any error does when the message has no attachments', async () => {
+    const s = setup([new StreamError('bad_request', 'nope'), done()]);
+    const end = await s.session.send('Hello');
+    expect(end.givenBack).toBeUndefined();
+    expect(s.session.messages).toHaveLength(1);
+    expect((await s.session.retry())?.reason).toBe('done');
+  });
+
+  it('does not give a message back for other errors', async () => {
+    const s = setup([new StreamError('network', 'offline')]);
+    const end = await s.session.send('look', [attachment('a.jpg')]);
+    expect(end.givenBack).toBeUndefined();
+    expect(s.session.messages).toHaveLength(1);
+    expect(s.session.attachmentBytes).toBe(100);
+  });
+
+  it('ends the turn as today for a bad request after a tool call: the service had read the message', async () => {
+    const s = setup([{ content: [rectangle('a')], stop_reason: 'tool_use' }, new StreamError('bad_request', 'nope')]);
+    const end = await s.session.send('draw', [attachment('a.jpg')]);
+    expect(end.reason).toBe('error');
+    expect(end.error?.kind).toBe('bad_request');
+    expect(end.givenBack).toBeUndefined();
+    expect(s.session.messages.map((m) => m.role)).toEqual(['user', 'assistant', 'user']);
+    expect(s.session.attachmentBytes).toBe(100);
+    expect(s.model.root.faces.size).toBe(1);
+    expect(s.history.undoLabel).toBe('Assistant: draw');
+  });
+});
+
 describe('the scripted streamer for browser checks', () => {
+  it('refuses a message carrying a PDF named "unreadable" as a bad request, so a check can give a message back', async () => {
+    const { scriptedStreamer } = await import('../src/agent/scriptedStreamer');
+    const model = new Model();
+    const history = new History(model);
+    const session = new ChatSession({
+      streamer: scriptedStreamer(0),
+      history,
+      host: (recorder) => ({ ...headlessHost(model, history), recorder }),
+      settings: () => ({ model: 'claude-opus-5-5', effort: 'high' }),
+    });
+    const end = await session.send('read it', [attachment('Unreadable plans.pdf', 'pdf')]);
+    expect(end.error?.kind).toBe('bad_request');
+    expect(end.givenBack?.text).toBe('read it');
+    expect(session.messages).toEqual([]);
+  });
+
   it('builds a grouped 1 m cube from the real tool results, and stops when asked', async () => {
     const { scriptedStreamer } = await import('../src/agent/scriptedStreamer');
     const model = new Model();
