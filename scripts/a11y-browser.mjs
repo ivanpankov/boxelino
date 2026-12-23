@@ -9,8 +9,6 @@ export const CAPABILITIES = {
   chromium: {
     axTree: 'the accessibility tree',
     touch: 'touch emulation',
-    emulateMedia: 'media emulation',
-    scriptOnNewDocument: 'a script run before the page',
   },
   firefox: {},
 };
@@ -23,6 +21,10 @@ if (!(requested in CAPABILITIES)) {
 
 /** `chromium` or `firefox`. */
 export const browserName = requested;
+/** The name to print for the chosen browser. */
+export const browserTitle = { chromium: 'Chromium', firefox: 'Firefox' }[requested];
+/** What a capability is, in words. */
+export const describe = (need) => CAPABILITIES.chromium[need] ?? need;
 /** Starts a fresh browser of the chosen kind with one blank page. */
 export const launch = requested === 'firefox' ? launchFirefox : launchChromium;
 

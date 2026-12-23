@@ -3,7 +3,6 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { focusPageStart, mouse, press, settle, standInImagePicker, steady, waitFor } from './a11y-cdp.mjs';
 import { seedRecent } from './a11y-submenu.mjs';
-import { emulate } from './a11y-motion.mjs';
 
 /** A screenshot, kept in the folder `A11Y_SHOTS` names, if it does. */
 async function shot(browser, name) {
@@ -34,7 +33,7 @@ const rectOf = (browser, expression) =>
 
 const LINE = `document.querySelector('.tool-button[aria-label="Line"]')`;
 
-export async function forcedColorChecks({ browser, check, theme }) {
+export async function forcedColorChecks({ browser, check, setMedia, theme }) {
   const { evaluate } = browser;
   const canvasPixel = async () => {
     const r = await rectOf(browser, `document.querySelector('.viewport-canvas')`);
@@ -50,7 +49,7 @@ export async function forcedColorChecks({ browser, check, theme }) {
   const normal = await looks();
   const normalCanvas = await canvasPixel();
 
-  await emulate(browser, { 'forced-colors': 'active' });
+  await setMedia({ forcedColors: 'active' });
   await settle(browser);
   const system = await evaluate(`(() => Object.fromEntries(['Highlight', 'HighlightText', 'ButtonText'].map((name) => {
     const probe = document.createElement('i'); probe.style.cssText = 'forced-color-adjust:none;color:' + name; document.body.append(probe);
@@ -309,6 +308,8 @@ export async function uiScaleChecks({ browser, check, chooseScale, reopen, theme
     Array.from({ length: 10 }, (_, i) => `model-${i + 1}.boxe`),
   );
   // The list is read when focus comes into the menu from outside: Tab in from the start of the page, as a person does.
+  // The menu bar's one Tab stop is the title last focused, so File is made it first.
+  await evaluate(`(() => { document.querySelector('.menu-title').focus(); document.activeElement.blur(); })()`);
   await focusPageStart(browser);
   await press(browser, 'Tab');
   await waitFor(browser, `document.querySelector('.menu-item[aria-haspopup="menu"]')?.disabled === false`, {

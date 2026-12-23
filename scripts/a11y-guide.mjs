@@ -4,7 +4,6 @@ import { existsSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { preview, runnerImport } from 'vite';
 import { focusPageStart, press, settle, steady, waitFor } from './a11y-cdp.mjs';
-import { emulate } from './a11y-motion.mjs';
 
 const SITE = 'guide/.vitepress/dist';
 /** Where the guide is published, from the same file as its configuration. */
@@ -131,16 +130,16 @@ const MOVING = `(() => {
   return [...found];
 })()`;
 
-export async function guideChecks({ browser, check, checkNames, theme }) {
+export async function guideChecks({ browser, check, checkNames, setMedia, theme }) {
   const server = await serveGuide();
   try {
-    await checks({ browser, check, checkNames, theme, url: server.url });
+    await checks({ browser, check, checkNames, setMedia, theme, url: server.url });
   } finally {
     await server.close();
   }
 }
 
-async function checks({ browser, check, checkNames, theme, url }) {
+async function checks({ browser, check, checkNames, setMedia, theme, url }) {
   const { evaluate } = browser;
   const need = (expression, what) => waitFor(browser, expression, { required: true, timeout: 15000, what });
   const visit = async (page) => {
@@ -184,7 +183,7 @@ async function checks({ browser, check, checkNames, theme, url }) {
     check(`Guide, ${where}: nothing animates with reduced motion`, !moving.length, moving.join('\n'));
   };
 
-  await emulate(browser, { 'prefers-color-scheme': theme, 'prefers-reduced-motion': 'reduce' });
+  await setMedia({ colorScheme: theme, reducedMotion: 'reduce' });
 
   // ------------------------------------------------ every page
   const pictures = [];
@@ -346,7 +345,7 @@ async function checks({ browser, check, checkNames, theme, url }) {
   };
   const jumped = await headingJump();
   check("Guide: with reduced motion a heading's link jumps", jumped === 2, `${jumped} scroll positions`);
-  await emulate(browser, { 'prefers-color-scheme': theme, 'prefers-reduced-motion': 'no-preference' });
+  await setMedia({ colorScheme: theme, reducedMotion: 'no-preference' });
   const glided = await headingJump();
   check('Guide: without it the same link glides', glided > 3, `${glided} scroll positions`);
 }

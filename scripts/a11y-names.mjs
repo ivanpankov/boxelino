@@ -387,6 +387,17 @@ export async function nameChecks({ browser, check, checkNames, axTree, menu }) {
   await settle(browser);
   await restorePicker();
   await clickButton('Textures');
+  // The button is unavailable while no material is current, which is how the steps above leave the model
+  // (Undo takes the imported material away): make one current first.
+  await evaluate(`[...document.querySelectorAll('[aria-label="Materials"] > .swatch')].find((s) => s.getAttribute('aria-label') === 'Red').click()`);
+  await waitFor(browser, `[...document.querySelectorAll('button')].some((b) => b.textContent === 'Properties' && !b.disabled)`, {
+    required: true,
+    timeout: 3000,
+    what: 'the Properties button, once a material is current',
+  });
+  // The disclosure keeps its state while no material is current, so it may already be open: start closed.
+  const propertiesExpanded = `[...document.querySelectorAll('button')].find((b) => b.textContent === 'Properties')?.getAttribute('aria-expanded') === 'true'`;
+  if (await evaluate(propertiesExpanded)) await clickButton('Properties');
   await clickButton('Properties');
   await settle(browser);
   tree = await nodes();

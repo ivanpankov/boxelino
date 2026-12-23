@@ -4,8 +4,13 @@
 // The browser interface the sections use, which `a11y-firefox.mjs` provides too (a11y-browser.mjs picks
 // the driver): `evaluate(expression)`, `errors`, `close()`, `navigate(url)`, `reload()`,
 // `screenshot()` (a PNG, base64), `setViewport({ width, height })`, `wheel(x, y, deltaX, deltaY)`,
-// `press(key, { ctrl, shift })` and `mouse(x, y, type)`. `send` (a raw DevTools call) is Chromium's own:
-// what needs it is marked in a11y-browser.mjs.
+// `press(key, { ctrl, shift })`, `mouse(x, y, type)`, `doubleClick(x, y)` and
+// `setMedia({ colorScheme, reducedMotion, forcedColors })`: what the page sees of the operating system's
+// settings (`dark`/`light`, `reduce`/`no-preference`, `active`/`none`), each kept until set again. Chromium
+// changes them in the open page; Firefox starts again with them, so the page is gone and is opened again.
+// `addScript(source)` runs a script before the page's own in every page loaded from then on (it returns what
+// `removeScript(id)` takes), and `clearSiteData(origin)` empties an origin's storage (the page may be left on
+// that origin). `send` (a raw DevTools call) is Chromium's own: what needs it is marked in a11y-browser.mjs.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
@@ -210,7 +215,53 @@ export async function launch({ width = 1400, height = 1300, software = true, fla
     await dispatch('mouseReleased', { button: 'left', clickCount: 1 });
   };
 
-  return { send, evaluate, errors, close, navigate, reload, screenshot, setViewport, wheel, press, mouse };
+  const MEDIA_FEATURES = {
+    colorScheme: 'prefers-color-scheme',
+    reducedMotion: 'prefers-reduced-motion',
+    forcedColors: 'forced-colors',
+  };
+  const media = {};
+  const setMedia = (settings) => {
+    Object.assign(media, settings);
+    return send('Emulation.setEmulatedMedia', {
+      features: Object.entries(media).map(([name, value]) => ({ name: MEDIA_FEATURES[name], value })),
+    });
+  };
+
+  const addScript = async (source) => (await send('Page.addScriptToEvaluateOnNewDocument', { source })).identifier;
+  const removeScript = (id) => send('Page.removeScriptToEvaluateOnNewDocument', { identifier: id });
+  const clearSiteData = async (origin) => {
+    await send('Storage.clearDataForOrigin', { origin, storageTypes: 'all' });
+  };
+
+  // A person's two clicks are apart, and the first may redraw what is under the pointer.
+  const doubleClick = async (x, y) => {
+    for (const clickCount of [1, 2]) {
+      await mouse(x, y, { event: 'mousePressed', extra: { button: 'left', buttons: 1, clickCount } });
+      await mouse(x, y, { event: 'mouseReleased', extra: { button: 'left', clickCount } });
+      if (clickCount === 1) await sleep(80);
+    }
+  };
+
+  return {
+    send,
+    evaluate,
+    errors,
+    close,
+    navigate,
+    reload,
+    screenshot,
+    setViewport,
+    wheel,
+    press,
+    mouse,
+    doubleClick,
+    setMedia,
+    mediaRestarts: false,
+    addScript,
+    removeScript,
+    clearSiteData,
+  };
 }
 
 const KEY_CODES = {
@@ -244,6 +295,9 @@ export const focusPageStart = (browser) =>
  * `buttons` and `clickCount`.
  */
 export const mouse = (browser, x, y, type) => browser.mouse(x, y, type);
+
+/** Two quick left clicks at a place in the page. */
+export const doubleClick = (browser, x, y) => browser.doubleClick(x, y);
 
 /**
  * Stands in for the browser's file dialog, which a script cannot operate: `showOpenFilePicker` gives a

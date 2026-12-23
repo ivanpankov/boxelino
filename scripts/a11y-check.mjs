@@ -1,8 +1,17 @@
-// `npm run check:a11y`: checks the built app in headless Chromium for what unit tests, which have no
-// DOM, cannot see. Run `npm run build` first, and for the user guide's section also in guide/. It
-// exits 1 when a check fails. Set CHROME_PATH to use another Chromium.
+// `npm run check:a11y`: checks the built app in headless Chromium (or Firefox) for what unit tests,
+// which have no DOM, cannot see. Run `npm run build` first, and for the user guide's section also in
+// guide/. It exits 1 when a check fails. Set CHROME_PATH to use another Chromium, FIREFOX_PATH to use
+// another Firefox (else the installed one, else Playwright's cached one).
+//
+// On Firefox (`--browser=firefox`, driven over WebDriver BiDi) the sections that need the accessibility
+// tree or touch emulation are Chromium-only: names, roles, submenu, toolbar, modifierbar, keypad,
+// contextmenu and sheet. Each is printed as SKIPPED with the missing capability and counted in the
+// summary, never passed; `--list` shows the browsers that run each section. The sections that run
+// leave out their accessible-name checks on Firefox. Reduced motion and forced colours start a new
+// Firefox for each setting, since BiDi cannot emulate media.
 //
 //   npm run check:a11y                       every section
+//   npm run check:a11y -- --browser=firefox  the sections Firefox can run, the rest skipped
 //   npm run check:a11y -- toolbar keyboard   only the sections whose id or title has one of these words
 //   npm run check:a11y -- --theme=dark       every section in the dark theme only
 //   npm run check:a11y -- --all-themes       every section in both themes, not only those that look at colours
@@ -21,7 +30,7 @@ import { sheetChecks } from './a11y-sheet.mjs';
 import { submenuChecks } from './a11y-submenu.mjs';
 import { toolbarChecks } from './a11y-toolbar.mjs';
 import { updateChecks } from './a11y-updates.mjs';
-import { browsersFor, launch } from './a11y-browser.mjs';
+import { browserTitle, browsersFor, describe, launch, missing } from './a11y-browser.mjs';
 import { focusPageStart, press, serve, settle, waitFor } from './a11y-cdp.mjs';
 
 const FIXTURE = readFileSync(new URL('./a11y-fixture.json', import.meta.url), 'utf8');
@@ -314,15 +323,13 @@ const SECTIONS = [
   {
     id: 'motion',
     title: 'Reduced motion',
-    needs: ['emulateMedia'],
-    run: ({ browser, check }) => motionChecks({ browser, check }),
+    run: ({ browser, check, setMedia }) => motionChecks({ browser, check, setMedia, live: !browser.mediaRestarts }),
   },
   {
     id: 'forced-colours',
     title: 'Forced colours',
-    needs: ['emulateMedia'],
     bothThemes: true,
-    run: ({ browser, check, theme }) => forcedColorChecks({ browser, check, theme }),
+    run: ({ browser, check, setMedia, theme }) => forcedColorChecks({ browser, check, setMedia, theme }),
   },
   {
     id: 'ui-scale',
@@ -335,7 +342,6 @@ const SECTIONS = [
   {
     id: 'updates',
     title: 'Updating the app',
-    needs: ['scriptOnNewDocument'],
     bothThemes: true,
     ownSite: true,
     viewport: { width: 1280, height: 800 },
@@ -347,10 +353,10 @@ const SECTIONS = [
   {
     id: 'guide',
     title: 'User guide',
-    needs: ['axTree', 'emulateMedia'],
     bothThemes: true,
     ownSite: true,
-    run: ({ browser, check, checkNames, theme }) => guideChecks({ browser, check, checkNames, theme }),
+    run: ({ browser, check, checkNames, setMedia, theme }) =>
+      guideChecks({ browser, check, checkNames, setMedia, theme }),
   },
 ];
 
@@ -394,8 +400,20 @@ if (!chosen.length) {
 
 const server = await serve();
 
-/** Runs a section in a fresh browser and returns its report and failure count. */
+/** The line that says a section was not run: a skip is never to be read as a pass. */
+const skipLine = (what, lacks) =>
+  `SKIPPED (${what}): needs ${lacks.map(describe).join(' and ')}, which ${browserTitle} does not provide here`;
+
+/** Runs a section in a fresh browser and returns its report and its failure and skip counts. */
 async function runSection(section, theme) {
+  const lacks = missing(section.needs);
+  if (lacks.length)
+    return {
+      text: `\n== ${section.title}, ${theme} theme\n${skipLine(section.title, lacks)}`,
+      failures: 0,
+      skipped: 1,
+      omitted: 0,
+    };
   const lines = [];
   let failures = 0;
   const log = (text) => lines.push(text);
@@ -403,25 +421,45 @@ async function runSection(section, theme) {
     if (!ok) failures++;
     log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `\n      ${detail.replaceAll('\n', '\n      ')}` : ''}`);
   };
+  /** Notes, once, a check left out for want of a capability: the report and the summary say so. */
+  const omissions = new Set();
+  const skip = (what, lacking) => {
+    if (omissions.has(lacking.join())) return;
+    omissions.add(lacking.join());
+    log(skipLine(what, lacking));
+  };
   const checkNames = async (browser, where) => {
+    const lacking = missing(['axTree']);
+    if (lacking.length) return skip('the names of interactive nodes', lacking);
     const found = await unnamed(browser);
     check(`${where}: every interactive node has a name`, !found.length, summarise(found));
   };
   const started = Date.now();
-  const browser = await launch();
+  let browser;
+  /** Changes what the page sees of the system's settings; a browser that starts again with them gets the app opened again. */
+  const setMedia = async (settings) => {
+    await browser.setMedia(settings);
+    if (browser.mediaRestarts && !section.ownSite) await openApp(browser, server.url, { 'boxelino.theme': theme });
+  };
   try {
+    browser = await launch();
     // An exact page size: a headless window's own size includes its frame.
     if (section.viewport) await browser.setViewport(section.viewport);
     if (!section.ownSite) await openApp(browser, server.url, { 'boxelino.theme': theme });
-    await section.run({ browser, check, checkNames, log, theme, serverUrl: server.url });
+    await section.run({ browser, check, checkNames, log, setMedia, theme, serverUrl: server.url });
     check(`${section.title} (${theme}): no page errors`, !browser.errors.length, browser.errors.join('\n'));
   } catch (error) {
     check(`${section.title} (${theme}): the checks ran to the end`, false, error.stack ?? String(error));
   } finally {
-    await browser.close();
+    await browser?.close();
   }
   const seconds = ((Date.now() - started) / 1000).toFixed(1);
-  return { text: `\n== ${section.title}, ${theme} theme (${seconds} s)\n${lines.join('\n')}`, failures };
+  return {
+    text: `\n== ${section.title}, ${theme} theme (${seconds} s)\n${lines.join('\n')}`,
+    failures,
+    skipped: 0,
+    omitted: omissions.size,
+  };
 }
 
 const runs = chosen.flatMap((section) => themesOf(section).map((theme) => ({ section, theme })));
@@ -447,10 +485,16 @@ try {
   await server.close();
 }
 const failures = results.reduce((sum, r) => sum + r.failures, 0);
+const skipped = results.reduce((sum, r) => sum + r.skipped, 0);
+const omitted = results.reduce((sum, r) => sum + r.omitted, 0);
 const seconds = ((Date.now() - started) / 1000).toFixed(0);
+const ran = runs.length - skipped;
+const counted = `${ran} section${ran === 1 ? '' : 's'} run${skipped ? `, ${skipped} skipped` : ''}${omitted ? `, ${omitted} with checks left out` : ''}, ${seconds} s`;
 console.log(
   failures
-    ? `\n${failures} check(s) failed (${runs.length} section${runs.length === 1 ? '' : 's'}, ${seconds} s).`
-    : `\nAll checks passed (${runs.length} section${runs.length === 1 ? '' : 's'}, ${seconds} s).`,
+    ? `\n${failures} check(s) failed (${counted}).`
+    : ran
+      ? `\nAll checks passed (${counted}).`
+      : `\nNo check ran (${counted}).`,
 );
 process.exit(failures ? 1 : 0);

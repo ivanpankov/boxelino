@@ -1,5 +1,5 @@
 // The keyboard checks of `npm run check:a11y`: real key presses in the built app.
-import { focusPageStart, mouse, press, settle, sleep, standInImagePicker, waitFor } from './a11y-cdp.mjs';
+import { doubleClick, focusPageStart, mouse, press, settle, standInImagePicker, steady, waitFor } from './a11y-cdp.mjs';
 
 /** What has the focus, as the checks read it. */
 const AT = `(() => {
@@ -22,10 +22,13 @@ export async function keyboardChecks({ browser, check }) {
   const at = () => evaluate(AT);
   const describe = (a) => `${a.role || a.tag} "${a.name}"`;
 
-  /** Presses Tab until what has the focus passes `want`. */
-  const tabTo = async (want, what) => {
+  /**
+   * Presses Tab (Shift+Tab with `back`) until what has the focus passes `want`. A Tab that leaves the page for the
+   * browser's own controls loses a headless Firefox the page's focus for good, so go back where it is nearer.
+   */
+  const tabTo = async (want, what, { back = false } = {}) => {
     for (let i = 0; i < 250; i++) {
-      await press(browser, 'Tab');
+      await press(browser, 'Tab', { shift: back });
       const a = await at();
       if (want(a)) return a;
     }
@@ -368,6 +371,8 @@ export async function keyboardChecks({ browser, check }) {
 
   // Enter on the current tab deselects it: the view stays, and the buttons for the current scene go away.
   await evaluate(`document.querySelector('.scene-tab.active').focus()`);
+  // The view may still be on its way to the scene shown a moment ago.
+  await steady(browser, `document.querySelector('.vc-cube').style.transform`);
   const viewBeforeDeselect = await cube();
   const activeTitle = await evaluate(`document.querySelector('.scene-tab.active').title`);
   await press(browser, 'Enter');
@@ -380,7 +385,7 @@ export async function keyboardChecks({ browser, check }) {
       afterDeselect.selected === 'false' &&
       (await cube()) === viewBeforeDeselect &&
       (await evaluate(`!document.querySelector('.scene-tabs [aria-label="Update scene"]')`)),
-    `${activeTitle} → ${describe(afterDeselect)}`,
+    `${activeTitle} → ${describe(afterDeselect)} selected=${afterDeselect.selected}; view ${(await cube()) === viewBeforeDeselect ? 'kept' : `changed: ${viewBeforeDeselect} → ${await cube()}`}; Update scene ${(await evaluate(`!document.querySelector('.scene-tabs [aria-label="Update scene"]')`)) ? 'gone' : 'still there'}`,
   );
 
   // ------------------------------------------------ materials
@@ -498,10 +503,14 @@ export async function keyboardChecks({ browser, check }) {
         const e = document.activeElement;
         return e?.closest('dialog.import-dialog') ? e.labels?.[0]?.textContent.trim() || e.getAttribute('aria-label') || e.textContent.trim() : 'outside';
       })()`);
-    /** Presses Tab until the dialog's control `name` has the focus; the browser's own controls may come between. */
+    /**
+     * Presses Tab until the dialog's control `name` has the focus; the browser's own controls may come between.
+     * Shift+Tab goes back from Import, which stays in the dialog: a headless Firefox that Tab has taken out of
+     * the page does not give it its focus back, so Space on a checkbox would do nothing there.
+     */
     const tabToControl = async (name) => {
       for (let i = 0; i < 10; i++) {
-        await press(browser, 'Tab');
+        await press(browser, 'Tab', { shift: true });
         if ((await inDialog()) === name) return;
       }
       throw new Error(`Tab never reached ${name} in the Import Image dialog`);
@@ -701,20 +710,32 @@ export async function keyboardChecks({ browser, check }) {
       await fromStart();
       const properties = await tabTo((x) => x.tag === 'BUTTON' && x.name === 'Properties', 'the Properties button');
       if (properties.expanded !== 'true') await press(browser, 'Enter');
-      const field = await tabTo((x) => x.tag === 'INPUT' && x.name === 'Group' && x.panel === 'Materials', 'the Group field');
+      const field = await tabTo(
+        (x) => x.tag === 'INPUT' && x.name === 'Group' && x.panel === 'Materials',
+        'the Group field',
+      );
       const shown = await evaluate('document.activeElement.value');
       await press(browser, 'a', { ctrl: true });
       for (const key of own) await press(browser, key);
       await press(browser, 'Tab');
-      await waitFor(browser, `document.querySelector('[list="material-group-suggestions"]')?.value === '${own}'`, { timeout: 3000 });
+      await waitFor(browser, `document.querySelector('[list="material-group-suggestions"]')?.value === '${own}'`, {
+        timeout: 3000,
+      });
       const kept = await evaluate(`document.querySelector('[list="material-group-suggestions"]')?.value`);
-      const button = await tabTo((x) => x.tag === 'BUTTON' && x.name === 'Save to Textures', 'the Save to Textures button');
+      const button = await tabTo(
+        (x) => x.tag === 'BUTTON' && x.name === 'Save to Textures',
+        'the Save to Textures button',
+      );
       await press(browser, 'Enter');
       // The list has a texture of that name already, so it asks; Keep both has the focus, and Enter keeps both.
       await waitFor(browser, questionOpen, { timeout: 5000 });
       const asked = await evaluate(`document.activeElement?.textContent.trim()`);
       await press(browser, 'Enter');
-      await waitFor(browser, `${savedCount} === ${count}`, { timeout: 5000, required: true, what: 'the copy in the list' });
+      await waitFor(browser, `${savedCount} === ${count}`, {
+        timeout: 5000,
+        required: true,
+        what: 'the copy in the list',
+      });
       await waitFor(browser, `document.activeElement?.dataset?.focusKey === 'save texture'`, { timeout: 5000 });
       return { field, shown, kept, button, asked, after: await at() };
     };
@@ -722,14 +743,20 @@ export async function keyboardChecks({ browser, check }) {
     const oak = await chooseWith(0);
     const first = await saveInGroup(1);
     check(
-      'Group: Tab reaches the Group field after the properties, it shows the texture\'s group, typing another and leaving it keeps that; Save to Textures asks about the name Oak, Enter on Keep both saves a copy in the new group, and the focus is back on the button',
+      "Group: Tab reaches the Group field after the properties, it shows the texture's group, typing another and leaving it keeps that; Save to Textures asks about the name Oak, Enter on Keep both saves a copy in the new group, and the focus is back on the button",
       oak.name === 'Oak, Wood' &&
         first.shown === 'Wood' &&
         first.kept === own &&
         first.asked === 'Keep both' &&
         first.after.name === 'Save to Textures' &&
         (await evaluate(total)) === before + 1,
-      JSON.stringify({ oak: oak.name, shown: first.shown, kept: first.kept, after: first.after.name, count: await evaluate(total) }),
+      JSON.stringify({
+        oak: oak.name,
+        shown: first.shown,
+        kept: first.kept,
+        after: first.after.name,
+        count: await evaluate(total),
+      }),
     );
 
     // The copy is in the grid, which is one Tab stop. A group of its own is listed after the known groups and
@@ -739,7 +766,9 @@ export async function keyboardChecks({ browser, check }) {
     const last = await at();
     await press(browser, 'ArrowLeft');
     const previous = await at();
-    const listed = await evaluate(`[...document.querySelectorAll('.texture-swatch')].map((e) => e.getAttribute('aria-label'))`);
+    const listed = await evaluate(
+      `[...document.querySelectorAll('.texture-swatch')].map((e) => e.getAttribute('aria-label'))`,
+    );
     // A second one, from Pine.
     await press(browser, 'Home');
     await press(browser, 'ArrowRight');
@@ -761,7 +790,9 @@ export async function keyboardChecks({ browser, check }) {
     await tabTo((x) => x.tag === 'SELECT' && x.panel === 'Materials', 'the group filter');
     for (let n = 0; n < 8; n++) await press(browser, 'ArrowDown'); // All, then the seven known groups, then own
     await waitFor(browser, `${total} === 2`, { timeout: 3000 });
-    const names = await evaluate(`[...document.querySelectorAll('.texture-swatch')].map((e) => e.getAttribute('aria-label')).join()`);
+    const names = await evaluate(
+      `[...document.querySelectorAll('.texture-swatch')].map((e) => e.getAttribute('aria-label')).join()`,
+    );
     await press(browser, 'Home'); // back to All
     await waitFor(browser, `${total} === ${before + 2}`, { timeout: 3000 });
     check(
@@ -771,7 +802,9 @@ export async function keyboardChecks({ browser, check }) {
     );
 
     // Remove Textures…: Esc leaves everything and returns the focus.
-    await tabTo((x) => x.tag === 'BUTTON' && x.name === 'Remove Textures', 'the Remove Textures button');
+    await tabTo((x) => x.tag === 'BUTTON' && x.name === 'Remove Textures', 'the Remove Textures button', {
+      back: true,
+    });
     await press(browser, 'Enter');
     await waitFor(browser, checklistOpen, { timeout: 5000 });
     const opened = await inChecklist();
@@ -870,7 +903,9 @@ export async function keyboardChecks({ browser, check }) {
     await waitFor(browser, `${getOpen} && document.querySelectorAll('.pack-option').length === 2`, { timeout: 5000 });
     const onPack = await inGet();
     const stops = await evaluate(`document.querySelectorAll('.pack-option[tabindex="0"]').length`);
-    const live = await evaluate(`document.querySelector('dialog.get-dialog [role="status"]').getAttribute('aria-live') ?? 'implicit'`);
+    const live = await evaluate(
+      `document.querySelector('dialog.get-dialog [role="status"]').getAttribute('aria-live') ?? 'implicit'`,
+    );
     await press(browser, 'ArrowDown');
     const second = await inGet();
     await press(browser, 'Escape');
@@ -888,14 +923,22 @@ export async function keyboardChecks({ browser, check }) {
     // Offline: the dialog says so, the focus is on Try again, and Enter on it asks again.
     await evaluate(`window.__packMode = 'offline'`);
     await press(browser, 'Enter');
-    await waitFor(browser, `${getOpen} && /could not be reached/.test(document.querySelector('dialog.get-dialog [role="status"]').textContent)`, { timeout: 5000 });
+    await waitFor(
+      browser,
+      `${getOpen} && /could not be reached/.test(document.querySelector('dialog.get-dialog [role="status"]').textContent)`,
+      { timeout: 5000 },
+    );
     const offline = { status: await status(), focus: await inGet() };
     await evaluate(`window.__packMode = 'online'`);
     await press(browser, 'Enter'); // Try again
     await waitFor(browser, `document.querySelectorAll('.pack-option').length === 2`, { timeout: 5000 });
     // A pack that is not a pack: the dialog says it is damaged and offers Try again.
     await press(browser, 'Enter');
-    await waitFor(browser, `/damaged|not a Boxelino|could not be read/i.test(document.querySelector('dialog.get-dialog [role="status"]').textContent)`, { timeout: 5000 });
+    await waitFor(
+      browser,
+      `/damaged|not a Boxelino|could not be read/i.test(document.querySelector('dialog.get-dialog [role="status"]').textContent)`,
+      { timeout: 5000 },
+    );
     const damaged = { status: await status(), focus: await inGet() };
     await press(browser, 'Escape');
     await waitFor(browser, getGone, { timeout: 5000 });
@@ -945,13 +988,9 @@ export async function mouseChecks({ browser, check }) {
     const { x, y } = await middle(expression);
     await mouse(browser, x, y);
   };
-  const doubleClick = async (expression) => {
+  const doubleClickOn = async (expression) => {
     const { x, y } = await middle(expression);
-    for (const clickCount of [1, 2]) {
-      await mouse(browser, x, y, { event: 'mousePressed', extra: { button: 'left', buttons: 1, clickCount } });
-      await mouse(browser, x, y, { event: 'mouseReleased', extra: { button: 'left', clickCount } });
-      await sleep(80); // a person's two clicks are apart, and the first may redraw what is under the pointer
-    }
+    await doubleClick(browser, x, y);
     await settle(browser);
   };
   const title = (name) => `[...document.querySelectorAll('.menu-title')].find((t) => t.textContent === '${name}')`;
@@ -996,7 +1035,7 @@ export async function mouseChecks({ browser, check }) {
   const propertiesButton = `document.querySelector('.panel-disclosure[aria-label="Properties"]')`;
   if (await evaluate(`${propertiesButton}.getAttribute('aria-expanded') === 'true'`)) await click(propertiesButton);
   await waitFor(browser, `!document.querySelector('.material-editor')`, { timeout: 2000 });
-  await doubleClick(`document.querySelectorAll('.swatch')[2]`);
+  await doubleClickOn(`document.querySelectorAll('.swatch')[2]`);
   await waitFor(browser, `!!document.querySelector('.material-editor input[type=text]')?.value`, { timeout: 2000 });
   const editor = await evaluate(`document.querySelector('.material-editor input[type=text]')?.value ?? ''`);
   const third = await evaluate(`document.querySelectorAll('.swatch')[2].getAttribute('aria-label')`);
@@ -1007,9 +1046,9 @@ export async function mouseChecks({ browser, check }) {
     `${editor} (swatch ${third}), expanded=${expanded}`,
   );
 
-  await doubleClick(`document.querySelector('.outline-row[aria-label="House"] .outline-name')`);
+  await doubleClickOn(`document.querySelector('.outline-row[aria-label="House"] .outline-name')`);
   await waitFor(browser, `document.querySelector('.outline-row.active')?.getAttribute('aria-label') === 'House'`, {
-    timeout: 2000,
+    timeout: 5000,
   });
   const editing = await evaluate(`document.querySelector('.outline-row.active')?.getAttribute('aria-label')`);
   check(

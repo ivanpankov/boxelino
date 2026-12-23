@@ -112,28 +112,33 @@ const calls = (browser) => browser.evaluate(`window.__fake.calls.join(',')`);
  * Runs the updating checks. `serverUrl` is where the built app is served; `shot(name)` is called at
  * each step worth a picture (a script that looks at them passes one), and by default does nothing.
  */
-export async function updateChecks({ browser, check, checkNames, serverUrl, theme, scale = 100, fitOnly = false, shot = async () => {} }) {
+export async function updateChecks({
+  browser,
+  check,
+  checkNames,
+  serverUrl,
+  theme,
+  scale = 100,
+  fitOnly = false,
+  shot = async () => {},
+}) {
   let script = null;
   const origin = new URL(serverUrl).origin;
 
   /** A fresh app with the scripted shell (or none), its storage empty apart from `seed`. */
   async function start({ shell = true, supported = true, seed = {}, found = { result: 'newest' } } = {}) {
-    if (script) await browser.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: script });
+    if (script) await browser.removeScript(script);
     script = null;
-    await browser.send('Storage.clearDataForOrigin', { origin, storageTypes: 'all' });
+    await browser.clearSiteData(origin);
     if (shell) {
-      script = (
-        await browser.send('Page.addScriptToEvaluateOnNewDocument', {
-          // Metres, which the typed sizes of the unsaved-work step are in.
-          source: fakeShell({ supported, theme, scale, seed: { 'boxelino.units': '{"unit":"m"}', ...seed }, found }),
-        })
-      ).identifier;
+      // Metres, which the typed sizes of the unsaved-work step are in.
+      script = await browser.addScript(
+        fakeShell({ supported, theme, scale, seed: { 'boxelino.units': '{"unit":"m"}', ...seed }, found }),
+      );
     } else {
-      script = (
-        await browser.send('Page.addScriptToEvaluateOnNewDocument', {
-          source: `localStorage.setItem('boxelino.theme', ${JSON.stringify(theme)}); localStorage.setItem('boxelino.uiScale', '${scale}');`,
-        })
-      ).identifier;
+      script = await browser.addScript(
+        `localStorage.setItem('boxelino.theme', ${JSON.stringify(theme)}); localStorage.setItem('boxelino.uiScale', '${scale}');`,
+      );
     }
     await browser.navigate(serverUrl);
     await waitFor(
@@ -153,14 +158,15 @@ export async function updateChecks({ browser, check, checkNames, serverUrl, them
   /**
    * Presses Tab `n` times and returns the names of what in the open modal dialog got the focus. The
    * browser may take the focus out of the page for a press at the end of the dialog; the dialog is
-   * modal, so the page behind it cannot be reached otherwise.
+   * modal, so the page behind it cannot be reached otherwise. Firefox also stops on the dialog itself, which
+   * is not one of its controls.
    */
   async function tabbedTo(n) {
     const reached = new Set();
     for (let i = 0; i < n; i++) {
       await press(browser, 'Tab');
       const name = await browser.evaluate(
-        `(() => { const el = document.activeElement; return el?.closest('dialog[open]:not(.update-progress)') ? el.textContent.trim() : null; })()`,
+        `(() => { const el = document.activeElement; return el?.closest('dialog[open]:not(.update-progress)') && !el.matches('dialog') ? el.textContent.trim() : null; })()`,
       );
       if (name) reached.add(name);
     }
@@ -187,7 +193,10 @@ export async function updateChecks({ browser, check, checkNames, serverUrl, them
     await shot(`offer-${scale}`);
     check(`At ${scale} % the offer fits in the window`, await browser.evaluate(fits()));
     await clickButton(browser, 'Download');
-    await waitFor(browser, `!!window.__fake.finish && !!document.querySelector('.update-progress[open]')`, { required: true, what: 'a download' });
+    await waitFor(browser, `!!window.__fake.finish && !!document.querySelector('.update-progress[open]')`, {
+      required: true,
+      what: 'a download',
+    });
     await browser.evaluate(`window.__fake.emit({ percent: 42, transferred: 50000000, total: 120000000 })`);
     await settle(browser, 4);
     await shot(`progress-${scale}`);
@@ -237,7 +246,10 @@ export async function updateChecks({ browser, check, checkNames, serverUrl, them
   // ------------------------------------------------ the Preferences option
   await start();
   await clickNative(browser, 'Edit', 'Preferences…');
-  await waitFor(browser, `!!document.querySelector('#pref-checkUpdates')`, { required: true, what: 'the Updates section' });
+  await waitFor(browser, `!!document.querySelector('#pref-checkUpdates')`, {
+    required: true,
+    what: 'the Updates section',
+  });
   await settle(browser, 4);
   await shot('preferences');
   const option = await browser.evaluate(`(() => {
@@ -254,9 +266,15 @@ export async function updateChecks({ browser, check, checkNames, serverUrl, them
   await clickButton(browser, 'OK');
   await waitFor(browser, `!document.querySelector('dialog[open]')`, { required: true, what: 'Preferences to close' });
   await browser.reload();
-  await waitFor(browser, `${NATIVE_MENU('Help')}?.includes('Check for Updates…')`, { required: true, what: 'the app again' });
+  await waitFor(browser, `${NATIVE_MENU('Help')}?.includes('Check for Updates…')`, {
+    required: true,
+    what: 'the app again',
+  });
   await clickNative(browser, 'Edit', 'Preferences…');
-  await waitFor(browser, `!!document.querySelector('#pref-checkUpdates')`, { required: true, what: 'the Updates section' });
+  await waitFor(browser, `!!document.querySelector('#pref-checkUpdates')`, {
+    required: true,
+    what: 'the Updates section',
+  });
   check(
     'the option is remembered after a restart',
     await browser.evaluate(`document.querySelector('#pref-checkUpdates').checked`),
@@ -307,7 +325,9 @@ export async function updateChecks({ browser, check, checkNames, serverUrl, them
   })()`);
   check(
     'The offer names the new version and the installed one, and has Download and Not now',
-    offered.text.includes('1.3.0') && offered.text.includes(`You have ${VERSION}`) && offered.buttons.join() === 'Not now,Download',
+    offered.text.includes('1.3.0') &&
+      offered.text.includes(`You have ${VERSION}`) &&
+      offered.buttons.join() === 'Not now,Download',
     JSON.stringify(offered),
   );
   check(
@@ -333,7 +353,10 @@ export async function updateChecks({ browser, check, checkNames, serverUrl, them
   // ------------------------------------------------ download, progress, cancel
   await offer();
   await clickButton(browser, 'Download');
-  await waitFor(browser, `!!document.querySelector('.update-progress[open]')`, { required: true, what: 'the progress box' });
+  await waitFor(browser, `!!document.querySelector('.update-progress[open]')`, {
+    required: true,
+    what: 'the progress box',
+  });
   await settle(browser, 4);
   await shot('progress');
   const box = await browser.evaluate(`(() => {
@@ -395,22 +418,31 @@ export async function updateChecks({ browser, check, checkNames, serverUrl, them
   // ------------------------------------------------ a download that fails, then works
   await offer();
   await clickButton(browser, 'Download');
-  await waitFor(browser, `!!window.__fake.finish && !!document.querySelector('.update-progress[open]')`, { required: true, what: 'a download' });
+  await waitFor(browser, `!!window.__fake.finish && !!document.querySelector('.update-progress[open]')`, {
+    required: true,
+    what: 'a download',
+  });
   await browser.evaluate(`window.__fake.finish({ result: 'checksum' })`);
   await waitFor(browser, hasDialog('could not be installed'), { required: true, what: 'the checksum message' });
   await settle(browser, 4);
   await shot('checksum');
   check(
     'A download that does not match its checksum says it could not be installed, and offers Try again',
-    (await browser.evaluate(`[...document.querySelectorAll('dialog[open] button')].map((b) => b.textContent).join()`)) === 'Close,Try again',
+    (await browser.evaluate(
+      `[...document.querySelectorAll('dialog[open] button')].map((b) => b.textContent).join()`,
+    )) === 'Close,Try again',
   );
   await checkNames(browser, 'The checksum message');
   const downloadsBefore = (await calls(browser)).split(',').filter((c) => c === 'download').length;
   await clickButton(browser, 'Try again');
-  await waitFor(browser, `document.querySelector('.update-progress[open]') && window.__fake.calls.filter((c) => c === 'download').length === ${downloadsBefore + 1}`, {
-    required: true,
-    what: 'the second download',
-  });
+  await waitFor(
+    browser,
+    `document.querySelector('.update-progress[open]') && window.__fake.calls.filter((c) => c === 'download').length === ${downloadsBefore + 1}`,
+    {
+      required: true,
+      what: 'the second download',
+    },
+  );
   await browser.evaluate(`window.__fake.finish({ result: 'failed' })`);
   await waitFor(browser, hasDialog('could not be downloaded'), { required: true, what: 'the failed-download message' });
   await clickButton(browser, 'Close');
@@ -423,20 +455,29 @@ export async function updateChecks({ browser, check, checkNames, serverUrl, them
   // ------------------------------------------------ restart: later
   await offer();
   await clickButton(browser, 'Download');
-  await waitFor(browser, `!!window.__fake.finish && !!document.querySelector('.update-progress[open]')`, { required: true, what: 'a download' });
+  await waitFor(browser, `!!window.__fake.finish && !!document.querySelector('.update-progress[open]')`, {
+    required: true,
+    what: 'a download',
+  });
   await browser.evaluate(`window.__fake.finish({ result: 'done' })`);
   await waitFor(browser, hasDialog('has been downloaded'), { required: true, what: 'the restart question' });
   await settle(browser, 4);
   await shot('restart');
   check(
     'When the download is complete the person is asked: Restart now or Later',
-    (await browser.evaluate(`[...document.querySelectorAll('dialog[open] button')].map((b) => b.textContent).join()`)) === 'Later,Restart now',
+    (await browser.evaluate(
+      `[...document.querySelectorAll('dialog[open] button')].map((b) => b.textContent).join()`,
+    )) === 'Later,Restart now',
   );
   await checkNames(browser, 'The restart question');
   await press(browser, 'Escape');
   await waitFor(browser, `!document.querySelector('dialog[open]')`, { required: true, what: 'Esc to close it' });
   const later = await calls(browser);
-  check('Esc is Later: the update is set to install on quit, and the app is not restarted', later.endsWith('installOnQuit') && !later.includes('quitAndInstall'), later);
+  check(
+    'Esc is Later: the update is set to install on quit, and the app is not restarted',
+    later.endsWith('installOnQuit') && !later.includes('quitAndInstall'),
+    later,
+  );
 
   // ------------------------------------------------ restart now, with unsaved work
   const actions = await appActions(browser);
@@ -445,7 +486,10 @@ export async function updateChecks({ browser, check, checkNames, serverUrl, them
   await browser.evaluate(`window.__fake.calls.length = 0`);
   await offer();
   await clickButton(browser, 'Download');
-  await waitFor(browser, `!!window.__fake.finish && !!document.querySelector('.update-progress[open]')`, { required: true, what: 'a download' });
+  await waitFor(browser, `!!window.__fake.finish && !!document.querySelector('.update-progress[open]')`, {
+    required: true,
+    what: 'a download',
+  });
   await browser.evaluate(`window.__fake.finish({ result: 'done' })`);
   await waitFor(browser, hasDialog('has been downloaded'), { required: true, what: 'the restart question' });
   await clickButton(browser, 'Restart now');
@@ -454,8 +498,9 @@ export async function updateChecks({ browser, check, checkNames, serverUrl, them
   await shot('unsaved');
   check(
     'Restart now with unsaved work asks to save, discard or cancel first, and has not restarted',
-    (await browser.evaluate(`[...document.querySelectorAll('dialog[open] button')].map((b) => b.textContent).join()`)) === 'Save,Don\'t save,Cancel' &&
-      !(await calls(browser)).includes('quitAndInstall'),
+    (await browser.evaluate(
+      `[...document.querySelectorAll('dialog[open] button')].map((b) => b.textContent).join()`,
+    )) === "Save,Don't save,Cancel" && !(await calls(browser)).includes('quitAndInstall'),
     await calls(browser),
   );
   await clickButton(browser, 'Cancel');
@@ -470,7 +515,10 @@ export async function updateChecks({ browser, check, checkNames, serverUrl, them
   await browser.evaluate(`window.__fake.calls.length = 0`);
   await offer();
   await clickButton(browser, 'Download');
-  await waitFor(browser, `!!window.__fake.finish && !!document.querySelector('.update-progress[open]')`, { required: true, what: 'a download' });
+  await waitFor(browser, `!!window.__fake.finish && !!document.querySelector('.update-progress[open]')`, {
+    required: true,
+    what: 'a download',
+  });
   await browser.evaluate(`window.__fake.finish({ result: 'done' })`);
   await waitFor(browser, hasDialog('has been downloaded'), { required: true, what: 'the restart question' });
   await clickButton(browser, 'Restart now');
@@ -480,9 +528,16 @@ export async function updateChecks({ browser, check, checkNames, serverUrl, them
   check('Discarding at that question restarts into the new version', true);
 
   // ------------------------------------------------ start-up
-  await start({ seed: { 'boxelino.updates': '{"checkAtStart":true}' }, found: { result: 'available', version: '1.3.0' } });
+  await start({
+    seed: { 'boxelino.updates': '{"checkAtStart":true}' },
+    found: { result: 'available', version: '1.3.0' },
+  });
   const atStart = await waitFor(browser, hasDialog('1.3.0 is available'), { what: 'the offer at start-up' });
-  check('With the option on and a newer version, the offer appears at start-up, by itself', !!atStart, await calls(browser));
+  check(
+    'With the option on and a newer version, the offer appears at start-up, by itself',
+    !!atStart,
+    await calls(browser),
+  );
   check(
     'and only the check was made: nothing is downloaded before a yes',
     (await calls(browser)).replace('supported,', '') === 'check',

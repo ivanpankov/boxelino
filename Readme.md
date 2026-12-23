@@ -24,7 +24,11 @@ npm run build      # static build in dist/
 npm run check:a11y # accessibility checks on the built app and user guide in headless Chromium (run
                    # build first, here and in guide/);
                    # `-- toolbar` runs only matching sections, `-- --list` lists them, `--theme=dark`, `--jobs=N`;
-                   # CHROME_PATH picks the browser, else Playwright's cached Chromium; A11Y_SHOTS=<folder> keeps screenshots
+                   # `-- --browser=firefox` runs them in headless Firefox instead: the sections that need the
+                   # accessibility tree or touch (names, roles, submenu, toolbar, modifierbar, keypad, contextmenu,
+                   # sheet) are Chromium-only and print SKIPPED; `--list` shows which browser runs which;
+                   # CHROME_PATH / FIREFOX_PATH pick the browser, else the installed Firefox or Playwright's cache;
+                   # A11Y_SHOTS=<folder> keeps screenshots
 npm run guide:screenshots  # redraws the user guide's pictures in guide/images/ from the built app (run
                    # build first) in headless Chromium; `-- scale` draws only matching scenes; look at them before committing
 npm run bench      # benchmark at 10k, 100k and 500k faces (`-- --max 100000 --check` as in CI)

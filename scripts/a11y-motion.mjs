@@ -1,11 +1,5 @@
-// The reduced-motion and forced-colours checks of `npm run check:a11y`, with the operating system's
-// settings emulated.
+// The reduced-motion checks of `npm run check:a11y`, with the operating system's setting changed.
 import { focusPageStart, mouse, press, settle, steady, waitFor } from './a11y-cdp.mjs';
-
-export const emulate = (browser, features) =>
-  browser.send('Emulation.setEmulatedMedia', {
-    features: Object.entries(features).map(([name, value]) => ({ name, value })),
-  });
 
 const CUBE_TURN = `document.querySelector('.vc-cube').style.transform`;
 
@@ -34,7 +28,11 @@ async function cornerFrames(browser) {
   return browser.evaluate(`(() => { window.__watch.disconnect(); return [...new Set(window.__frames)].length; })()`);
 }
 
-export async function motionChecks({ browser, check }) {
+/**
+ * `setMedia(settings)` changes the setting and leaves the app open again. A browser that can change it with the
+ * page open (`live`) is also checked on that; one that starts again with it is not.
+ */
+export async function motionChecks({ browser, check, setMedia, live }) {
   const { evaluate } = browser;
   const rejectStyle = async () => {
     await focusPageStart(browser);
@@ -45,9 +43,24 @@ export async function motionChecks({ browser, check }) {
     await mouse(browser, canvas.x + canvas.width * 0.3, canvas.y + canvas.height * 0.85);
     for (const key of ['5', 'x']) await press(browser, key);
     const caret = await evaluate(`getComputedStyle(document.querySelector('.vcb-value'), '::after').animationName`);
+    // The mark lasts 600 ms, which a busy machine can use up before the next call reaches the page: record
+    // what it looks like the moment it is set.
+    await evaluate(`(() => {
+      const box = document.querySelector('.vcb');
+      window.__marked = { rejected: false };
+      const note = () => {
+        if (!box.classList.contains('rejected')) return;
+        const s = getComputedStyle(box);
+        window.__marked = { rejected: true, animation: s.animationName, border: s.borderTopColor };
+        watch.disconnect();
+      };
+      const watch = new MutationObserver(note);
+      watch.observe(box, { attributes: true, attributeFilter: ['class'] });
+      note();
+    })()`);
     await press(browser, 'Enter');
-    const marked = await evaluate(`(() => { const box = document.querySelector('.vcb'); const s = getComputedStyle(box);
-      return { rejected: box.classList.contains('rejected'), animation: s.animationName, border: s.borderTopColor }; })()`);
+    await waitFor(browser, `window.__marked.rejected`, { required: true, timeout: 2000, what: 'the rejected mark' });
+    const marked = await evaluate(`window.__marked`);
     // The mark goes after the app's own 600 ms.
     await waitFor(browser, `!document.querySelector('.vcb').classList.contains('rejected')`, { timeout: 2000 });
     const later = await evaluate(`document.querySelector('.vcb').classList.contains('rejected')`);
@@ -56,7 +69,7 @@ export async function motionChecks({ browser, check }) {
     return { caret, ...marked, later };
   };
 
-  await emulate(browser, { 'prefers-reduced-motion': 'reduce' });
+  await setMedia({ reducedMotion: 'reduce' });
   await settle(browser);
   const still = await cornerFrames(browser);
   check(
@@ -79,13 +92,13 @@ export async function motionChecks({ browser, check }) {
   );
 
   // The setting changes while Boxelino is open.
-  await emulate(browser, { 'prefers-reduced-motion': 'no-preference' });
+  await setMedia({ reducedMotion: 'no-preference' });
   await settle(browser);
   await evaluate(`document.querySelector('.vc-home').click()`);
   await steady(browser, CUBE_TURN);
   const moving = await cornerFrames(browser);
   check(
-    'Once it is turned off, the next view cube click animates again (Setting changes while open)',
+    `Once it is turned off, the next view cube click animates again${live ? ' (Setting changes while open)' : ''}`,
     moving > 3,
     `${moving} different views drawn`,
   );

@@ -2,12 +2,16 @@
 // BiDi with Node's built-in WebSocket, behind the same browser interface as the Chromium driver in
 // a11y-cdp.mjs. Written against Firefox 162, using only commands of BiDi's stable set.
 //
-// Firefox offers no accessibility tree, touch or media emulation, or script-on-new-document over BiDi
-// (see `CAPABILITIES` in a11y-browser.mjs), so `send` is absent and what needs it is Chromium-only.
+// Firefox offers no accessibility tree or touch emulation over BiDi (see `CAPABILITIES` in a11y-browser.mjs),
+// so `send` is absent and what needs it is Chromium-only. It has no media emulation either, but reads the
+// operating system's settings from its profile: `setMedia` starts a fresh Firefox with them, so the page is
+// gone and the caller opens it again. Nor can it clear an origin's storage, which `clearSiteData` does from a
+// page of that origin.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
+import { waitFor } from './a11y-cdp.mjs';
 
 /** Firefox's own start-up noise and the software drawing the 3D view needs where there is no graphics card. */
 const PREFERENCES = {
@@ -25,8 +29,13 @@ const PREFERENCES = {
 };
 
 /** The profile's `user.js`: what the page sees as the operating system's settings is set here. */
-const profilePreferences = ({ reducedMotion }) =>
-  Object.entries({ ...PREFERENCES, ...(reducedMotion && { 'ui.prefersReducedMotion': 1 }) })
+const profilePreferences = ({ reducedMotion, colorScheme, forcedColors }) =>
+  Object.entries({
+    ...PREFERENCES,
+    ...(reducedMotion === 'reduce' && { 'ui.prefersReducedMotion': 1 }),
+    ...(colorScheme && { 'ui.systemUsesDarkTheme': colorScheme === 'dark' ? 1 : 0 }),
+    ...(forcedColors === 'active' && { 'browser.display.document_color_use': 2 }),
+  })
     .map(([name, value]) => `user_pref(${JSON.stringify(name)}, ${JSON.stringify(value)});`)
     .join('\n');
 
@@ -126,10 +135,14 @@ function fromRemote(remote) {
   }
 }
 
-/** A fresh Firefox with one blank page. It draws in software, and with `reducedMotion` asks for less of it. */
-export async function launch({ width = 1400, height = 1300, reducedMotion = false } = {}) {
+/**
+ * A fresh Firefox with one blank page. It draws in software. `media` is what the page sees of the operating
+ * system's settings (`colorScheme`, `reducedMotion`, `forcedColors`, as `setMedia` takes them); `errors`
+ * collects the page's errors.
+ */
+async function start({ width, height, media, errors }) {
   const profile = mkdtempSync(join(tmpdir(), 'boxelino-a11y-ff-'));
-  writeFileSync(join(profile, 'user.js'), profilePreferences({ reducedMotion }));
+  writeFileSync(join(profile, 'user.js'), profilePreferences(media));
   const firefox = spawn(
     firefoxPath(),
     // Without --wait-for-browser the Windows launcher exits at once, while the real Firefox runs on.
@@ -196,7 +209,6 @@ export async function launch({ width = 1400, height = 1300, reducedMotion = fals
 
   let nextId = 0;
   const waiting = new Map();
-  const errors = [];
   const send = (method, params = {}) =>
     new Promise((resolve, reject) => {
       const id = ++nextId;
@@ -229,10 +241,26 @@ export async function launch({ width = 1400, height = 1300, reducedMotion = fals
   await send('session.subscribe', { events: ['log.entryAdded', 'browsingContext.userPromptOpened'] });
   // A headless Firefox gives its first page no focus (`document.hasFocus()` is false, and nothing matches
   // `:focus` or `:focus-visible`), but a page opened later and activated has it: use one in its place.
-  const first = (await send('browsingContext.getTree', {})).contexts[0].context;
-  const { context } = await send('browsingContext.create', { type: 'tab' });
-  await send('browsingContext.activate', { context });
-  await send('browsingContext.close', { context: first });
+  // Right after start-up Firefox can still replace its first page, and the one it named is gone by the time
+  // a tab is made from it: ask again (a wait for the process to settle, as the start-up waits are).
+  let context;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const first = (await send('browsingContext.getTree', {})).contexts[0].context;
+      ({ context } = await send('browsingContext.create', { type: 'tab', referenceContext: first }));
+      await send('browsingContext.activate', { context });
+      await send('browsingContext.close', { context: first });
+      break;
+    } catch (error) {
+      if (attempt === 20 || !/no such frame/.test(error.message)) {
+        firefox.kill();
+        await exited;
+        removeProfile();
+        throw error;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+  }
 
   /** The value of an expression in the page; a promise is awaited. */
   const evaluate = async (expression) => {
@@ -285,6 +313,47 @@ export async function launch({ width = 1400, height = 1300, reducedMotion = fals
     ]);
   };
 
+  // A script that runs before the page's own is a preload script, which BiDi wants as a function. Firefox
+  // runs it in every document, the blank ones of frames too, where the page's storage is not to be had.
+  const addScript = async (source) =>
+    (
+      await send('script.addPreloadScript', {
+        functionDeclaration: `() => {\nif (!location.protocol.startsWith('http')) return;\n${source}\n}`,
+      })
+    ).script;
+  const removeScript = (script) => send('script.removePreloadScript', { script });
+  // Storage is emptied from a page of the origin that is not the app: a file of its own, which holds nothing open.
+  const clearSiteData = async (origin) => {
+    await navigate(`${origin}/sw.js`);
+    await waitFor({ evaluate }, `location.origin === ${JSON.stringify(origin)} && document.readyState === 'complete'`, {
+      required: true,
+      what: 'the page of the origin to clear',
+    });
+    // One call each: all in one, the call has been seen not to come back.
+    for (const step of [
+      `localStorage.clear()`,
+      `sessionStorage.clear()`,
+      `(async () => { for (const { name } of await indexedDB.databases()) await new Promise((done) => { const q = indexedDB.deleteDatabase(name); q.onsuccess = q.onerror = q.onblocked = () => done(); }); })()`,
+      `(async () => { for (const key of await caches.keys()) await caches.delete(key); })()`,
+      `(async () => { for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); })()`,
+      `(async () => { const root = await navigator.storage.getDirectory(); for await (const name of root.keys()) await root.removeEntry(name, { recursive: true }); })()`,
+    ])
+      await evaluate(step);
+  };
+  // BiDi counts clicks itself: two in one call, a pause apart as a person's are, make a double click.
+  const doubleClick = (x, y) => {
+    const click = [
+      { type: 'pointerDown', button: 0 },
+      { type: 'pointerUp', button: 0 },
+    ];
+    return act({ type: 'pointer', id: 'mouse', parameters: { pointerType: 'mouse' } }, [
+      { type: 'pointerMove', x: Math.round(x), y: Math.round(y), origin: 'viewport' },
+      ...click,
+      { type: 'pause', duration: 80 },
+      ...click,
+    ]);
+  };
+
   const close = async () => {
     // Asked politely first, so Firefox writes nothing more into the profile; then ended.
     void send('browser.close').catch(() => {});
@@ -303,5 +372,56 @@ export async function launch({ width = 1400, height = 1300, reducedMotion = fals
   };
   // The page size exactly, as Chromium's window size gives: a window's own size includes its frame.
   await setViewport({ width, height });
-  return { evaluate, errors, close, navigate, reload, screenshot, setViewport, wheel, press, mouse };
+  return {
+    evaluate,
+    close,
+    navigate,
+    reload,
+    screenshot,
+    setViewport,
+    wheel,
+    press,
+    mouse,
+    doubleClick,
+    addScript,
+    removeScript,
+    clearSiteData,
+  };
+}
+
+/** A fresh Firefox with one blank page, which `setMedia` can have start again with other settings. */
+export async function launch({ width = 1400, height = 1300 } = {}) {
+  const errors = [];
+  let size = { width, height };
+  let media = {};
+  let current = await start({ ...size, media, errors });
+  const forward =
+    (name) =>
+    (...args) =>
+      current[name](...args);
+  return {
+    errors,
+    evaluate: forward('evaluate'),
+    navigate: forward('navigate'),
+    reload: forward('reload'),
+    screenshot: forward('screenshot'),
+    wheel: forward('wheel'),
+    press: forward('press'),
+    mouse: forward('mouse'),
+    doubleClick: forward('doubleClick'),
+    addScript: forward('addScript'),
+    removeScript: forward('removeScript'),
+    clearSiteData: forward('clearSiteData'),
+    mediaRestarts: true,
+    close: () => current.close(),
+    setViewport: (next) => {
+      size = next;
+      return current.setViewport(next);
+    },
+    setMedia: async (next) => {
+      media = { ...media, ...next };
+      await current.close();
+      current = await start({ ...size, media, errors });
+    },
+  };
 }
