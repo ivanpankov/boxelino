@@ -219,6 +219,7 @@ describe('Theme', () => {
     theme.set('light');
     expect(Object.fromEntries(attributes)).toEqual({ 'data-theme': 'light' });
     attributes.clear();
+    // oxlint-disable-next-line no-new -- constructing it is the action under test (it reads the stored choice).
     new Theme(platform.prefs, { root });
     expect(Object.fromEntries(attributes)).toEqual({ 'data-theme': 'light' });
     theme.set('system');

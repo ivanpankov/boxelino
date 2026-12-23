@@ -79,7 +79,7 @@ export async function appActions(
       const shown = await browser.evaluate(
         `[document.querySelector('.statusbar')?.innerText, document.querySelector('.panel')?.innerText].join('\\n')`,
       );
-      throw new Error(`${error.message}\n${shown}`);
+      throw new Error(`${error.message}\n${shown}`, { cause: error });
     }
   };
 

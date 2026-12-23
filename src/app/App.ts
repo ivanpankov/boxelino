@@ -354,6 +354,7 @@ export class App {
     );
     this.keymap.onChange(() => this.toolbar.refreshKeys());
     this.statusBar = new StatusBar(this.vcb);
+    // oxlint-disable-next-line no-new -- the Keypad attaches itself to the two elements; nothing refers to it later.
     new Keypad(this.vcb.element, this.statusBar.element, { key: (k) => this.handler.vcb(k) });
     this.viewBar = new ViewBar({
       undo: () => this.history.undo(),

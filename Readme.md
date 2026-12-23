@@ -18,7 +18,7 @@ npm install
 npm run dev        # http://localhost:5173
 npm test           # unit tests (kernel, shape tools, tools, inference, picking, camera, input, units)
 npm run typecheck
-npm run lint        # oxlint (correctness rules; `lint:fix` applies the safe fixes)
+npm run lint        # oxlint (correctness and suspicious rules, exceptions in `.oxlintrc.json`; `lint:fix` applies the safe fixes)
 npm run format     # Prettier (`format:check` only reports), then the linter's fixes
 npm run build      # static build in dist/
 npm run check:a11y # accessibility checks on the built app and user guide in headless Chromium (run

@@ -288,6 +288,7 @@ export class Entities {
         this.pendingIndex = null;
         return true;
       }
+      // oxlint-disable-next-line no-unmodified-loop-condition -- `performance.now()` advances on its own.
     } while (deadline === Infinity || performance.now() < deadline);
     return false;
   }

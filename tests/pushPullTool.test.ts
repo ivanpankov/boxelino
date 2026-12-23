@@ -511,7 +511,9 @@ describe('Push/Pull previews the solid (live edit preview)', () => {
     expect(part!.faces.size).toBe(6);
     expect(facesUp(part!, 500)).toHaveLength(1);
     const sides = [...part!.faces.values()].filter((f) => Math.abs(f.normal.z) < 1e-6);
-    expect(sides.map((f) => [Math.min(...zs(f)), Math.max(...zs(f))])).toEqual(Array(4).fill([0, 500]));
+    expect(sides.map((f) => [Math.min(...zs(f)), Math.max(...zs(f))])).toEqual(
+      Array.from({ length: 4 }, () => [0, 500]),
+    );
     expect(w.faces).toHaveLength(1);
     expect(w.overlay.segments ?? []).toHaveLength(0);
   });

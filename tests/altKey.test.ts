@@ -6,6 +6,7 @@ import type { InputHandler, ToolPointerEvent } from '../src/input/types';
 function setup() {
   const window = new EventTarget();
   vi.stubGlobal('window', window);
+  // oxlint-disable-next-line no-extraneous-class -- an empty stand-in; `instanceof HTMLElement` is all that is asked of it.
   vi.stubGlobal('HTMLElement', class {});
   const target = Object.assign(new EventTarget(), {
     style: {} as Record<string, string>,

@@ -1,13 +1,26 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript", "unicorn", "oxc", "import"],
-  "categories": { "correctness": "error" },
+  "categories": { "correctness": "error", "suspicious": "error" },
   "env": { "browser": true, "es2022": true, "node": true },
   "rules": {
     // `for (const x of [...set])` copies on purpose: the loop body erases from the set being walked.
     "unicorn/no-useless-spread": "off",
     // `new Array(n)` is a length (a preallocated array), not a one-element array.
-    "unicorn/no-new-array": "off"
+    "unicorn/no-new-array": "off",
+    // Helpers sit next to their one use; moving them to module level only to satisfy the rule is churn.
+    "unicorn/consistent-function-scoping": "off",
+    // The sorts and reverses run on arrays built just before (a copy, a filter, a map), so in place is right.
+    "unicorn/no-array-sort": "off",
+    "unicorn/no-array-reverse": "off",
+    // An inner name that repeats an outer one (width, first, value) is a short name, not a mistake.
+    "eslint/no-shadow": "off",
+    // A trailing `_` keeps a name off a keyword (close_, break_, check_); `__APP_VERSION__` is a build-time define.
+    "eslint/no-underscore-dangle": "off",
+    // IndexedDB requests and the MCP client take one handler, set once; `on...` is their usual form.
+    "unicorn/prefer-add-event-listener": "off",
+    // `import './style.css'` is a side-effect import on purpose.
+    "import/no-unassigned-import": "off"
   },
   "ignorePatterns": ["dist", "node_modules", "guide/.vitepress/cache"]
 }

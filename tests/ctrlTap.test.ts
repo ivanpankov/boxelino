@@ -19,6 +19,7 @@ function keyboard(tool: () => Tool | null = () => null) {
   const window = new EventTarget();
   vi.stubGlobal('window', window);
   // No event here comes from an element, so none is told apart from the viewport.
+  // oxlint-disable-next-line no-extraneous-class -- an empty stand-in; `instanceof HTMLElement` is all that is asked of it.
   vi.stubGlobal('HTMLElement', class {});
   const canvas = Object.assign(new EventTarget(), { style: {} }) as unknown as HTMLElement;
   const actions: ToolAction['type'][] = [];

@@ -1,4 +1,12 @@
-import Anthropic from '@anthropic-ai/sdk';
+import Anthropic, {
+  APIConnectionError,
+  APIError,
+  APIUserAbortError,
+  AuthenticationError,
+  BadRequestError,
+  PermissionDeniedError,
+  RateLimitError,
+} from '@anthropic-ai/sdk';
 import { StreamError, type StreamErrorKind, type Streamer } from './streaming';
 
 /**
@@ -28,13 +36,12 @@ export function anthropicStreamer(
 }
 
 function kindOf(error: unknown, signal: AbortSignal): StreamErrorKind {
-  if (signal.aborted || error instanceof Anthropic.APIUserAbortError) return 'aborted';
-  if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) return 'auth';
-  if (error instanceof Anthropic.RateLimitError) return 'rate_limit';
-  if (error instanceof Anthropic.APIConnectionError) return 'network';
-  if (error instanceof Anthropic.BadRequestError) return 'bad_request';
-  if (error instanceof Anthropic.APIError && typeof error.status === 'number' && error.status >= 500)
-    return 'overloaded';
+  if (signal.aborted || error instanceof APIUserAbortError) return 'aborted';
+  if (error instanceof AuthenticationError || error instanceof PermissionDeniedError) return 'auth';
+  if (error instanceof RateLimitError) return 'rate_limit';
+  if (error instanceof APIConnectionError) return 'network';
+  if (error instanceof BadRequestError) return 'bad_request';
+  if (error instanceof APIError && typeof error.status === 'number' && error.status >= 500) return 'overloaded';
   return 'other';
 }
 

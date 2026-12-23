@@ -190,7 +190,7 @@ describe('sizes', () => {
 
 describe('averageColour', () => {
   it('is the mean of the pixels as #rrggbb', () => {
-    expect(averageColour(Uint8Array.from([255, 0, 0, 255, 0, 0, 255, 255]))).toBe('#80' + '00' + '80');
+    expect(averageColour(Uint8Array.from([255, 0, 0, 255, 0, 0, 255, 255]))).toBe('#800080');
     expect(averageColour(Uint8Array.from([10, 20, 30, 255, 10, 20, 30, 255]))).toBe('#0a141e');
   });
 
