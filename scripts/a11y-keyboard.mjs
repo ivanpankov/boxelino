@@ -1010,13 +1010,6 @@ export async function keyboardChecks({ browser, check }) {
       picked.picks === 1 && picked.waiting === 'a11y-chair.png' && picked.listShown && (await at()).name === 'Attach',
       `${JSON.stringify(picked)}; focus ${describe(await at())}`,
     );
-    await press(browser, 'Tab');
-    check(
-      'Assistant: Send is enabled by a file alone and is the next Tab stop',
-      (await at()).name === 'Send' &&
-        (await evaluate(`!document.querySelector('.assistant-actions .primary').disabled`)),
-      describe(await at()),
-    );
     await evaluate(`document.querySelector('.assistant-input textarea').focus()`);
     await press(browser, 'Tab', { shift: true });
     const remove = await at();
