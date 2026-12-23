@@ -1,0 +1,28 @@
+# Weekly dependency updates for the app (npm at the root), the user guide (npm in guide/) and the
+# actions the workflows use. Minor and patch updates arrive as one pull request per entry; a major
+# update gets a pull request of its own, so a breaking change is never hidden in a batch.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /guide
+    schedule:
+      interval: weekly
+    groups:
+      guide-npm-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions-minor-and-patch:
+        update-types: [minor, patch]
