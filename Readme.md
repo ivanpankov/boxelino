@@ -35,6 +35,8 @@ npm run bench      # benchmark at 10k, 100k and 500k faces (`-- --max 100000 --c
                    # in the browser: `npm run preview`, then open /?bench=100000; results in bench/RESULTS.md
 ```
 
+CI runs the lint, the format check, the type check, the tests, the build and the benchmark on every push and pull request; CodeQL and Dependabot also watch the repository.
+
 The AI assistant calls the Claude API straight from the browser, so it needs no server. Its code and the Claude SDK load only when the first message is sent, and it has not yet been tried with a real API key. The tools Claude uses live in `src/agent/` and run without a browser; see "Agent tools" in [docs/architecture.md](docs/architecture.md). Using the assistant is described in the guide's [AI assistant](guide/ai-assistant.md) page.
 
 Claude Code can build in the open tab through the same tools, over the MCP server in `mcp-bridge/` that `.mcp.json` names. To set it up, follow the guide's [Claude Code](guide/claude-code.md) page; how it works is under "MCP bridge" in [docs/architecture.md](docs/architecture.md).
