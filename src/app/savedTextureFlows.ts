@@ -69,7 +69,10 @@ export async function saveMaterialToTextures(
   const { name, color, opacity, texture, group } = material;
   let result: Awaited<ReturnType<SavedTextures['save']>>;
   try {
-    result = await textures.save({ name, color, opacity, texture, ...(group !== undefined && { group }) }, askNameClash);
+    result = await textures.save(
+      { name, color, opacity, texture, ...(group !== undefined && { group }) },
+      askNameClash,
+    );
   } catch {
     await message(`“${name}” could not be saved to Textures. There may be no room left, or storage may be blocked.`);
     return;
@@ -127,7 +130,9 @@ export async function removeSavedTextures({
   const { removed, failed } = await textures.remove(ids);
   if (removed.length > 0) flash(`Removed ${removed.length} ${plural(removed.length)} from Textures.`);
   if (failed.length > 0)
-    await message(`${failed.length} ${plural(failed.length)} could not be removed from Textures. Nothing else was changed.`);
+    await message(
+      `${failed.length} ${plural(failed.length)} could not be removed from Textures. Nothing else was changed.`,
+    );
 }
 
 /** What was done with the textures chosen: "Added 2 textures to Textures." and, when it applies, the rest. */
@@ -165,8 +170,14 @@ export async function offerTextures(
     alreadyThere: there.some((e) => sameLook(e.material, material)),
   }));
   const left =
-    contents.leftOut > 0 ? ` ${contents.leftOut} ${plural(contents.leftOut)} could not be used and ${contents.leftOut === 1 ? 'was' : 'were'} left out.` : '';
-  const chosen = await chooseToAdd({ title, note: `Tick the textures to add to Textures from ${source}.${left}`, offers });
+    contents.leftOut > 0
+      ? ` ${contents.leftOut} ${plural(contents.leftOut)} could not be used and ${contents.leftOut === 1 ? 'was' : 'were'} left out.`
+      : '';
+  const chosen = await chooseToAdd({
+    title,
+    note: `Tick the textures to add to Textures from ${source}.${left}`,
+    offers,
+  });
   const picked = [...new Set(chosen ?? [])]
     .filter((i) => i >= 0 && i < offers.length && !offers[i]!.alreadyThere)
     .sort((a, b) => a - b)

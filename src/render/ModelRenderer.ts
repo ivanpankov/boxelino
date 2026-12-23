@@ -445,10 +445,18 @@ export class ModelRenderer {
     this.usedSets.add(key);
     let set = this.materialSets.get(key);
     if (!set) {
-      set = buildMaterialSet(dimmed, this.drawnInherited(inherited), planes, this.look(), this.resolution, this.palette, {
-        uniforms: this.textures.uniforms,
-        inheritedSlot,
-      });
+      set = buildMaterialSet(
+        dimmed,
+        this.drawnInherited(inherited),
+        planes,
+        this.look(),
+        this.resolution,
+        this.palette,
+        {
+          uniforms: this.textures.uniforms,
+          inheritedSlot,
+        },
+      );
       if (inherited) this.inheritedOf.set(set, inherited);
       this.materialSets.set(key, set);
     }
@@ -485,8 +493,7 @@ export class ModelRenderer {
       for (const part of this.live?.parts ?? []) part.geometry.recolorMaterial(touched);
       for (const set of this.materialSets.values()) {
         const inherited = this.inheritedOf.get(set);
-        if (inherited?.id === touched)
-          colorMaterialSet(set, this.palette, this.look(), this.drawnInherited(inherited));
+        if (inherited?.id === touched) colorMaterialSet(set, this.palette, this.look(), this.drawnInherited(inherited));
       }
     }
     this.requestRender();

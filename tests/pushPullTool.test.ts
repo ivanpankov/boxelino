@@ -225,7 +225,9 @@ describe('Push/Pull tool', () => {
 
   /** The wall has an opening: both its big faces have a hole, and no vertex of it left the wall. */
   function opened(w: World): void {
-    const walls = w.faces.filter((f) => Math.abs(Math.abs(f.normal.y) - 1) < 1e-6 && f.outer.some((v) => v.position.x === 0));
+    const walls = w.faces.filter(
+      (f) => Math.abs(Math.abs(f.normal.y) - 1) < 1e-6 && f.outer.some((v) => v.position.x === 0),
+    );
     expect(walls).toHaveLength(2);
     expect(walls.every((f) => f.inner.length === 1)).toBe(true);
     const ys = [...w.model.root.vertices.values()].map((v) => v.position.y);
@@ -316,7 +318,12 @@ describe('Push/Pull snaps to the far face of the solid', () => {
     expect(tool.vcbValue()).not.toBe(w.units.format(300 - 200));
     const at = w.px(end);
     const pick = w.picker.pick(at.x, at.y, MOUSE_RADIUS, tool.pickFilter);
-    const free = w.inference.infer(pick, at.x, at.y, tool.inferenceContext()!, { radius: MOUSE_RADIUS, lockHeld: false, free: true, time: w.now });
+    const free = w.inference.infer(pick, at.x, at.y, tool.inferenceContext()!, {
+      radius: MOUSE_RADIUS,
+      lockHeld: false,
+      free: true,
+      time: w.now,
+    });
     expect(free).toMatchObject({ kind: 'free', tooltip: 'Free', shape: 'dot' });
     expect(free!.line).toBeDefined(); // still along the face normal
   });
@@ -326,7 +333,11 @@ describe('Push/Pull snaps to the far face of the solid', () => {
     const near = P(500, 500, -2 * w.camera.worldPerPixel());
     const { x, y } = w.px(near);
     const pick = w.picker.pick(x, y, MOUSE_RADIUS, tool.pickFilter);
-    const result = w.inference.infer(pick, x, y, tool.inferenceContext()!, { radius: MOUSE_RADIUS, lockHeld: false, time: w.now });
+    const result = w.inference.infer(pick, x, y, tool.inferenceContext()!, {
+      radius: MOUSE_RADIUS,
+      lockHeld: false,
+      time: w.now,
+    });
     expect(result).toMatchObject({ tooltip: 'Far Face', shape: 'diamondOutline' });
     expect(result!.point.z).toBeCloseTo(0, 6);
   });
@@ -541,7 +552,8 @@ describe('Push/Pull previews the solid (live edit preview)', () => {
     const before = modelKey(w);
     w.click(P(500, 500, 1000));
     side(w);
-    const parts = () => (w.renderer as unknown as { live: { parts: { geometry: ContainerGeometry }[] } | null }).live!.parts;
+    const parts = () =>
+      (w.renderer as unknown as { live: { parts: { geometry: ContainerGeometry }[] } | null }).live!.parts;
 
     w.hoverAt(P(500, 500, -300)); // 1.3 m in: the opening and 0.3 m beyond the bottom
     expect(parts()).toHaveLength(2);

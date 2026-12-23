@@ -68,7 +68,6 @@ export function pushPull(entities: Entities, face: Face, distance: number, optio
 
 /** The push itself, up to the first opposite face at most. */
 function pushFace(entities: Entities, face: Face, distance: number, { keepOriginal = false }: PushPullOptions): Face[] {
-
   const n = face.normal.clone().normalize();
   const offset = n.clone().multiplyScalar(distance);
   const sign = Math.sign(distance);

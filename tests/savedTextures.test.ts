@@ -163,7 +163,10 @@ describe('SavedTextures: reading', () => {
     const { platform, textures, never } = setup();
     await textures.save(picture('good'), never);
     platform.textures.set('damaged', '{"format":');
-    platform.textures.set('newer', JSON.stringify({ format: 'boxelino-texture', version: 9, savedAt: 1, material: {} }));
+    platform.textures.set(
+      'newer',
+      JSON.stringify({ format: 'boxelino-texture', version: 9, savedAt: 1, material: {} }),
+    );
     await textures.load();
     expect(names(textures)).toEqual(['good']);
     await textures.save(picture('another'), never);
@@ -259,7 +262,11 @@ describe('SavedTextures: the starter set', () => {
     let clock = 5_000;
     let next = 1;
     const make = (source: typeof starter | null = starter) =>
-      new SavedTextures(platform.savedTextures, { now: () => clock++, newId: () => `t${next++}`, ...(source && { starter: source }) });
+      new SavedTextures(platform.savedTextures, {
+        now: () => clock++,
+        newId: () => `t${next++}`,
+        ...(source && { starter: source }),
+      });
     return { platform, make };
   };
   const never = async (name: string): Promise<NameClash> => {
@@ -272,7 +279,12 @@ describe('SavedTextures: the starter set', () => {
     expect(textures.list()).toEqual([]); // nothing before the list is first used
     await textures.load();
     expect(names(textures)).toEqual(['Oak', 'Red brick', 'Fabric']);
-    expect([...platform.textures.keys()].sort()).toEqual(['starter-fabric', 'starter-oak', 'starter-red-brick', 'starter-set']);
+    expect([...platform.textures.keys()].sort()).toEqual([
+      'starter-fabric',
+      'starter-oak',
+      'starter-red-brick',
+      'starter-set',
+    ]);
     expect(textures.list()[0]!.material.group).toBe('Wood');
     const stored = [...platform.textures];
     await textures.load();
@@ -412,7 +424,11 @@ describe('SavedTextures: adding many', () => {
   it('skips a texture that looks like one already there, whatever its name, and one repeated in the batch', async () => {
     const { platform, textures } = setupMany();
     await textures.save(picture('cladding', 1000), never);
-    const result = await textures.addMany([picture('facade', 1000), picture('wall', 2000), picture('wall again', 2000)]);
+    const result = await textures.addMany([
+      picture('facade', 1000),
+      picture('wall', 2000),
+      picture('wall again', 2000),
+    ]);
     expect(result.already.map((m) => m.name)).toEqual(['facade', 'wall again']);
     expect(result.added.map((e) => e.material.name)).toEqual(['wall']);
     expect(platform.textures.size).toBe(2);

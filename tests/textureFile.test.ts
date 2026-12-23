@@ -7,13 +7,40 @@ import { MAX_IMAGE_SIDE } from '../src/textures/imageFile';
 const VIEW = {
   unit: 'm' as const,
   precision: { mm: 0, cm: 1, m: 3 },
-  camera: { target: [0, 0, 0] as [number, number, number], yaw: 0, elevation: 0, distance: 1000, mode: 'perspective' as const },
+  camera: {
+    target: [0, 0, 0] as [number, number, number],
+    yaw: 0,
+    elevation: 0,
+    distance: 1000,
+    mode: 'perspective' as const,
+  },
 };
 
 const be32 = (n: number) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
 /** Just enough of a PNG for its header to be read: the signature and the IHDR chunk. */
 const png = (w: number, h: number): string => {
-  const bytes = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...be32(13), 0x49, 0x48, 0x44, 0x52, ...be32(w), ...be32(h), 8, 6, 0, 0, 0]);
+  const bytes = Uint8Array.from([
+    0x89,
+    0x50,
+    0x4e,
+    0x47,
+    0x0d,
+    0x0a,
+    0x1a,
+    0x0a,
+    ...be32(13),
+    0x49,
+    0x48,
+    0x44,
+    0x52,
+    ...be32(w),
+    ...be32(h),
+    8,
+    6,
+    0,
+    0,
+    0,
+  ]);
   return `data:image/png;base64,${Buffer.from(bytes).toString('base64')}`;
 };
 const PICTURE = png(512, 512);
@@ -54,10 +81,22 @@ describe('readTextureFile', () => {
   });
 
   it('gives a built-in pattern of an older file the group it had in the library', () => {
-    const oak = { id: 'o', name: 'Oak', color: '#ffffff', opacity: 1, texture: { pattern: 'oak', width: 2240, height: 560 } };
+    const oak = {
+      id: 'o',
+      name: 'Oak',
+      color: '#ffffff',
+      opacity: 1,
+      texture: { pattern: 'oak', width: 2240, height: 560 },
+    };
     const { textures } = readTextureFile(text(file([oak])), 'old.boxe');
     expect(textures).toEqual([
-      { name: 'Oak', color: '#ffffff', opacity: 1, group: 'Wood', texture: { pattern: 'oak', width: 2240, height: 560 } },
+      {
+        name: 'Oak',
+        color: '#ffffff',
+        opacity: 1,
+        group: 'Wood',
+        texture: { pattern: 'oak', width: 2240, height: 560 },
+      },
     ]);
   });
 
@@ -95,13 +134,22 @@ describe('readTextureFile', () => {
   it('leaves out and counts a picture over the limits, a pattern this version lacks and a damaged material', () => {
     const wide = picture('wide');
     wide.texture.image = png(MAX_IMAGE_SIDE + 1, 100);
-    const unknown = { id: 'u', name: 'Herringbone', color: '#ffffff', opacity: 1, texture: { pattern: 'herringbone', width: 100, height: 100 } };
+    const unknown = {
+      id: 'u',
+      name: 'Herringbone',
+      color: '#ffffff',
+      opacity: 1,
+      texture: { pattern: 'herringbone', width: 100, height: 100 },
+    };
     const badColour = picture('bad', { color: 'red' });
     const notAPicture = picture('nothing');
     notAPicture.texture.image = 'data:image/png;base64,AAAA';
     const huge = picture('huge');
     huge.texture.image = `data:image/jpeg;base64,${'A'.repeat(28 * 1024 * 1024)}`;
-    const contents = readTextureFile(text(file([wide, unknown, badColour, notAPicture, huge, picture('fine')])), 'x.boxe');
+    const contents = readTextureFile(
+      text(file([wide, unknown, badColour, notAPicture, huge, picture('fine')])),
+      'x.boxe',
+    );
     expect(contents.textures.map((t) => t.name)).toEqual(['fine']);
     expect(contents.leftOut).toBe(5);
   });

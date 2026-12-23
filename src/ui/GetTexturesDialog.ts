@@ -92,11 +92,15 @@ export function getTexturesDialog(client: PackClient, parent: HTMLElement = docu
         cancel.focus();
         return;
       }
-      status.textContent = 'Choose a pack to download. Only the pack you choose is requested; nothing about you or your models is sent.';
+      status.textContent =
+        'Choose a pack to download. Only the pack you choose is requested; nothing about you or your models is sent.';
       const list = element('div', 'pack-list');
       list.setAttribute('role', 'listbox');
       list.setAttribute('aria-label', 'Packs');
-      const stop = tabStop(state.packs.map((p) => p.file), focusedPack);
+      const stop = tabStop(
+        state.packs.map((p) => p.file),
+        focusedPack,
+      );
       for (const pack of state.packs) {
         const option = element('button', 'pack-option');
         option.type = 'button';
@@ -105,17 +109,30 @@ export function getTexturesDialog(client: PackClient, parent: HTMLElement = docu
         option.dataset.id = pack.file;
         option.tabIndex = pack.file === stop ? 0 : -1;
         option.setAttribute('aria-label', packLabel(pack));
-        option.append(element('span', 'pack-name', pack.name), element('span', 'pack-meta', `${pack.textures} ${pack.textures === 1 ? 'texture' : 'textures'}, ${sizeLabel(pack.bytes)}`));
+        option.append(
+          element('span', 'pack-name', pack.name),
+          element(
+            'span',
+            'pack-meta',
+            `${pack.textures} ${pack.textures === 1 ? 'texture' : 'textures'}, ${sizeLabel(pack.bytes)}`,
+          ),
+        );
         option.addEventListener('focus', () => {
           focusedPack = pack.file;
-          for (const other of list.querySelectorAll<HTMLElement>('.pack-option')) other.tabIndex = other === option ? 0 : -1;
+          for (const other of list.querySelectorAll<HTMLElement>('.pack-option'))
+            other.tabIndex = other === option ? 0 : -1;
         });
         option.addEventListener('click', () => void flow.choose(pack));
         list.appendChild(option);
       }
       onRovingKeys(list, (key, target) => {
         const items = [...list.querySelectorAll<HTMLElement>('.pack-option')];
-        const action = rovingAction('list', items.map((i) => ({ id: i.dataset.id! })), target.dataset.id ?? '', key);
+        const action = rovingAction(
+          'list',
+          items.map((i) => ({ id: i.dataset.id! })),
+          target.dataset.id ?? '',
+          key,
+        );
         if (action?.type === 'focus') items.find((i) => i.dataset.id === action.id)?.focus();
         return action !== null;
       });

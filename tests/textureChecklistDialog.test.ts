@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { ChecklistState, checklistActionLabel, checklistItemName, selectAllState } from '../src/ui/TextureChecklistDialog';
+import {
+  ChecklistState,
+  checklistActionLabel,
+  checklistItemName,
+  selectAllState,
+} from '../src/ui/TextureChecklistDialog';
 
 describe('the texture checklist dialog', () => {
   it('names the button with the verb alone while none is ticked, and with the count after', () => {

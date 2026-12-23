@@ -437,7 +437,13 @@ describe('file format: textures', () => {
   it('round-trips an imported image with its size, turn and average colour, as the same text', () => {
     const model = new Model();
     const photo = model.root.addMaterial('Panel', '#ffffff');
-    const texture = { image: 'data:image/jpeg;base64,AAAA', width: 2400, height: 1200, turned: true as const, average: '#8a4b2c' };
+    const texture = {
+      image: 'data:image/jpeg;base64,AAAA',
+      width: 2400,
+      height: 1200,
+      turned: true as const,
+      average: '#8a4b2c',
+    };
     model.root.updateMaterial(photo.id, { texture: { ...texture } });
     const text = write(model, VIEW);
     const copy = read(text).model;

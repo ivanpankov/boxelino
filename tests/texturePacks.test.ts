@@ -14,14 +14,38 @@ import {
 
 const be32 = (n: number) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
 const PICTURE = `data:image/png;base64,${Buffer.from(
-  Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...be32(13), 0x49, 0x48, 0x44, 0x52, ...be32(64), ...be32(64), 8, 6, 0, 0, 0]),
+  Uint8Array.from([
+    0x89,
+    0x50,
+    0x4e,
+    0x47,
+    0x0d,
+    0x0a,
+    0x1a,
+    0x0a,
+    ...be32(13),
+    0x49,
+    0x48,
+    0x44,
+    0x52,
+    ...be32(64),
+    ...be32(64),
+    8,
+    6,
+    0,
+    0,
+    0,
+  ]),
 ).toString('base64')}`;
 
 const packText = (names: string[]) => {
   const model = new Model();
   for (const name of names) {
     const material = model.root.addMaterial(name, '#ffffff');
-    model.root.updateMaterial(material.id, { group: 'Wood', texture: { image: PICTURE, width: 1000, height: 1000, average: '#808080' } });
+    model.root.updateMaterial(material.id, {
+      group: 'Wood',
+      texture: { image: PICTURE, width: 1000, height: 1000, average: '#808080' },
+    });
   }
   return write(model, {
     unit: 'm',
@@ -60,7 +84,9 @@ const kindOf = async (run: Promise<unknown>): Promise<PackErrorKind> => {
 
 describe('the index of packs', () => {
   it('reads the packs in the index, in its order', () => {
-    const packs = readPackIndex(index([entry(), entry({ name: 'Metal', file: 'metal.boxe', textures: 3, bytes: 125217 })]));
+    const packs = readPackIndex(
+      index([entry(), entry({ name: 'Metal', file: 'metal.boxe', textures: 3, bytes: 125217 })]),
+    );
     expect(packs).toEqual([
       { name: 'Wood', file: 'wood.boxe', textures: 7, bytes: 381978 },
       { name: 'Metal', file: 'metal.boxe', textures: 3, bytes: 125217 },
@@ -85,7 +111,16 @@ describe('the index of packs', () => {
 
   it('drops an entry that is not in the form', () => {
     const packs = readPackIndex(
-      index([null, 'wood', entry({ name: '' }), entry({ textures: -1 }), entry({ textures: 'seven' }), entry({ bytes: 1.5 }), entry({ name: 5 }), entry()]),
+      index([
+        null,
+        'wood',
+        entry({ name: '' }),
+        entry({ textures: -1 }),
+        entry({ textures: 'seven' }),
+        entry({ bytes: 1.5 }),
+        entry({ name: 5 }),
+        entry(),
+      ]),
     );
     expect(packs).toHaveLength(1);
   });
@@ -157,10 +192,13 @@ describe('the client', () => {
 
   it('refuses an index above 64 KB, by its stated size and by what arrives', async () => {
     const big = 'x'.repeat(MAX_INDEX_BYTES + 1);
-    const declared = fakeFetch({ [`${PACKS_BASE}index.json`]: text(big, { headers: { 'content-length': String(big.length) } }) });
+    const declared = fakeFetch({
+      [`${PACKS_BASE}index.json`]: text(big, { headers: { 'content-length': String(big.length) } }),
+    });
     expect(await kindOf(createPackClient(declared.fetchFn).listPacks())).toBe('too-large');
     const streamed = fakeFetch({
-      [`${PACKS_BASE}index.json`]: () => new Response(new ReadableStream({ start: (c) => (c.enqueue(new TextEncoder().encode(big)), c.close()) })),
+      [`${PACKS_BASE}index.json`]: () =>
+        new Response(new ReadableStream({ start: (c) => (c.enqueue(new TextEncoder().encode(big)), c.close()) })),
     });
     expect(await kindOf(createPackClient(streamed.fetchFn).listPacks())).toBe('too-large');
   });

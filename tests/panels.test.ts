@@ -799,9 +799,7 @@ describe('Materials panel: image textures', () => {
   const IMAGE = 'data:image/jpeg;base64,/9j/AAAA';
 
   it('describes an image as kind image, named "Image", with its size, turn and average', () => {
-    expect(
-      describeTexture({ image: IMAGE, width: 2400, height: 1200, turned: true, average: '#8a4b2c' }),
-    ).toEqual({
+    expect(describeTexture({ image: IMAGE, width: 2400, height: 1200, turned: true, average: '#8a4b2c' })).toEqual({
       kind: 'image',
       image: IMAGE,
       average: '#8a4b2c',
@@ -820,7 +818,12 @@ describe('Materials panel: image textures', () => {
   });
 
   it('is not known when the image is not a PNG, JPEG or WebP data URL', () => {
-    for (const image of ['https://example.com/a.png', 'blob:https://example.com/1', 'data:image/svg+xml;base64,AAAA', ''])
+    for (const image of [
+      'https://example.com/a.png',
+      'blob:https://example.com/1',
+      'data:image/svg+xml;base64,AAAA',
+      '',
+    ])
       expect(describeTexture({ image, width: 100, height: 100 }), image).toMatchObject({ kind: 'image', known: false });
   });
 
@@ -894,7 +897,12 @@ describe('Materials panel: Save to Textures', () => {
   it('is not offered for a plain colour, an unknown texture or a picture that cannot be read', () => {
     expect(infoFor(undefined).canSave).toBe(false);
     expect(infoFor({ pattern: 'made-by-a-newer-version', width: 600, height: 600 }).canSave).toBe(false);
-    for (const image of ['https://example.com/a.png', 'data:image/svg+xml;base64,AAAA', 'data:image/png;base64,!!!', ''])
+    for (const image of [
+      'https://example.com/a.png',
+      'data:image/svg+xml;base64,AAAA',
+      'data:image/png;base64,!!!',
+      '',
+    ])
       expect(infoFor({ image, width: 100, height: 100 }).canSave, image).toBe(false);
   });
 
@@ -984,7 +992,17 @@ describe('the Textures section', () => {
 
   it('gives a built-in pattern with no group the one it had in the library', () => {
     const [oak] = listTextures(
-      [{ id: 'a', material: { name: 'Oak', color: '#ffffff', opacity: 1, texture: { pattern: 'oak', width: 2240, height: 560 } } }],
+      [
+        {
+          id: 'a',
+          material: {
+            name: 'Oak',
+            color: '#ffffff',
+            opacity: 1,
+            texture: { pattern: 'oak', width: 2240, height: 560 },
+          },
+        },
+      ],
       undefined,
     );
     expect(oak!.group).toBe('Wood');
@@ -992,7 +1010,12 @@ describe('the Textures section', () => {
   });
 
   it('marks the textures that look like the current material', () => {
-    const material = { name: 'Walnut', color: '#ffffff', opacity: 1, texture: { image: 'data:image/jpeg;base64,AAAA', width: 100, height: 100 } };
+    const material = {
+      name: 'Walnut',
+      color: '#ffffff',
+      opacity: 1,
+      texture: { image: 'data:image/jpeg;base64,AAAA', width: 100, height: 100 },
+    };
     const [same, different] = listTextures(
       [
         { id: 'a', material },
@@ -1018,7 +1041,9 @@ describe('the Group field of a material', () => {
   };
 
   it('shows the group of a textured material, and the library group of an older built-in texture', () => {
-    expect(infoOf({ texture: { image: 'data:image/jpeg;base64,AAAA', width: 1, height: 1 }, group: 'Masonry' })).toMatchObject({
+    expect(
+      infoOf({ texture: { image: 'data:image/jpeg;base64,AAAA', width: 1, height: 1 }, group: 'Masonry' }),
+    ).toMatchObject({
       group: 'Masonry',
       ownGroup: 'Masonry',
     });

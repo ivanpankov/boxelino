@@ -152,7 +152,10 @@ function start(): void {
     void opened.add(early.splice(0));
 
     const macos = process.platform === 'darwin';
-    const updates = await createUpdates((progress) => send(EVENTS.updatesProgress, progress), () => guard.allowClose());
+    const updates = await createUpdates(
+      (progress) => send(EVENTS.updatesProgress, progress),
+      () => guard.allowClose(),
+    );
     const handlers = createHandlers({
       allowlist,
       dialogs: {

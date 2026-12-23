@@ -43,7 +43,10 @@ const setup = (platform = new MemoryPlatform()) => {
   // Ids differ between sessions on one platform, as real (random) ones do.
   const session = ++sessions;
   let ids = 0;
-  const textures = new SavedTextures(platform.savedTextures, { now: () => ++clock, newId: () => `s${session}-t${++ids}` });
+  const textures = new SavedTextures(platform.savedTextures, {
+    now: () => ++clock,
+    newId: () => `s${session}-t${++ids}`,
+  });
   const flashes: string[] = [];
   /** What the host asked to be drawn: a material's id and a colour, or null. */
   const drawn: [string, string | null][] = [];
@@ -111,22 +114,24 @@ const setup = (platform = new MemoryPlatform()) => {
 };
 
 /** A model's material with a picture, as an import makes one (one undo step). */
-const addPicture = (
-  { history }: { history: History },
-  name = 'cladding',
-  width = 1000,
-): string => {
+const addPicture = ({ history }: { history: History }, name = 'cladding', width = 1000): string => {
   let id = '';
   history.run('Import Texture', (entities) => {
-    id = addImageMaterial(entities, { name, image: 'data:image/jpeg;base64,AAAA', width, height: 500, average: '#646464' });
+    id = addImageMaterial(entities, {
+      name,
+      image: 'data:image/jpeg;base64,AAAA',
+      width,
+      height: 500,
+      average: '#646464',
+    });
   });
   return id;
 };
 
 /** The first bytes of a PNG that says it is 4000 x 2000 px. */
 const PNG_4000_2000 = Uint8Array.from([
-  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 0x0f, 0xa0, 0, 0, 0x07, 0xd0,
-  8, 6, 0, 0, 0,
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 0x0f, 0xa0, 0, 0, 0x07,
+  0xd0, 8, 6, 0, 0, 0,
 ]);
 
 describe('Materials panel host: importing an image', () => {
@@ -335,7 +340,9 @@ describe('Materials panel host: Textures', () => {
       const world = setup();
       const { model, history, host, textures, flashes, platform } = world;
       const id = addPicture(world);
-      expect(host.update(id, { texture: { image: PICTURE, width: 2400, height: 1200, average: '#646464' } })).toBeNull();
+      expect(
+        host.update(id, { texture: { image: PICTURE, width: 2400, height: 1200, average: '#646464' } }),
+      ).toBeNull();
       const before = {
         position: history.position,
         undo: history.undoLabel,
@@ -347,7 +354,12 @@ describe('Materials panel host: Textures', () => {
       await host.saveMaterial(id);
 
       expect(textures.list().map((e) => e.material)).toEqual([
-        { name: 'cladding', color: '#ffffff', opacity: 1, texture: { image: PICTURE, width: 2400, height: 1200, average: '#646464' } },
+        {
+          name: 'cladding',
+          color: '#ffffff',
+          opacity: 1,
+          texture: { image: PICTURE, width: 2400, height: 1200, average: '#646464' },
+        },
       ]);
       expect(platform.textures.size).toBe(1);
       expect(flashes).toEqual(['Saved “cladding” to Textures.']);
@@ -366,7 +378,7 @@ describe('Materials panel host: Textures', () => {
       expect(world.textures.list()[0]!.material.texture).toMatchObject({ width: 1000 });
     });
 
-    it('saves the material\'s own group with it', async () => {
+    it("saves the material's own group with it", async () => {
       const world = setup();
       const id = addPicture(world);
       expect(world.host.update(id, { group: 'Cladding' })).toBeNull();
@@ -401,7 +413,12 @@ describe('Materials panel host: Textures', () => {
       host.update(oak.id, { texture: { pattern: 'oak', width: 1400, height: 1000, turned: true } });
       await host.saveMaterial(oak.id);
       expect(textures.list().map((e) => e.material)).toEqual([
-        { name: 'Oak', color: '#553311', opacity: 0.8, texture: { pattern: 'oak', width: 1400, height: 1000, turned: true } },
+        {
+          name: 'Oak',
+          color: '#553311',
+          opacity: 0.8,
+          texture: { pattern: 'oak', width: 1400, height: 1000, turned: true },
+        },
       ]);
     });
 
@@ -554,7 +571,12 @@ describe('Materials panel host: Textures', () => {
 
     it('removes the ticked ones after a confirmation naming how many, and leaves the model alone', async () => {
       const { model, history, host, saved, textures, platform, flashes, ids, a, b } = await withTwoSaved();
-      const before = { position: history.position, count: model.registry.materials.size, a: structuredClone(model.registry.materials.get(a)), b: structuredClone(model.registry.materials.get(b)) };
+      const before = {
+        position: history.position,
+        count: model.registry.materials.size,
+        a: structuredClone(model.registry.materials.get(a)),
+        b: structuredClone(model.registry.materials.get(b)),
+      };
       saved.answers.remove = [ids[0]!];
       await host.removeSaved();
       expect(saved.asked.remove[0]!.map((e) => e.material.name)).toEqual(['a', 'b']); // what the person chooses from
@@ -572,7 +594,9 @@ describe('Materials panel host: Textures', () => {
       const { host, saved, textures, flashes, ids } = await withTwoSaved();
       saved.answers.remove = ids;
       await host.removeSaved();
-      expect(saved.asked.confirm).toEqual(['Remove 2 textures from Textures? Models that use them keep their own copy.']);
+      expect(saved.asked.confirm).toEqual([
+        'Remove 2 textures from Textures? Models that use them keep their own copy.',
+      ]);
       expect(textures.list()).toEqual([]);
       expect(flashes).toEqual(['Removed 2 textures from Textures.']);
     });
@@ -631,19 +655,48 @@ describe('Materials panel host: importing textures from a .boxe file', () => {
   /** A picture whose header says PNG 64 x 64: what a file's texture needs to be read. */
   const pngAt = (side: number) =>
     `data:image/png;base64,${Buffer.from(
-      Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...be32(13), 0x49, 0x48, 0x44, 0x52, ...be32(side), ...be32(side), 8, 6, 0, 0, 0]),
+      Uint8Array.from([
+        0x89,
+        0x50,
+        0x4e,
+        0x47,
+        0x0d,
+        0x0a,
+        0x1a,
+        0x0a,
+        ...be32(13),
+        0x49,
+        0x48,
+        0x44,
+        0x52,
+        ...be32(side),
+        ...be32(side),
+        8,
+        6,
+        0,
+        0,
+        0,
+      ]),
     ).toString('base64')}`;
   const view = {
     unit: 'm' as const,
     precision: { mm: 0, cm: 1, m: 3 },
-    camera: { target: [0, 0, 0] as [number, number, number], yaw: 0, elevation: 0, distance: 1000, mode: 'perspective' as const },
+    camera: {
+      target: [0, 0, 0] as [number, number, number],
+      yaw: 0,
+      elevation: 0,
+      distance: 1000,
+      mode: 'perspective' as const,
+    },
   };
   /** A `.boxe` text with these textured materials (and the twelve plain colours every model has). */
   const boxe = (names: string[], side = 64) => {
     const model = new Model();
     names.forEach((name, i) => {
       const material = model.root.addMaterial(name, '#ffffff');
-      model.root.updateMaterial(material.id, { texture: { image: pngAt(side + i), width: 1000, height: 1000, average: '#808080' } });
+      model.root.updateMaterial(material.id, {
+        texture: { image: pngAt(side + i), width: 1000, height: 1000, average: '#808080' },
+      });
     });
     return write(model, view);
   };
@@ -659,7 +712,9 @@ describe('Materials panel host: importing textures from a .boxe file', () => {
     expect(saved.asked.add[0]!.note).toContain('roof.boxe');
     expect(textures.list().map((e) => e.material.name)).toEqual(['b', 'd']);
     expect(flashes).toEqual(['Added 2 textures to Textures.']);
-    expect({ position: history.position, count: model.registry.materials.size, current: paint.current }).toEqual(before);
+    expect({ position: history.position, count: model.registry.materials.size, current: paint.current }).toEqual(
+      before,
+    );
     expect(history.canUndo).toBe(false);
     expect(await platform.recentFiles()).toEqual([]);
   });
@@ -730,7 +785,9 @@ describe('Materials panel host: importing textures from a .boxe file', () => {
     };
     await host.importFromFile();
     expect(textures.list().map((e) => e.material.name)).toEqual(['a']);
-    expect(messages).toEqual(['Added 1 texture to Textures. 2 could not be added: there may be no room left, or storage may be blocked.']);
+    expect(messages).toEqual([
+      'Added 1 texture to Textures. 2 could not be added: there may be no room left, or storage may be blocked.',
+    ]);
   });
 
   it('offers the three textures of a large model without adding its geometry', async () => {
@@ -738,7 +795,9 @@ describe('Materials panel host: importing textures from a .boxe file', () => {
     const building = new Model();
     for (const name of ['x', 'y', 'z']) {
       const material = building.root.addMaterial(name, '#ffffff');
-      building.root.updateMaterial(material.id, { texture: { image: pngAt(64), width: 1000 + name.length + name.charCodeAt(0), height: 1000, average: '#808080' } });
+      building.root.updateMaterial(material.id, {
+        texture: { image: pngAt(64), width: 1000 + name.length + name.charCodeAt(0), height: 1000, average: '#808080' },
+      });
     }
     saved.answers.file = { name: 'building.boxe', text: write(building, view) };
     saved.answers.add = [0, 1, 2];

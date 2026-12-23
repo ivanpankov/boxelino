@@ -285,7 +285,12 @@ describe('Paint Bucket on a group, with Shift', () => {
     group.entities.setFaceMaterials(first!, green, green);
     w.model.notify(w.model.root.takeChanges());
     // Undo restores faces as new objects, so look the face up again each time.
-    return { group, get inside() { return [...group.entities.faces.values()][0]!; } };
+    return {
+      group,
+      get inside() {
+        return [...group.entities.faces.values()][0]!;
+      },
+    };
   }
 
   it('a plain click keeps the paint inside the group', () => {

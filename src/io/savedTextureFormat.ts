@@ -58,7 +58,11 @@ export function readSavedTexture(text: string): SavedTexture | null {
     return null;
   }
   if (!isRecord(data) || data.format !== SAVED_TEXTURE_FORMAT) return null;
-  if (!Number.isInteger(data.version) || (data.version as number) < 1 || (data.version as number) > SAVED_TEXTURE_VERSION)
+  if (
+    !Number.isInteger(data.version) ||
+    (data.version as number) < 1 ||
+    (data.version as number) > SAVED_TEXTURE_VERSION
+  )
     return null;
   if (typeof data.savedAt !== 'number' || !Number.isFinite(data.savedAt)) return null;
   const material = data.material;

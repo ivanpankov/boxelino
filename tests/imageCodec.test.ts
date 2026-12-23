@@ -12,10 +12,13 @@ function fakeEnvironment(bitmapSize = { width: 4000, height: 3000 }) {
       fillStyle: '',
       imageSmoothingEnabled: false,
       imageSmoothingQuality: 'low',
-      fillRect: (x: number, y: number, w: number, h: number) => calls.push(`fill ${context.fillStyle} ${x},${y} ${w}x${h}`),
+      fillRect: (x: number, y: number, w: number, h: number) =>
+        calls.push(`fill ${context.fillStyle} ${x},${y} ${w}x${h}`),
       drawImage: (_: unknown, x: number, y: number, w: number, h: number) => calls.push(`draw ${x},${y} ${w}x${h}`),
       putImageData: (data: ImageData, x: number, y: number) => calls.push(`put ${x},${y} ${data.width}x${data.height}`),
-      getImageData: (_x: number, _y: number, w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4).fill(7) }),
+      getImageData: (_x: number, _y: number, w: number, h: number) => ({
+        data: new Uint8ClampedArray(w * h * 4).fill(7),
+      }),
     };
     return { width, height, getContext: () => context } as unknown as HTMLCanvasElement;
   });
@@ -27,7 +30,10 @@ const PNG_URL = 'data:image/png;base64,iVBORw0KGgo=';
 
 describe('parseImageDataUrl', () => {
   it('reads a PNG, JPEG or WebP data URL into its type and bytes', () => {
-    expect(parseImageDataUrl(PNG_URL)).toEqual({ type: 'png', bytes: Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) });
+    expect(parseImageDataUrl(PNG_URL)).toEqual({
+      type: 'png',
+      bytes: Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    });
     expect(parseImageDataUrl('data:image/jpeg;base64,AAAA')?.type).toBe('jpeg');
     expect(parseImageDataUrl('data:image/webp;base64,AAAA')?.type).toBe('webp');
   });
@@ -91,7 +97,10 @@ describe('decode', () => {
 
   it('keeps a small image its size and rejects bytes the browser cannot decode', async () => {
     const small = fakeEnvironment({ width: 300, height: 200 });
-    expect(await createImageCodec(small.env).decode(Uint8Array.from([1]), 'png')).toMatchObject({ width: 300, height: 200 });
+    expect(await createImageCodec(small.env).decode(Uint8Array.from([1]), 'png')).toMatchObject({
+      width: 300,
+      height: 200,
+    });
     const broken = fakeEnvironment();
     broken.createBitmap.mockRejectedValueOnce(new Error('damaged'));
     await expect(createImageCodec(broken.env).decode(Uint8Array.from([1]), 'png')).rejects.toThrow('damaged');
@@ -108,7 +117,11 @@ describe('scale', () => {
     ) {}
   }
   afterEach(() => vi.unstubAllGlobals());
-  const image = (width: number, height: number) => ({ width, height, pixels: new Uint8ClampedArray(width * height * 4) });
+  const image = (width: number, height: number) => ({
+    width,
+    height,
+    pixels: new Uint8ClampedArray(width * height * 4),
+  });
 
   it('draws a larger image again at the size that fits, in proportion', () => {
     vi.stubGlobal('ImageData', FakeImageData);

@@ -76,7 +76,14 @@ describe.each(THEMES)('the %s palette', (_name, palette) => {
     expect(contrast(palette.free, palette.background)).toBeGreaterThanOrEqual(3);
     const grey = (c: number) => ((c >> 16) & 255) === ((c >> 8) & 255) && ((c >> 8) & 255) === (c & 255);
     expect(grey(palette.free)).toBe(true);
-    const others = [palette.snapPoint, palette.snapOn, palette.parallel, palette.guide, palette.ink, ...AXIS_ROLES.map((r) => palette[r])];
+    const others = [
+      palette.snapPoint,
+      palette.snapOn,
+      palette.parallel,
+      palette.guide,
+      palette.ink,
+      ...AXIS_ROLES.map((r) => palette[r]),
+    ];
     expect(others).not.toContain(palette.free);
   });
 

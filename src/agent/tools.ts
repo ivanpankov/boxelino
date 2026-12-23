@@ -399,10 +399,14 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
         name: string('Material name, e.g. "Oak floor"'),
         color: string('Colour as #rrggbb, e.g. "#b5835a". Required without a texture'),
         opacity: number('1 is opaque, 0 fully transparent (default 1)', { minimum: 0, maximum: 1 }),
-        texture: string('A texture of the list from list_textures: its id, or its name when only one has it, e.g. "Oak"'),
+        texture: string(
+          'A texture of the list from list_textures: its id, or its name when only one has it, e.g. "Oak"',
+        ),
         texture_width: number("Width of one repeat of the texture in mm (default: the list's)"),
         texture_height: number("Height of one repeat of the texture in mm (default: the list's)"),
-        texture_turned: boolean("Turn the texture a quarter turn (90 degrees); false makes it unturned (default: the list's)"),
+        texture_turned: boolean(
+          "Turn the texture a quarter turn (90 degrees); false makes it unturned (default: the list's)",
+        ),
       },
       ['name'],
     ),

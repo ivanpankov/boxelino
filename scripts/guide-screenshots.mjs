@@ -64,10 +64,7 @@ async function openStudio(url, size) {
     await browser.evaluate(
       `[...document.querySelectorAll('summary, button')].find((e) => e.textContent.trim() === 'Textures')?.click()`,
     );
-    await actions.expect(
-      `!!document.querySelector('[aria-label="Textures"] [role=option]')`,
-      'the Textures section',
-    );
+    await actions.expect(`!!document.querySelector('[aria-label="Textures"] [role=option]')`, 'the Textures section');
     await browser.evaluate(
       `[...document.querySelectorAll('[aria-label="Textures"] [role=option]')].find((o) => o.getAttribute('aria-label').startsWith(${JSON.stringify(`${name},`)})).click()`,
     );

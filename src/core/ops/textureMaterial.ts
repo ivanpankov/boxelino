@@ -77,7 +77,9 @@ export function addImageMaterial(entities: Entities, spec: ImageMaterialSpec): s
  */
 export function canSaveTexture(texture: Texture | undefined): texture is Texture {
   if (!texture) return false;
-  return isPatternTexture(texture) ? textureInfo(texture.pattern) !== undefined : parseImageDataUrl(texture.image) !== null;
+  return isPatternTexture(texture)
+    ? textureInfo(texture.pattern) !== undefined
+    : parseImageDataUrl(texture.image) !== null;
 }
 
 /** What a material looks like: its colour, opacity and texture. The name and id are not part of it. */
@@ -87,7 +89,8 @@ export type MaterialLook = Pick<Material, 'color' | 'opacity'> & { texture?: Tex
 export function sameTexture(a: Texture | undefined, b: Texture | undefined): boolean {
   if (!a || !b) return a === b;
   if (a.width !== b.width || a.height !== b.height || (a.turned === true) !== (b.turned === true)) return false;
-  if (isPatternTexture(a) || isPatternTexture(b)) return isPatternTexture(a) && isPatternTexture(b) && a.pattern === b.pattern;
+  if (isPatternTexture(a) || isPatternTexture(b))
+    return isPatternTexture(a) && isPatternTexture(b) && a.pattern === b.pattern;
   // The average colour follows from the picture, so it is not compared; the cheap test of length first.
   return a.image.length === b.image.length && a.image === b.image;
 }
@@ -98,7 +101,9 @@ export function sameTexture(a: Texture | undefined, b: Texture | undefined): boo
  * and filed under, not what it looks like), so a copy added under another name is still found.
  */
 export function sameLook(a: MaterialLook, b: MaterialLook): boolean {
-  return a.opacity === b.opacity && a.color.toLowerCase() === b.color.toLowerCase() && sameTexture(a.texture, b.texture);
+  return (
+    a.opacity === b.opacity && a.color.toLowerCase() === b.color.toLowerCase() && sameTexture(a.texture, b.texture)
+  );
 }
 
 /** A material to be added to a model: its name, look and group. The group is not part of the look. */
@@ -113,7 +118,14 @@ export type MaterialSpec = MaterialLook & { name: string; group?: string };
 export function ensureMaterialLike(entities: Entities, spec: MaterialSpec): string {
   const materials = entities.registry.materials;
   for (const material of materials.values()) if (sameLook(material, spec)) return material.id;
-  const material = entities.addMaterial(freeName(spec.name, [...materials.values()].map((m) => m.name)), spec.color, spec.opacity);
+  const material = entities.addMaterial(
+    freeName(
+      spec.name,
+      [...materials.values()].map((m) => m.name),
+    ),
+    spec.color,
+    spec.opacity,
+  );
   if (spec.texture) entities.updateMaterial(material.id, { texture: structuredClone(spec.texture) });
   if (spec.group) entities.updateMaterial(material.id, { group: spec.group });
   return material.id;

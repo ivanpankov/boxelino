@@ -179,10 +179,14 @@ export function checkMaterial(material: Record<string, unknown>, at: string): vo
     const textureAt = `${at}.texture`;
     const texture = object(material.texture, textureAt);
     if ('pattern' in texture) {
-      if (typeof texture.pattern !== 'string' || !texture.pattern) fail(`${textureAt}.pattern`, 'expected a texture id');
+      if (typeof texture.pattern !== 'string' || !texture.pattern)
+        fail(`${textureAt}.pattern`, 'expected a texture id');
     } else {
       if (typeof texture.image !== 'string') fail(`${textureAt}.image`, 'expected an image');
-      if (texture.average !== undefined && (typeof texture.average !== 'string' || !/^#[0-9a-f]{6}$/i.test(texture.average)))
+      if (
+        texture.average !== undefined &&
+        (typeof texture.average !== 'string' || !/^#[0-9a-f]{6}$/i.test(texture.average))
+      )
         fail(`${textureAt}.average`, 'expected a #rrggbb colour');
     }
     if (texture.turned !== undefined && texture.turned !== true) fail(`${textureAt}.turned`, 'expected true');

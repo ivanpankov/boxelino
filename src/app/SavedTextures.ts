@@ -1,11 +1,6 @@
 import { sameLook } from '../core/ops/textureMaterial';
 import type { SavedTextureStore } from '../io/platform/Platform';
-import {
-  type SavedMaterial,
-  type SavedTexture,
-  readSavedTexture,
-  writeSavedTexture,
-} from '../io/savedTextureFormat';
+import { type SavedMaterial, type SavedTexture, readSavedTexture, writeSavedTexture } from '../io/savedTextureFormat';
 import { freeName } from '../textures/imageFile';
 
 /** One texture of the list: its id in storage, when it was first saved, and the material. */
@@ -47,7 +42,12 @@ const STARTER_MARKER_TEXT = JSON.stringify({ format: 'boxelino-starter-set', ver
 
 /** The id a starter texture is stored under: fixed, so that two tabs starting together write the same entries. */
 export function starterId(name: string): string {
-  return `starter-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'texture'}`;
+  return `starter-${
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'texture'
+  }`;
 }
 
 /** Gives the starter textures: the file in the app (`app/starterSet.ts`). */
@@ -141,9 +141,16 @@ export class SavedTextures {
         const answer = await ask(material.name);
         if (answer === 'cancel') return { status: 'cancelled' };
         if (answer === 'replace') target = named[0];
-        else name = freeName(material.name, this.list().map((e) => e.material.name));
+        else
+          name = freeName(
+            material.name,
+            this.list().map((e) => e.material.name),
+          );
       }
-      const entry = await this.write(target?.id ?? this.newId(), target?.savedAt ?? this.stamp(), { ...material, name });
+      const entry = await this.write(target?.id ?? this.newId(), target?.savedAt ?? this.stamp(), {
+        ...material,
+        name,
+      });
       return { status: target ? 'replaced' : 'saved', entry };
     });
   }
@@ -228,8 +235,7 @@ export class SavedTextures {
       const saved = readSavedTexture(text);
       if (saved) read.set(id, { entry: { id, ...saved }, text });
     }
-    const changed =
-      read.size !== this.held.size || [...read].some(([id, h]) => this.held.get(id)?.text !== h.text);
+    const changed = read.size !== this.held.size || [...read].some(([id, h]) => this.held.get(id)?.text !== h.text);
     this.held = read;
     this.marked = marked;
     if (changed) this.emit();

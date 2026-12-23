@@ -16,7 +16,7 @@ export function trimSpurs(entities: Entities, faces: Iterable<Face>): void {
     if (!entities.faces.has(face.id)) continue;
     const dropped: [Vertex, Vertex][] = [];
     for (const loop of face.loops()) {
-      for (let i = 0; i < loop.length && loop.length >= 3; ) {
+      for (let i = 0; i < loop.length && loop.length >= 3;) {
         const n = loop.length;
         const before = loop[(i + n - 1) % n]!;
         if (before !== loop[(i + 1) % n]) {

@@ -110,6 +110,7 @@ export function paintSwatchFill(fill: HTMLElement, look: SwatchLook, onReady: ()
         : null;
   fill.classList.toggle('textured', thumbnail !== null);
   if (thumbnail) fill.style.backgroundImage = `url(${thumbnail})`;
-  else if (texture?.known && texture.kind === 'image') fill.style.background = tintedAverage(look.color, texture.average);
+  else if (texture?.known && texture.kind === 'image')
+    fill.style.background = tintedAverage(look.color, texture.average);
   fill.style.opacity = String(Math.max(look.opacity, 0.25));
 }

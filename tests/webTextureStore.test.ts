@@ -5,10 +5,21 @@ import { WebTextureStore } from '../src/io/platform/WebTextureStore';
 describe('WebTextureStore without storage', () => {
   const blocked: [string, () => IDBFactory | undefined][] = [
     ['no IndexedDB at all', () => undefined],
-    ['IndexedDB that throws when used (blocked site data)', () => {
-      throw new DOMException('The operation is insecure.', 'SecurityError');
-    }],
-    ['an open that fails', () => ({ open: () => { throw new Error('denied'); } }) as unknown as IDBFactory],
+    [
+      'IndexedDB that throws when used (blocked site data)',
+      () => {
+        throw new DOMException('The operation is insecure.', 'SecurityError');
+      },
+    ],
+    [
+      'an open that fails',
+      () =>
+        ({
+          open: () => {
+            throw new Error('denied');
+          },
+        }) as unknown as IDBFactory,
+    ],
   ];
 
   for (const [name, factory] of blocked) {

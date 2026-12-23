@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  type SavedTexture,
-  readSavedTexture,
-  writeSavedTexture,
-} from '../src/io/savedTextureFormat';
+import { type SavedTexture, readSavedTexture, writeSavedTexture } from '../src/io/savedTextureFormat';
 
 const PICTURE: SavedTexture = {
   savedAt: 1_700_000_000_000,

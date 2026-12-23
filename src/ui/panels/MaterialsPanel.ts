@@ -410,7 +410,8 @@ export class MaterialsPanel extends Panel {
       heading.setAttribute('aria-hidden', 'true'); // each thumbnail's name has its group
       heading.textContent = group.label;
       grid.appendChild(heading);
-      for (const texture of group.textures) grid.appendChild(this.textureSwatch(texture, texture.id === stop, texture.id === selected));
+      for (const texture of group.textures)
+        grid.appendChild(this.textureSwatch(texture, texture.id === stop, texture.id === selected));
     }
     section.appendChild(grid);
     return section;
@@ -432,11 +433,19 @@ export class MaterialsPanel extends Panel {
     field.setAttribute('role', 'group');
     field.setAttribute('aria-label', 'Add or remove textures');
     field.append(
-      this.dialogButton('Get Textures…', 'Get Textures', 'Add textures from the public packs on the internet', 'get textures', () =>
-        this.host.getTextures(),
+      this.dialogButton(
+        'Get Textures…',
+        'Get Textures',
+        'Add textures from the public packs on the internet',
+        'get textures',
+        () => this.host.getTextures(),
       ),
-      this.dialogButton('Import from .boxe…', 'Import from .boxe', 'Add textures from a Boxelino file on this computer', 'import boxe', () =>
-        this.host.importFromFile(),
+      this.dialogButton(
+        'Import from .boxe…',
+        'Import from .boxe',
+        'Add textures from a Boxelino file on this computer',
+        'import boxe',
+        () => this.host.importFromFile(),
       ),
       this.importButton(),
     );
@@ -448,7 +457,13 @@ export class MaterialsPanel extends Panel {
    * A button that opens a dialog and waits for what it does. Reached by keyboard (a mouse click has
    * already let go of the focus), the focus comes back to it afterwards.
    */
-  private dialogButton(text: string, name: string, tip: string, key: string, run: () => Promise<void>): HTMLButtonElement {
+  private dialogButton(
+    text: string,
+    name: string,
+    tip: string,
+    key: string,
+    run: () => Promise<void>,
+  ): HTMLButtonElement {
     const button = this.button(
       text,
       tip,
@@ -538,7 +553,9 @@ export class MaterialsPanel extends Panel {
 
   /** Puts the focus on the control with this `data-focus-key`, if it is there. */
   private focusKey(key: string): void {
-    const target = [...this.body.querySelectorAll<HTMLElement>('[data-focus-key]')].find((e) => e.dataset.focusKey === key);
+    const target = [...this.body.querySelectorAll<HTMLElement>('[data-focus-key]')].find(
+      (e) => e.dataset.focusKey === key,
+    );
     target?.focus();
   }
 

@@ -176,15 +176,25 @@ export async function nameChecks({ browser, check, checkNames, axTree, menu }) {
     // Offline: the error is in the status, which is live, and Try again is a named button.
     await evaluate(`window.__packMode = 'offline'`);
     await clickButton('Get Textures');
-    await waitFor(browser, `${open} && /could not be reached/.test(document.querySelector('dialog.get-dialog [role="status"]').textContent)`, { timeout: 5000 });
+    await waitFor(
+      browser,
+      `${open} && /could not be reached/.test(document.querySelector('dialog.get-dialog [role="status"]').textContent)`,
+      { timeout: 5000 },
+    );
     await settle(browser);
     tree = await nodes();
     await checkNames(browser, 'In the Get Textures dialog, offline');
-    const live = await evaluate(`document.querySelector('dialog.get-dialog [role="status"]').getAttribute('aria-live') ?? 'implicit'`);
+    const live = await evaluate(
+      `document.querySelector('dialog.get-dialog [role="status"]').getAttribute('aria-live') ?? 'implicit'`,
+    );
     check(
       'When the packs cannot be reached the dialog says so in its status, which is announced, and offers Try again and Cancel as named buttons',
-      named(tree, 'button').includes('Try again') && named(tree, 'button').includes('Cancel') && /^(polite|implicit)$/.test(live),
-      `live ${live}; buttons ${named(tree, 'button').filter((n) => n === 'Try again' || n === 'Cancel').join()}`,
+      named(tree, 'button').includes('Try again') &&
+        named(tree, 'button').includes('Cancel') &&
+        /^(polite|implicit)$/.test(live),
+      `live ${live}; buttons ${named(tree, 'button')
+        .filter((n) => n === 'Try again' || n === 'Cancel')
+        .join()}`,
     );
     await press(browser, 'Escape');
     await waitFor(browser, gone, { timeout: 5000 });
@@ -268,7 +278,9 @@ export async function nameChecks({ browser, check, checkNames, axTree, menu }) {
   );
   check(
     'The Import Image dialog has a Group field (a combobox with suggestions) and Width and Height text fields, all named, beside the seamless settings',
-    named(tree, 'combobox').includes('Group') && named(tree, 'textbox').includes('Width') && named(tree, 'textbox').includes('Height'),
+    named(tree, 'combobox').includes('Group') &&
+      named(tree, 'textbox').includes('Width') &&
+      named(tree, 'textbox').includes('Height'),
     `${named(tree, 'combobox').join()}; ${named(tree, 'textbox').join()}`,
   );
   check(
@@ -309,7 +321,9 @@ export async function nameChecks({ browser, check, checkNames, axTree, menu }) {
     const saveNamed = named(tree, 'button').includes('Save to Textures');
     // The import put the texture in the list; saving it again says so and adds nothing.
     await clickButton('Save to Textures');
-    await waitFor(browser, `document.querySelector('.statusbar').innerText.includes('already in Textures')`, { timeout: 5000 });
+    await waitFor(browser, `document.querySelector('.statusbar').innerText.includes('already in Textures')`, {
+      timeout: 5000,
+    });
     await settle(browser);
     tree = await nodes();
     await checkNames(browser, 'With a texture imported into Textures');
@@ -376,9 +390,13 @@ export async function nameChecks({ browser, check, checkNames, axTree, menu }) {
     await waitFor(browser, checklistOpen, { timeout: 5000 });
     await tickImported();
     await clickButton('Remove 1');
-    await waitFor(browser, `[...document.querySelectorAll('dialog[open] button')].some((b) => b.textContent === 'Yes')`, {
-      timeout: 5000,
-    });
+    await waitFor(
+      browser,
+      `[...document.querySelectorAll('dialog[open] button')].some((b) => b.textContent === 'Yes')`,
+      {
+        timeout: 5000,
+      },
+    );
     await clickButton('Yes');
     await waitFor(browser, `!(${imported})`, { timeout: 5000 });
     await settle(browser);
@@ -389,12 +407,18 @@ export async function nameChecks({ browser, check, checkNames, axTree, menu }) {
   await clickButton('Textures');
   // The button is unavailable while no material is current, which is how the steps above leave the model
   // (Undo takes the imported material away): make one current first.
-  await evaluate(`[...document.querySelectorAll('[aria-label="Materials"] > .swatch')].find((s) => s.getAttribute('aria-label') === 'Red').click()`);
-  await waitFor(browser, `[...document.querySelectorAll('button')].some((b) => b.textContent === 'Properties' && !b.disabled)`, {
-    required: true,
-    timeout: 3000,
-    what: 'the Properties button, once a material is current',
-  });
+  await evaluate(
+    `[...document.querySelectorAll('[aria-label="Materials"] > .swatch')].find((s) => s.getAttribute('aria-label') === 'Red').click()`,
+  );
+  await waitFor(
+    browser,
+    `[...document.querySelectorAll('button')].some((b) => b.textContent === 'Properties' && !b.disabled)`,
+    {
+      required: true,
+      timeout: 3000,
+      what: 'the Properties button, once a material is current',
+    },
+  );
   // The disclosure keeps its state while no material is current, so it may already be open: start closed.
   const propertiesExpanded = `[...document.querySelectorAll('button')].find((b) => b.textContent === 'Properties')?.getAttribute('aria-expanded') === 'true'`;
   if (await evaluate(propertiesExpanded)) await clickButton('Properties');
@@ -565,8 +589,12 @@ export async function colourFieldNameChecks({ browser, check, axTree, clickButto
   };
   const swatchesOf = `[aria-label="Materials"] > .swatch`;
   // A plain material.
-  await evaluate(`[...document.querySelectorAll('${swatchesOf}')].find((s) => s.getAttribute('aria-label') === 'Red').click()`);
-  await waitFor(browser, `document.querySelector('.material-editor')?.getAttribute('aria-label') === 'Edit Red'`, { timeout: 3000 });
+  await evaluate(
+    `[...document.querySelectorAll('${swatchesOf}')].find((s) => s.getAttribute('aria-label') === 'Red').click()`,
+  );
+  await waitFor(browser, `document.querySelector('.material-editor')?.getAttribute('aria-label') === 'Edit Red'`, {
+    timeout: 3000,
+  });
   const plain = await colourWell();
   check(
     'The colour field of a plain material is named Colour',
@@ -578,7 +606,9 @@ export async function colourFieldNameChecks({ browser, check, axTree, clickButto
   if (!libraryWasOpen) await clickButton('Textures');
   await waitFor(browser, `document.querySelectorAll('.texture-grid .texture-swatch').length > 0`, { timeout: 3000 });
   await evaluate(`document.querySelector('.texture-grid .texture-swatch').click()`);
-  await waitFor(browser, `/Texture: /.test(document.querySelector('.material-editor')?.textContent ?? '')`, { timeout: 3000 });
+  await waitFor(browser, `/Texture: /.test(document.querySelector('.material-editor')?.textContent ?? '')`, {
+    timeout: 3000,
+  });
   await settle(browser);
   const textured = await colourWell();
   check(
@@ -587,7 +617,9 @@ export async function colourFieldNameChecks({ browser, check, axTree, clickButto
     `${textured.role} "${textured.name}"`,
   );
   // Leave nothing behind: the texture material it added, and the library as it was.
-  await evaluate(`[...document.querySelectorAll('button')].find((b) => /^Undo Add Texture Material/.test(b.title))?.click()`);
+  await evaluate(
+    `[...document.querySelectorAll('button')].find((b) => /^Undo Add Texture Material/.test(b.title))?.click()`,
+  );
   await settle(browser);
   if (!libraryWasOpen) await clickButton('Textures');
   await settle(browser);

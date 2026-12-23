@@ -75,7 +75,12 @@ export function readPackIndex(text: string): PackInfo[] {
   } catch {
     throw new PackError('damaged');
   }
-  if (!isRecord(data) || data.format !== PACK_INDEX_FORMAT || data.version !== PACK_INDEX_VERSION || !Array.isArray(data.packs))
+  if (
+    !isRecord(data) ||
+    data.format !== PACK_INDEX_FORMAT ||
+    data.version !== PACK_INDEX_VERSION ||
+    !Array.isArray(data.packs)
+  )
     throw new PackError('damaged');
   const packs: PackInfo[] = [];
   for (const entry of data.packs) {

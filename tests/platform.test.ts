@@ -251,7 +251,8 @@ describe('platform boundary', () => {
       readFileSync(f, 'utf8')
         .replace(/\/\*[\s\S]*?\*\//g, '')
         .replace(/^\s*\/\/.*$/gm, '');
-    const network = /(?<![.\w])fetch\s*\(|\b(?:globalThis|window|self)\s*\.\s*fetch\b|\bXMLHttpRequest\b|\bsendBeacon\b|\bEventSource\b/;
+    const network =
+      /(?<![.\w])fetch\s*\(|\b(?:globalThis|window|self)\s*\.\s*fetch\b|\bXMLHttpRequest\b|\bsendBeacon\b|\bEventSource\b/;
     const users = files.filter((f) => network.test(code(f)));
     expect(users.map((f) => f.slice(f.indexOf('src')))).toEqual([join('src', 'io', 'texturePacks.ts')]);
   });

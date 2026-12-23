@@ -42,7 +42,9 @@ export function readTextureFile(text: string, name: string): TextureFileContents
   if (typeof version !== 'number' || !Number.isInteger(version) || version < 0)
     return refuse('has no valid version number.');
   if (version > VERSION)
-    return refuse(`was made by a newer version of Boxelino (file version ${version}, this one reads up to ${VERSION}).`);
+    return refuse(
+      `was made by a newer version of Boxelino (file version ${version}, this one reads up to ${VERSION}).`,
+    );
   if (!Array.isArray(data.materials)) return refuse('is damaged: it has no list of materials.');
 
   const textures: SavedMaterial[] = [];

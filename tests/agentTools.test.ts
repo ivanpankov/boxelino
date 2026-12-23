@@ -828,7 +828,7 @@ describe('textures for agents', () => {
     };
     const host = headlessHost(undefined, undefined, textures);
     const api = new ModelApi(host);
-    const call = async <T = EditReport,>(name: string, input: object = {}): Promise<T> => {
+    const call = async <T = EditReport>(name: string, input: object = {}): Promise<T> => {
       const result = await runTool(api, name, input);
       if (!result.ok) throw new Error(`${name}: ${result.error}`);
       return result.value as T;
@@ -1019,7 +1019,9 @@ describe('textures for agents', () => {
     for (const id of ids) expect(message).toContain(id);
     expect(state(s.model)).toBe(before);
     // Each is still there by its id.
-    expect((await s.call<{ material: string }>('create_material', { name: 'Floor', texture: ids[0] })).material).toBeTruthy();
+    expect(
+      (await s.call<{ material: string }>('create_material', { name: 'Floor', texture: ids[0] })).material,
+    ).toBeTruthy();
   });
 
   it('No colour and no texture, a size without a texture, and a size of zero are errors that change nothing', async () => {

@@ -43,7 +43,10 @@ async function makeInPage(starterIds) {
   const pictures = new Map();
   for (const info of TEXTURES) {
     const pixels = generate(info.id, SIZE);
-    pictures.set(info.id, { image: codec.encodeJpeg({ width: SIZE, height: SIZE, pixels }), average: averageColour(pixels) });
+    pictures.set(info.id, {
+      image: codec.encodeJpeg({ width: SIZE, height: SIZE, pixels }),
+      average: averageColour(pixels),
+    });
   }
   /** A model with no geometry whose materials are these textures: a pack. */
   const pack = (ids) => {
@@ -108,7 +111,9 @@ try {
   writeFileSync(resolve(folder, 'index.json'), `${JSON.stringify(index, null, 2)}\n`);
   writeFileSync(new URL('../src/textures/starter.boxe', import.meta.url), starter);
   console.log(`  index.json: ${index.packs.length} packs`);
-  console.log(`  src/textures/starter.boxe: ${STARTER.length} textures, ${(Buffer.byteLength(starter) / 1024).toFixed(0)} KB`);
+  console.log(
+    `  src/textures/starter.boxe: ${STARTER.length} textures, ${(Buffer.byteLength(starter) / 1024).toFixed(0)} KB`,
+  );
 } finally {
   await browser.close();
   await server.close();

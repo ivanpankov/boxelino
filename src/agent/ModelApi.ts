@@ -466,7 +466,9 @@ export class ModelApi {
       throw new ToolError(
         `Several textures are named "${asked}" (ids ${named.map((e) => e.id).join(', ')}). Use one of the ids`,
       );
-    throw new ToolError(`There is no texture "${asked}" in the person's Textures. list_textures shows the textures there are`);
+    throw new ToolError(
+      `There is no texture "${asked}" in the person's Textures. list_textures shows the textures there are`,
+    );
   }
 
   /**

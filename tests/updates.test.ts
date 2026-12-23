@@ -61,7 +61,13 @@ function world(opts: { checkAtStart?: boolean; dirty?: 'save' | 'discard' | 'can
   const log: string[] = [];
   const service = new FakeService(log);
   const answers = { offer: true, restart: true, retry: true };
-  const shown: { version: string; cancel: () => void; updates: UpdateProgress[]; shownAgain: number; closed: boolean }[] = [];
+  const shown: {
+    version: string;
+    cancel: () => void;
+    updates: UpdateProgress[];
+    shownAgain: number;
+    closed: boolean;
+  }[] = [];
   const view: UpdateView = {
     tell: async (m) => void log.push(`tell: ${m}`),
     offer: async (v, installed) => {
@@ -149,7 +155,15 @@ describe('Download only after a yes', () => {
     w.service.check_ = { result: 'available', version: '1.3.0' };
     w.service.duringDownload = () => w.service.emit({ percent: 40, transferred: 4, total: 10 });
     await w.updates.checkNow();
-    expect(w.log).toEqual(['check', 'offer 1.3.0 (have 1.2.0)', 'progress 1.3.0', 'download', 'restart? 1.3.0', 'close question', 'quitAndInstall']);
+    expect(w.log).toEqual([
+      'check',
+      'offer 1.3.0 (have 1.2.0)',
+      'progress 1.3.0',
+      'download',
+      'restart? 1.3.0',
+      'close question',
+      'quitAndInstall',
+    ]);
     expect(w.shown[0]!.updates).toEqual([{ percent: 40, transferred: 4, total: 10 }]);
     expect(w.shown[0]!.closed).toBe(true);
   });

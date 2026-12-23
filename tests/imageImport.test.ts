@@ -221,7 +221,11 @@ describe('importing an image: group, size and the Textures list', { timeout: 30_
   });
 
   it('gives the model and the list the group and size asked for, the same texture in both', async () => {
-    const { model, textures, flashes, run } = setup(1200, 800, () => ({ ...asItIs, group: 'Masonry', size: { width: 2400, height: 1600 } }));
+    const { model, textures, flashes, run } = setup(1200, 800, () => ({
+      ...asItIs,
+      group: 'Masonry',
+      size: { width: 2400, height: 1600 },
+    }));
     const id = await run();
     const material = model.registry.materials.get(id!)!;
     expect(material).toMatchObject({ name: 'marble', group: 'Masonry', texture: { width: 2400, height: 1600 } });
@@ -258,7 +262,10 @@ describe('importing an image: group, size and the Textures list', { timeout: 30_
   });
 
   it('refuses a size of zero or less with a message, and adds nothing anywhere', async () => {
-    const { model, history, textures, messages, run } = setup(400, 300, () => ({ ...asItIs, size: { width: 0, height: 0 } }));
+    const { model, history, textures, messages, run } = setup(400, 300, () => ({
+      ...asItIs,
+      size: { width: 0, height: 0 },
+    }));
     const count = model.registry.materials.size;
     expect(await run()).toBeNull();
     expect(messages).toHaveLength(1);

@@ -211,7 +211,12 @@ describe('texture library: images', () => {
   it('gives an image that is not a data URL no slot and reads nothing', () => {
     const images = source();
     const library = new TextureLibrary(SIZE, { images });
-    for (const bad of ['https://example.com/a.png', 'blob:https://example.com/1', 'file:///a.png', 'data:image/svg+xml;base64,AAAA'])
+    for (const bad of [
+      'https://example.com/a.png',
+      'blob:https://example.com/1',
+      'file:///a.png',
+      'data:image/svg+xml;base64,AAAA',
+    ])
       expect(library.slotFor(material('m1', image(bad))), bad).toBe(0);
     expect(images.asked).toHaveLength(0);
     expect(library.layers).toBe(0);

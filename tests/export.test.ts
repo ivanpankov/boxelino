@@ -355,21 +355,23 @@ describe('textured materials', () => {
   });
 
   it('exports an image with no average colour as the colour alone', () => {
-    const { color } = only(meshOf(texturedBox({ image: 'data:image/jpeg;base64,AAAA', width: 500, height: 500 }, '#336699')));
+    const { color } = only(
+      meshOf(texturedBox({ image: 'data:image/jpeg;base64,AAAA', width: 500, height: 500 }, '#336699')),
+    );
     const own = parseColor('#336699');
     color.forEach((c, k) => expect(c).toBeCloseTo(own[k]!, 6));
   });
 
   it('exports an image whose data is damaged as its average colour too, as it is only a number to export', () => {
-    const { color } = only(meshOf(texturedBox({ image: 'not an image at all', width: 500, height: 500, average: '#ff0000' })));
+    const { color } = only(
+      meshOf(texturedBox({ image: 'not an image at all', width: 500, height: 500, average: '#ff0000' })),
+    );
     expect(color[0]).toBeCloseTo(1, 6);
     expect(color[1]).toBeCloseTo(0, 6);
   });
 
   it('exports a texture this version does not have as the colour alone', () => {
-    for (const texture of [
-      { ...oak, pattern: 'gone' },
-    ]) {
+    for (const texture of [{ ...oak, pattern: 'gone' }]) {
       const { color } = only(meshOf(texturedBox(texture as Material['texture'], '#336699')));
       const own = parseColor('#336699');
       color.forEach((c, k) => expect(c).toBeCloseTo(own[k]!, 6));

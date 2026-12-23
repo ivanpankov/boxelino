@@ -153,7 +153,7 @@ describe('the window', () => {
     expect(github).toEqual(['https://raw.githubusercontent.com/ivanpankov/boxelino-textures/']);
     expect(github[0]!.endsWith('/')).toBe(true); // a source that ends in / matches by path prefix
     expect(sources).not.toContain('https://raw.githubusercontent.com');
-    expect(sources.some((s) => s === '*' || s.startsWith('https:') && s.endsWith('*'))).toBe(false);
+    expect(sources.some((s) => s === '*' || (s.startsWith('https:') && s.endsWith('*')))).toBe(false);
   });
 
   it('sets only the software WebGL fallback among Chromium switches', () => {

@@ -139,6 +139,7 @@ export class TexturePlacer {
       }
     }
     // A face a turn could not reach (none, as the surface is connected) keeps its own plane.
-    for (const f of members) if (!this.placed.has(f)) this.placed.set(f, { frame: textureFrame(f.normal), unroll: null });
+    for (const f of members)
+      if (!this.placed.has(f)) this.placed.set(f, { frame: textureFrame(f.normal), unroll: null });
   }
 }

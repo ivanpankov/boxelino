@@ -58,9 +58,7 @@ export function fibres(size: number, p: FibresParams): Uint8ClampedArray {
       const [at, thickness, strength] = veins[i]!;
       // A vein wanders, with small kinks, swells and thins, and fades out along part of its length.
       const y =
-        at +
-        (fbm(u, 0, 3, 1, 3, s + 43 + i) - 0.5) * 0.09 +
-        (valueNoise(u, 0, 26, 1, s + 47 + i) - 0.5) * 0.012;
+        at + (fbm(u, 0, 3, 1, 3, s + 43 + i) - 0.5) * 0.09 + (valueNoise(u, 0, 26, 1, s + 47 + i) - 0.5) * 0.012;
       let away = w - y;
       away -= Math.round(away);
       const wide = thickness * (0.4 + 1.4 * valueNoise(u, 0, 14, 1, s + 53 + i));

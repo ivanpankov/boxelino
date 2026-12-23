@@ -228,7 +228,7 @@ describe('Textures', () => {
   it('is explained where the guide says where data is kept', () => {
     const files = plain(read('files.md'));
     expect(files).toContain('your list of [Textures]');
-    expect(files).toContain('Clearing the site\'s data in your browser removes all of them');
+    expect(files).toContain("Clearing the site's data in your browser removes all of them");
     expect(files).toContain('A texture you used in a saved `.boxe` file stays in that file');
     expect(files).toContain('keeps its own, the list of textures included');
   });
@@ -248,7 +248,7 @@ describe('Textures', () => {
       'Keep both',
       'Remove Textures…',
       'Models keep their own copy',
-      'clearing the site\'s data erases it',
+      "clearing the site's data erases it",
     ])
       expect(page, text).toContain(text);
     expect(page).not.toContain('My Textures');
@@ -263,7 +263,12 @@ describe('Textures', () => {
 
   it('says in the privacy page that Get Textures… is the only request for textures, and what it sends', () => {
     const privacy = plain(read('privacy.md'));
-    for (const text of ['Get Textures…', 'the only time the app asks for textures', 'no cookies', 'GitHub can see your internet address'])
+    for (const text of [
+      'Get Textures…',
+      'the only time the app asks for textures',
+      'no cookies',
+      'GitHub can see your internet address',
+    ])
       expect(privacy, text).toContain(text);
   });
 

@@ -82,7 +82,10 @@ export class GetTextures {
     } catch (error) {
       if (this.finished || this.pending !== mine) return;
       if (error instanceof PackError && error.kind === 'cancelled') return;
-      this.set({ step: 'error', message: error instanceof PackError ? error.message : new PackError('unreachable').message });
+      this.set({
+        step: 'error',
+        message: error instanceof PackError ? error.message : new PackError('unreachable').message,
+      });
     } finally {
       if (this.pending === mine) this.pending = null;
     }

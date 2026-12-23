@@ -281,7 +281,9 @@ describe('pushPull: cut through (rule 4b)', () => {
     closedAndOutward(model);
     expect(report(model).volume).toBeCloseTo(1e9 - 300 * 400 * 1000, 0);
     // The walls the notch ran along are left with no spur, and no edge is there twice.
-    expect([...e.faces.values()].filter((f) => new Set(f.loops().flat()).size !== f.loops().flat().length)).toHaveLength(0);
+    expect(
+      [...e.faces.values()].filter((f) => new Set(f.loops().flat()).size !== f.loops().flat().length),
+    ).toHaveLength(0);
     const pairs = [...e.edges.values()].map((edge) => [edge.start.id, edge.end.id].sort((a, b) => a - b).join('-'));
     expect(new Set(pairs).size).toBe(pairs.length);
     expect([...e.vertices.values()].some((v) => v.position.distanceTo(P(1000, 0, 0)) < 1e-6)).toBe(false);
@@ -313,8 +315,14 @@ describe('pushPull: cut through (rule 4b)', () => {
       closedAndOutward(model);
       expect(report(model).volume).toBeCloseTo(1e9 - area * 1000, 0);
       // No face is left over where the notch is open, none runs along an edge and back, no edge is there twice.
-      expect([...e.faces.values()].filter((f) => f.outer.every((v) => v.position.x >= x0 && v.position.y <= y1 && v.position.z === (z ? 0 : 1000)))).toHaveLength(0);
-      expect([...e.faces.values()].filter((f) => new Set(f.loops().flat()).size !== f.loops().flat().length)).toHaveLength(0);
+      expect(
+        [...e.faces.values()].filter((f) =>
+          f.outer.every((v) => v.position.x >= x0 && v.position.y <= y1 && v.position.z === (z ? 0 : 1000)),
+        ),
+      ).toHaveLength(0);
+      expect(
+        [...e.faces.values()].filter((f) => new Set(f.loops().flat()).size !== f.loops().flat().length),
+      ).toHaveLength(0);
       const pairs = [...e.edges.values()].map((edge) => [edge.start.id, edge.end.id].sort((p, q) => p - q).join('-'));
       expect(new Set(pairs).size).toBe(pairs.length);
     });
@@ -407,7 +415,11 @@ describe('pushPull: past the far face', () => {
       closed: true,
       curve: { kind: 'circle', center: P(2000, 0, 1500), normal: P(0, -1, 0), radius: 500 },
     });
-    pushPull(e, faceWhere(e, (f) => f.outer.length === 24 && f.inner.length === 0), -500);
+    pushPull(
+      e,
+      faceWhere(e, (f) => f.outer.length === 24 && f.inner.length === 0),
+      -500,
+    );
 
     expect(everyEdgeTwice(e)).toBe(true);
     const block = [...e.groups.values()][0]!.entities;

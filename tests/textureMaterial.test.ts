@@ -18,7 +18,13 @@ const setup = () => {
 };
 
 describe('image materials', () => {
-  const SPEC = { name: 'cladding', image: 'data:image/jpeg;base64,AAAA', width: 1000, height: 666.67, average: '#aa5533' };
+  const SPEC = {
+    name: 'cladding',
+    image: 'data:image/jpeg;base64,AAAA',
+    width: 1000,
+    height: 666.67,
+    average: '#aa5533',
+  };
 
   it('adds one white, opaque material with the image, and one undo removes it', () => {
     const { model, history } = setup();
@@ -156,7 +162,12 @@ describe('what can be saved as a texture', () => {
   it('not a plain colour, a pattern this version lacks, or a picture that cannot be read', () => {
     expect(canSaveTexture(undefined)).toBe(false);
     expect(canSaveTexture({ pattern: 'herringbone-oak', width: 1, height: 1 })).toBe(false);
-    for (const image of ['https://example.com/a.png', 'data:image/svg+xml;base64,AAAA', 'data:image/png;base64,!!!', ''])
+    for (const image of [
+      'https://example.com/a.png',
+      'data:image/svg+xml;base64,AAAA',
+      'data:image/png;base64,!!!',
+      '',
+    ])
       expect(canSaveTexture({ image, width: 1, height: 1 })).toBe(false);
   });
 });
@@ -194,7 +205,13 @@ describe('materials that look alike', () => {
     history.run('Choose', (e) => {
       id = ensureMaterialLike(e, SPEC);
     });
-    expect(model.registry.materials.get(id)).toEqual({ id, name: 'cladding', color: '#ffffff', opacity: 1, texture: PICTURE });
+    expect(model.registry.materials.get(id)).toEqual({
+      id,
+      name: 'cladding',
+      color: '#ffffff',
+      opacity: 1,
+      texture: PICTURE,
+    });
     expect(model.registry.materials.size).toBe(count + 1);
     let again = '';
     history.run('Choose', (e) => {
@@ -284,7 +301,11 @@ describe('materials that look alike', () => {
       });
     });
     expect(model.registry.materials.get(red)!.texture).toBeUndefined();
-    expect(model.registry.materials.get(future)!.texture).toEqual({ pattern: 'herringbone-oak', width: 600, height: 600 });
+    expect(model.registry.materials.get(future)!.texture).toEqual({
+      pattern: 'herringbone-oak',
+      width: 600,
+      height: 600,
+    });
   });
 
   it('copies the texture, so editing the model leaves the source as it was', () => {

@@ -299,7 +299,10 @@ export function importImageDialog(
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       // A field still being edited is committed before the click on Import is handled.
-      for (const [edited, input] of [['width', width], ['height', height]] as const)
+      for (const [edited, input] of [
+        ['width', width],
+        ['height', height],
+      ] as const)
         if (input.value !== prompt.format(sizing.size[edited])) typed(edited, input);
       // The tile's proportion is the one the options give, also when the preview has not been drawn yet.
       if (pending) sizing = afterTileChange(sizing, prompt.preview(options()));

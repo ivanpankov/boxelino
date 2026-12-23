@@ -16,13 +16,20 @@ function coordsOf(placer: TexturePlacer, face: Face): Map<number, number[]> {
   const out = new Float32Array(face.loops().flat().length * 3);
   placer.write(face, out, 0);
   const byVertex = new Map<number, number[]>();
-  face.loops().flat().forEach((v, i) => byVertex.set(v.id, [out[i * 3]!, out[i * 3 + 1]!, out[i * 3 + 2]!]));
+  face
+    .loops()
+    .flat()
+    .forEach((v, i) => byVertex.set(v.id, [out[i * 3]!, out[i * 3 + 1]!, out[i * 3 + 2]!]));
   return byVertex;
 }
 
 describe('texture frames', () => {
   it('a floor takes (x, y), a ceiling the same way round from below', () => {
-    expect(textureFrame(new Vector3(0, 0, 1))).toMatchObject({ u: { x: 1, y: 0, z: 0 }, v: { x: 0, y: 1, z: 0 }, hand: 1 });
+    expect(textureFrame(new Vector3(0, 0, 1))).toMatchObject({
+      u: { x: 1, y: 0, z: 0 },
+      v: { x: 0, y: 1, z: 0 },
+      hand: 1,
+    });
     expect(textureFrame(new Vector3(0, 0, -1)).hand).toBe(-1);
   });
 
@@ -90,7 +97,10 @@ describe('texture coordinates on faces', () => {
       const forward = new TexturePlacer();
       const backward = new TexturePlacer();
       const a = strips.map((s) => [...coordsOf(forward, s).values()]);
-      const b = [...strips].reverse().map((s) => [...coordsOf(backward, s).values()]).reverse();
+      const b = [...strips]
+        .reverse()
+        .map((s) => [...coordsOf(backward, s).values()])
+        .reverse();
       expect(b).toEqual(a);
     });
 

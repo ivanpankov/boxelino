@@ -51,7 +51,6 @@ describe('orderGroups', () => {
 });
 
 describe('groupOf', () => {
-
   it('is the material own group', () => {
     expect(groupOf({ group: 'Roofing', texture: { pattern: 'oak', width: 1, height: 1 } })).toBe('Roofing');
   });

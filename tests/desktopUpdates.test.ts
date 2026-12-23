@@ -312,7 +312,8 @@ describe('the bridge’s update operations', () => {
 
   it('passes nothing the page supplies to the update job: no address, path or version', async () => {
     const { call, given } = wired(true);
-    for (const channel of UPDATE_CHANNELS) await call(channel, 'https://evil.example/latest.yml', '/etc/passwd', { url: 'x' });
+    for (const channel of UPDATE_CHANNELS)
+      await call(channel, 'https://evil.example/latest.yml', '/etc/passwd', { url: 'x' });
     expect(given.map((g) => g.length)).toEqual([1, 1, 1, 1, 1]);
   });
 

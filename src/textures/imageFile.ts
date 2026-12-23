@@ -34,7 +34,8 @@ export const IMAGE_MIME: Readonly<Record<ImageType, string>> = {
 };
 
 const u16be = (b: Uint8Array, at: number): number => (b[at]! << 8) | b[at + 1]!;
-const u32be = (b: Uint8Array, at: number): number => ((b[at]! << 24) | (b[at + 1]! << 16) | (b[at + 2]! << 8) | b[at + 3]!) >>> 0;
+const u32be = (b: Uint8Array, at: number): number =>
+  ((b[at]! << 24) | (b[at + 1]! << 16) | (b[at + 2]! << 8) | b[at + 3]!) >>> 0;
 const u16le = (b: Uint8Array, at: number): number => b[at]! | (b[at + 1]! << 8);
 const u24le = (b: Uint8Array, at: number): number => b[at]! | (b[at + 1]! << 8) | (b[at + 2]! << 16);
 const ascii = (b: Uint8Array, at: number, text: string): boolean =>
@@ -79,7 +80,8 @@ function webpHeader(b: Uint8Array): ImageHeader | null {
     const bits = (b[21]! | (b[22]! << 8) | (b[23]! << 16) | (b[24]! << 24)) >>> 0;
     return { type: 'webp', width: (bits & 0x3fff) + 1, height: ((bits >>> 14) & 0x3fff) + 1 };
   }
-  if (ascii(b, 12, 'VP8X') && b.length >= 30) return { type: 'webp', width: u24le(b, 24) + 1, height: u24le(b, 27) + 1 };
+  if (ascii(b, 12, 'VP8X') && b.length >= 30)
+    return { type: 'webp', width: u24le(b, 24) + 1, height: u24le(b, 27) + 1 };
   return null;
 }
 
@@ -164,7 +166,10 @@ export function averageColour(rgba: ArrayLike<number>): string {
     g += rgba[i + 1]!;
     b += rgba[i + 2]!;
   }
-  const hex = (sum: number) => Math.round(sum / count).toString(16).padStart(2, '0');
+  const hex = (sum: number) =>
+    Math.round(sum / count)
+      .toString(16)
+      .padStart(2, '0');
   return `#${hex(r)}${hex(g)}${hex(b)}`;
 }
 

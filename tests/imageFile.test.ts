@@ -20,21 +20,79 @@ const le24 = (n: number): number[] => [n & 255, (n >>> 8) & 255, (n >>> 16) & 25
 
 /** Just enough of a PNG: the signature and the IHDR chunk. */
 const png = (w: number, h: number): Uint8Array =>
-  Uint8Array.from([0x89, ...text('PNG'), 0x0d, 0x0a, 0x1a, 0x0a, ...be32(13), ...text('IHDR'), ...be32(w), ...be32(h), 8, 6, 0, 0, 0]);
+  Uint8Array.from([
+    0x89,
+    ...text('PNG'),
+    0x0d,
+    0x0a,
+    0x1a,
+    0x0a,
+    ...be32(13),
+    ...text('IHDR'),
+    ...be32(w),
+    ...be32(h),
+    8,
+    6,
+    0,
+    0,
+    0,
+  ]);
 
 /** A JPEG with an APP0 segment, a comment and then a frame header of the given marker. */
 const jpeg = (w: number, h: number, frame = 0xc0): Uint8Array =>
   Uint8Array.from([
-    0xff, 0xd8,
-    0xff, 0xe0, ...be16(16), ...text('JFIF'), 0, 1, 1, 0, ...be16(1), ...be16(1), 0, 0,
-    0xff, 0xfe, ...be16(5), 65, 66, 67,
-    0xff, frame, ...be16(17), 8, ...be16(h), ...be16(w), 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1,
+    0xff,
+    0xd8,
+    0xff,
+    0xe0,
+    ...be16(16),
+    ...text('JFIF'),
+    0,
+    1,
+    1,
+    0,
+    ...be16(1),
+    ...be16(1),
+    0,
+    0,
+    0xff,
+    0xfe,
+    ...be16(5),
+    65,
+    66,
+    67,
+    0xff,
+    frame,
+    ...be16(17),
+    8,
+    ...be16(h),
+    ...be16(w),
+    3,
+    1,
+    0x22,
+    0,
+    2,
+    0x11,
+    1,
+    3,
+    0x11,
+    1,
   ]);
 
 const riff = (chunk: string, data: number[]): Uint8Array =>
-  Uint8Array.from([...text('RIFF'), ...le24(4 + 8 + data.length), 0, ...text('WEBP'), ...text(chunk), ...le24(data.length), 0, ...data]);
+  Uint8Array.from([
+    ...text('RIFF'),
+    ...le24(4 + 8 + data.length),
+    0,
+    ...text('WEBP'),
+    ...text(chunk),
+    ...le24(data.length),
+    0,
+    ...data,
+  ]);
 
-const webpLossy = (w: number, h: number) => riff('VP8 ', [0, 0, 0, 0x9d, 0x01, 0x2a, ...le16(w), ...le16(h), 0, 0, 0, 0]);
+const webpLossy = (w: number, h: number) =>
+  riff('VP8 ', [0, 0, 0, 0x9d, 0x01, 0x2a, ...le16(w), ...le16(h), 0, 0, 0, 0]);
 const webpLossless = (w: number, h: number) => {
   const bits = ((w - 1) | ((h - 1) << 14)) >>> 0;
   return riff('VP8L', [0x2f, bits & 255, (bits >>> 8) & 255, (bits >>> 16) & 255, (bits >>> 24) & 255, 0, 0, 0]);
