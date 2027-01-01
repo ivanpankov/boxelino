@@ -2,6 +2,7 @@ import { Matrix4, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { History } from '../src/commands/History';
 import { Entities } from '../src/core/Entities';
+import { interiorPoint } from '../src/core/geometry';
 import type { Face } from '../src/core/Face';
 import { Model } from '../src/core/Model';
 import { addEdge } from '../src/core/ops/addEdge';
@@ -233,6 +234,21 @@ describe('transformVertices', () => {
     insertGeometry(target, copy);
     expect(target.edges.size).toBe(7);
     expect(target.faces.size).toBe(2);
+  });
+});
+
+describe('interiorPoint', () => {
+  it('stays off the outline when two corners are level but for rounding', () => {
+    // A slanted quad in its own plane: both ends of its long sides differ by about 1e-14.
+    const poly = [
+      { x: 0, y: 0 },
+      { x: 61.72605695288222, y: -2.6645352591003757e-15 },
+      { x: 61.726056952882146, y: 18.75024093805401 },
+      { x: -2.111941824396774, y: 18.750240938054006 },
+    ];
+    const { y } = interiorPoint(poly);
+    expect(y).toBeGreaterThan(1);
+    expect(y).toBeLessThan(17);
   });
 });
 

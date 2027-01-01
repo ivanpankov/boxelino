@@ -97,6 +97,8 @@ export function interiorPoint(poly: readonly Vec2[]): Vec2 {
   let best: Vec2 | null = null;
   let bestWidth = 0;
   for (let i = 0; i + 1 < ys.length; i++) {
+    // Corners level but for rounding make a band whose middle is on the outline, not inside it.
+    if (ys[i + 1]! - ys[i]! < POINT_EPS) continue;
     const y = (ys[i]! + ys[i + 1]!) / 2;
     const xs: number[] = [];
     for (let k = 0; k < poly.length; k++) {
