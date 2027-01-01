@@ -135,6 +135,7 @@ example a side that a line drawn across it split in two, is rounded as one.
 - **A radius that does not fit** is reduced to the largest the faces allow, and the status bar says
   so. A radius of zero or less changes nothing.
 - Type another radius right afterwards to replace the last fillet.
+- A line drawn across the edge, from one face to the other, stays visible over the rounded part.
 - Double-click another edge to round it by the same radius.
 - The strips of a rounded edge shade smoothly, and the lines where they meet the flat faces are
   hidden, so the flat faces keep their shading. The arc where a rounded edge ends against another

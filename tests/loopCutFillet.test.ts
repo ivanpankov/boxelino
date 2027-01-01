@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Edge } from '../src/core/Edge';
 import type { Entities } from '../src/core/Entities';
 import { Model } from '../src/core/Model';
+import { eraseEdges } from '../src/core/ops/erase';
 import { faceSides } from '../src/core/ops/faceSides';
 import { explode, makeGroup } from '../src/core/ops/group';
 import { copyGeometry } from '../src/core/ops/copy';
@@ -340,10 +341,20 @@ describe('fillet and cut again', () => {
     expectTwoFaces(e);
     expectSolid(model, roundedVolume());
     expect([...e.vertices.values()].some((v) => v.position.y === 0 && v.position.z === 1000)).toBe(false);
-    // The cut still runs all the way round: over the strips as well.
+    // The cut still runs all the way round, and is drawn over the strips as well.
     const loop = inPlane(e, 300);
     expect(loop).toHaveLength(12);
     expectLoop(loop);
+    for (const x of loop) expect(x.visible, `edge ${x.id}`).toBe(true);
+  });
+
+  it('erases the whole cut afterwards, giving back the faces', () => {
+    const model = cutThenRounded('left');
+    const e = model.root;
+    eraseEdges(e, inPlane(e, 300));
+    expect(e.faces.size).toBe(14);
+    expectTwoFaces(e);
+    expectSolid(model, roundedVolume());
   });
 
   it('cuts across the fillet again', () => {

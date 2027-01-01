@@ -672,15 +672,18 @@ class Builder {
         this.setSpec(a[k]!, b[k]!, { soft: !seam, hidden: seam });
         if (k + 1 === this.n) this.setSpec(a[k + 1]!, b[k + 1]!, { soft: false, hidden: true });
       }
-      // Across the strip: inside a run they are soft; at a run's end the arc is a visible corner of the
-      // face it ends on, and a mitre between two strips is soft once there are several segments.
+      // Across the strip: inside a run they are soft, unless they carry a line on over it; at a run's
+      // end the arc is a visible corner of the face it ends on, and a mitre between two strips is soft
+      // once there are several segments.
       for (const [v, edge] of [
         [run.verts[i]!, first],
         [run.verts[i + 1]!, last],
       ] as const) {
         const st = this.stations.get(this.key(run, v))!;
         const role = this.topo.roles.get(v)!;
-        const soft = !edge || role.kind === 'through' || (role.kind === 'end2' && this.n > 1);
+        // A drawn line that reaches the edge from both faces goes on across the strip.
+        const crossed = role.kind === 'through' && !!role.gA?.visible && !!role.gB?.visible;
+        const soft = !crossed && (!edge || role.kind === 'through' || (role.kind === 'end2' && this.n > 1));
         for (let k = 0; k < this.n; k++) this.setSpec(st[k]!, st[k + 1]!, { soft, hidden: false });
       }
     }

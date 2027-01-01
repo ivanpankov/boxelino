@@ -19,6 +19,9 @@ The version lives in `package.json` and is shown in Help → About. Newest first
   in documents, autosaves or the browser. The guide's AI assistant and Privacy pages explain it.
 - **`Ctrl+K` works while you type in the assistant's message box.** It closes the pane, and again
   opens it. Before, the key did nothing there, and a browser took it for its address bar.
+- **A line stays visible when you round the edge it crosses.** A line drawn across an edge, from one
+  face to the other, is now drawn over the rounded or chamfered part as well. Before, it disappeared
+  there. A line that only reaches the edge still ends where it did.
 - The desktop app's update check uses a newer `semver` (7.8.6), which fixes a slow pattern in how it
   reads version ranges.
 
