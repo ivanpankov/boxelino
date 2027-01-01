@@ -3,19 +3,7 @@ import type { Edge } from '../src/core/Edge';
 import { Model } from '../src/core/Model';
 import { applyFillet, planFillet } from '../src/core/ops/fillet';
 import { pushPull } from '../src/core/ops/pushPull';
-import { expectTwoFaces, P, polygon, report, snapshotOf } from './filletHelpers';
-
-/** A small seeded generator, so a failing case can be rerun. */
-function rng(seed: number): () => number {
-  let s = seed >>> 0;
-  return () => {
-    s = (s + 0x6d2b79f5) >>> 0;
-    let t = s;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+import { expectTwoFaces, P, polygon, report, rng, snapshotOf } from './filletHelpers';
 
 function shape(model: Model, rand: () => number): { min: number; kind: string } {
   const e = model.root;

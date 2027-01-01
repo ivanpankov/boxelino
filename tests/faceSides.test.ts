@@ -5,9 +5,8 @@ import { Model } from '../src/core/Model';
 import { addPolyline } from '../src/core/ops/addPolyline';
 import { setEdgeFlags } from '../src/core/ops/edgeFlags';
 import { faceSides } from '../src/core/ops/faceSides';
-import { applyCorner, planCorner } from '../src/core/ops/filletCorner';
 import { pushPull } from '../src/core/ops/pushPull';
-import { box, draw, edgeAt, facesWhere, fillet, P, polygon } from './filletHelpers';
+import { box, draw, edgeAt, facesWhere, fillet, P, polygon, roundedRectangle } from './filletHelpers';
 
 const sorted = (values: number[]) => [...values].sort((a, b) => a - b);
 
@@ -47,19 +46,6 @@ function circle(e: Entities, radius: number, segments: number): Face {
   });
   const curve = { kind: 'circle' as const, center: P(0, 0), normal: P(0, 0, 1), radius };
   addPolyline(e, points, { closed: true, curve });
-  return [...e.faces.values()][0]!;
-}
-
-/** A 1 m × 0.6 m rectangle with its four corners rounded. */
-function roundedRectangle(e: Entities, radius: number, segments: number): Face {
-  polygon(e, [P(0, 0), P(1000, 0), P(1000, 600), P(0, 600)]);
-  for (const p of [P(0, 0), P(1000, 0), P(1000, 600), P(0, 600)]) {
-    const vertex = [...e.vertices.values()].find((v) => v.position.distanceTo(p) < 1e-6)!;
-    const face = [...e.faces.values()][0]!;
-    const out = planCorner(e, face, vertex, radius, segments);
-    if (!out.ok) throw new Error(out.reason);
-    applyCorner(e, out.plan);
-  }
   return [...e.faces.values()][0]!;
 }
 

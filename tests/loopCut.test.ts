@@ -403,7 +403,7 @@ describe('loop cut: limits and several cuts', () => {
 
   it('refuses even cuts that would run too near the ends', () => {
     const e = box(new Model(), 1000, 1000, 50);
-    expect(refusal(e, upright(e, 0, 0, 50), { cuts: 50 })).toBe(LOOP_CUT_MESSAGES.noRoom);
+    expect(refusal(e, upright(e, 0, 0, 50), { cuts: 50 })).toBe(LOOP_CUT_MESSAGES.crowded);
   });
 
   it('makes three even cuts', () => {

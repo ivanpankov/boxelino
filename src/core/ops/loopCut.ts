@@ -13,7 +13,7 @@ import {
   to2D,
   type PlaneDef,
 } from '../geometry';
-import { PLANE_EPS, POINT_EPS } from '../tolerance';
+import { PARALLEL_EPS, PLANE_EPS, POINT_EPS } from '../tolerance';
 import type { Vertex } from '../Vertex';
 import { addEdge } from './addEdge';
 import { faceSides, type OutlineRun } from './faceSides';
@@ -27,6 +27,10 @@ import { crosses, MIN_EDGE, refuse, type Refused } from './fillet';
  * `applyLoopCut` draws them; only the last changes the model. A position is a distance along the
  * starting edge from its start, and every straight side the walk crosses maps it linearly onto itself,
  * so the walk is done once per edge and moving a cut only evaluates the maps.
+ *
+ * A cut keeps its proportion from side to side. Across a fillet, and across a face with rounded
+ * corners, it runs square to parallel sides instead, so that it does not bend or lean there; unless
+ * it would then not meet itself again, in which case it keeps its proportion everywhere.
  */
 
 export const MAX_CUTS = 99;
@@ -35,11 +39,13 @@ export const LOOP_CUT_MESSAGES = {
   none: 'Click an edge of a four-sided face to cut.',
   noFace: 'This edge has no face to cut.',
   manyFaces: 'More than two faces meet at this edge, so a cut cannot start there.',
+  corner: 'This edge is part of a rounded corner. Start from a straight edge beside it.',
   sides: 'The faces there do not have four sides, so there is nothing to cut.',
   zero: 'The distance must be above zero.',
   long: 'The distance must be shorter than the edge.',
   count: `The number of cuts must be from 1 to ${MAX_CUTS}.`,
   noRoom: 'There is no room to cut here: the faces are too narrow.',
+  crowded: 'These cuts would run into a corner or too near the end of a side. Make fewer cuts.',
   outside: 'The cut would run outside the face next to this edge.',
 } as const;
 
@@ -66,15 +72,18 @@ interface Step {
   leaveAt: Place;
 }
 
-export interface LoopWalk {
+/** The faces crossed from one edge: one chain for each way that can be taken. */
+interface Route {
+  chains: Step[][];
+  /** The one chain came back to the starting edge, so it can be followed either way round. */
+  ring: boolean;
+}
+
+export interface LoopWalk extends Route {
   edge: Edge;
   /** The positions that keep every cut clear of the ends of the sides it crosses. */
   min: number;
   max: number;
-  /** The faces from the starting edge: one chain for each way that can be taken. */
-  chains: Step[][];
-  /** The one chain came back to the starting edge, so it can be followed either way round. */
-  ring: boolean;
 }
 
 export type WalkOutcome = { ok: true; walk: LoopWalk } | Refused;
@@ -118,12 +127,20 @@ export type LoopCutOutcome = { ok: true; plan: LoopCutPlan } | Refused;
 // ---------------------------------------------------------------------------
 // The walk
 
-/** The side of a four-sided face that `edge` is on, directed from the run's first vertex, and the opposite one. */
-function across(entities: Entities, face: Face, edge: Edge): [OutlineRun, OutlineRun] | null {
-  const { fourSided, sides } = faceSides(entities, face);
+/** A four-sided face as the walk sees it from one of its sides: that side and the opposite one. */
+interface Crossing {
+  enter: OutlineRun;
+  leave: OutlineRun;
+  /** The face has rounded or bevelled corners. */
+  rounded: boolean;
+}
+
+/** How `face` is crossed from the side that `edge` is on, or null when it cannot be. */
+function across(entities: Entities, face: Face, edge: Edge): Crossing | null {
+  const { fourSided, sides, corners } = faceSides(entities, face);
   if (!fourSided) return null;
   const i = sides.findIndex((s) => s.edges.includes(edge));
-  return i < 0 ? null : [sides[i]!, sides[(i + 2) % 4]!];
+  return i < 0 ? null : { enter: sides[i]!, leave: sides[(i + 2) % 4]!, rounded: corners.length > 0 };
 }
 
 function rungOf(run: OutlineRun, reversed: boolean): Rung {
@@ -133,22 +150,37 @@ function rungOf(run: OutlineRun, reversed: boolean): Rung {
   return { from, to, edges: run.edges, length: from.position.distanceTo(to.position) };
 }
 
+/** A side that is not drawn, as the rails and seams of a fillet are. */
+const undrawn = (rung: Rung) => rung.edges.every((e) => !e.visible);
+
+const direction = (rung: Rung) => rung.to.position.clone().sub(rung.from.position).divideScalar(rung.length);
+
+/** The place on `leave` that is square across from `at` on `enter`, or null when the sides are not parallel. */
+function squareAcross(enter: Rung, at: Place, leave: Rung): Place | null {
+  const along = direction(leave);
+  const d = direction(enter);
+  if (d.dot(along) < 0 || d.cross(along).length() > PARALLEL_EPS) return null;
+  const shift = enter.from.position.clone().sub(leave.from.position).dot(along);
+  return { offset: shift + at.offset, scale: at.scale };
+}
+
+/** The place on `leave` at the same proportion of its length. */
+function inProportion(enter: Rung, at: Place, leave: Rung): Place {
+  const ratio = leave.length / enter.length;
+  return { offset: at.offset * ratio, scale: at.scale * ratio };
+}
+
 /**
  * The step across `face` from the side `enter` of it. The two other sides join the ends of `enter` to
- * the ends of `leave`: the start of one side to the end of the opposite one, in outline order. The
- * cut keeps its proportion of the side's length.
+ * the ends of `leave`: the start of one side to the end of the opposite one, in outline order. With
+ * `square`, a face of a fillet or with rounded corners is crossed at right angles to its sides.
  */
-function stepAcross(face: Face, enterRun: OutlineRun, leaveRun: OutlineRun, reversed: boolean, enterAt: Place): Step {
-  const enter = rungOf(enterRun, reversed);
-  const leave = rungOf(leaveRun, !reversed);
-  const ratio = leave.length / enter.length;
-  return {
-    face,
-    enter,
-    enterAt,
-    leave,
-    leaveAt: { offset: enterAt.offset * ratio, scale: enterAt.scale * ratio },
-  };
+function stepAcross(face: Face, crossing: Crossing, reversed: boolean, enterAt: Place, square: boolean): Step {
+  const enter = rungOf(crossing.enter, reversed);
+  const leave = rungOf(crossing.leave, !reversed);
+  const straight = square && (crossing.rounded || undrawn(enter) || undrawn(leave));
+  const leaveAt = (straight && squareAcross(enter, enterAt, leave)) || inProportion(enter, enterAt, leave);
+  return { face, enter, enterAt, leave, leaveAt };
 }
 
 /** The one other face that every edge of `rung` joins to `face`, or null. */
@@ -164,42 +196,37 @@ function beyond(face: Face, rung: Rung): Face | null {
 }
 
 /** The step after `step`, into the face on the other side of where it leaves, or null where the cut stops. */
-function nextStep(entities: Entities, step: Step, crossed: ReadonlySet<Face>): Step | null {
+function nextStep(entities: Entities, step: Step, crossed: ReadonlySet<Face>, square: boolean): Step | null {
   const rung = step.leave;
   const face = beyond(step.face, rung);
   if (!face || crossed.has(face)) return null;
-  const sides = across(entities, face, rung.edges[0]!);
-  if (!sides) return null;
-  const [enter, leave] = sides;
+  const crossing = across(entities, face, rung.edges[0]!);
+  if (!crossing) return null;
+  const { enter } = crossing;
   // The whole side, seen from this face too: a longer one is shared with another face.
   if (enter.edges.length !== rung.edges.length || !rung.edges.every((e) => enter.edges.includes(e))) return null;
-  return stepAcross(face, enter, leave, enter.vertices[0] !== rung.from, step.leaveAt);
+  return stepAcross(face, crossing, enter.vertices[0] !== rung.from, step.leaveAt, square);
 }
 
 /** The step across one of the starting edge's own faces, or null when it cannot be crossed from there. */
-function firstStep(entities: Entities, face: Face, edge: Edge): Step | null {
-  const sides = across(entities, face, edge);
-  if (!sides) return null;
-  const [enter, leave] = sides;
+function firstStep(entities: Entities, face: Face, edge: Edge, square: boolean): Step | null {
+  const crossing = across(entities, face, edge);
+  if (!crossing) return null;
+  const { enter } = crossing;
   const at = enter.vertices[enter.edges.indexOf(edge)]!;
   const reversed = at !== edge.start;
   const from = rungOf(enter, reversed).from;
   const offset = from.position.distanceTo(edge.start.position);
-  return stepAcross(face, enter, leave, reversed, { offset, scale: 1 });
+  return stepAcross(face, crossing, reversed, { offset, scale: 1 }, square);
 }
 
-/** The faces a cut from `edge` crosses, or why there is none. */
-export function walkLoop(entities: Entities, edge: Edge): WalkOutcome {
-  if (entities.edges.get(edge.id) !== edge) return refuse(LOOP_CUT_MESSAGES.none);
-  if (edge.faces.size === 0) return refuse(LOOP_CUT_MESSAGES.noFace);
-  if (edge.faces.size > 2) return refuse(LOOP_CUT_MESSAGES.manyFaces);
-
+function follow(entities: Entities, edge: Edge, square: boolean): Route {
   const crossed = new Set<Face>();
   const chains: Step[][] = [];
   let ring = false;
   for (const face of edge.faces) {
     if (crossed.has(face)) continue;
-    let step = firstStep(entities, face, edge);
+    let step = firstStep(entities, face, edge, square);
     const chain: Step[] = [];
     while (step) {
       chain.push(step);
@@ -208,11 +235,49 @@ export function walkLoop(entities: Entities, edge: Edge): WalkOutcome {
         ring = chains.length === 0;
         break;
       }
-      step = nextStep(entities, step, crossed);
+      step = nextStep(entities, step, crossed, square);
     }
     if (chain.length) chains.push(chain);
   }
-  if (!chains.length) return refuse(LOOP_CUT_MESSAGES.sides);
+  return { chains, ring };
+}
+
+/**
+ * Whether a route that comes to one side from both directions also comes to one point on it, wherever
+ * on the starting edge the cut is. A route that does not come back has nothing to meet.
+ */
+function meets({ chains, ring }: Route, length: number): boolean {
+  const [one, other] = chains;
+  const end = one![one!.length - 1]!;
+  let a: [Rung, Place];
+  let b: [Rung, Place];
+  if (ring) {
+    a = [one![0]!.enter, one![0]!.enterAt];
+    b = [end.leave, end.leaveAt];
+  } else {
+    const otherEnd = other?.[other.length - 1];
+    if (!otherEnd || !end.leave.edges.some((e) => otherEnd.leave.edges.includes(e))) return true;
+    a = [end.leave, end.leaveAt];
+    b = [otherEnd.leave, otherEnd.leaveAt];
+  }
+  // The places move linearly with the position, so agreeing at both ends is agreeing everywhere.
+  return [0, length].every((s) => pointOn(...a, s).distanceTo(pointOn(...b, s)) < POINT_EPS);
+}
+
+/** The faces a cut from `edge` crosses, or why there is none. */
+export function walkLoop(entities: Entities, edge: Edge): WalkOutcome {
+  if (entities.edges.get(edge.id) !== edge) return refuse(LOOP_CUT_MESSAGES.none);
+  if (edge.faces.size === 0) return refuse(LOOP_CUT_MESSAGES.noFace);
+  if (edge.faces.size > 2) return refuse(LOOP_CUT_MESSAGES.manyFaces);
+  const onCorner = [...edge.faces].some((face) =>
+    faceSides(entities, face).corners.some((c) => c.edges.includes(edge)),
+  );
+  if (onCorner) return refuse(LOOP_CUT_MESSAGES.corner);
+
+  let route = follow(entities, edge, true);
+  if (!route.chains.length) return refuse(LOOP_CUT_MESSAGES.sides);
+  if (!meets(route, edge.length())) route = follow(entities, edge, false);
+  const { chains, ring } = route;
 
   let min = 0;
   let max = edge.length();
@@ -305,7 +370,7 @@ export function planCuts(entities: Entities, walk: LoopWalk, request: CutRequest
     const n = request.cuts;
     if (!Number.isInteger(n) || n < 1 || n > MAX_CUTS) return refuse(LOOP_CUT_MESSAGES.count);
     positions = Array.from({ length: n }, (_, i) => (length * (i + 1)) / (n + 1));
-    if (!positions.every(allowed)) return refuse(LOOP_CUT_MESSAGES.noRoom);
+    if (!positions.every(allowed)) return refuse(LOOP_CUT_MESSAGES.crowded);
   } else {
     const distance = Math.abs(request.distance);
     if (!(distance >= POINT_EPS)) return refuse(LOOP_CUT_MESSAGES.zero);
