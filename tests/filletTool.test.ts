@@ -238,12 +238,12 @@ describe('Fillet tool: groups and components', () => {
 describe('Fillet in the catalogue', () => {
   it('sits after Scale in the Modify group with the key I, which no other command has', () => {
     const tools = createTools();
-    expect(tools.modify.at(-1)?.id).toBe('fillet');
-    expect(tools.modify.at(-2)?.id).toBe('scale');
+    const at = tools.modify.findIndex((t) => t.id === 'fillet');
+    expect(tools.modify[at - 1]?.id).toBe('scale');
     const keymap = new Keymap(commandsFor(Object.values(tools).flat()));
     expect(keymap.lookup({ key: 'i' })).toBe('tool:fillet');
     expect(keymap.lookup({ key: 'o' })).toBe('tool:orbit');
-    const fillet = tools.modify.at(-1)!;
+    const fillet = tools.modify[at]!;
     expect(fillet.label).toBe('Fillet');
     expect(fillet.vcbLabel()).toBe('Radius');
     expect(fillet.icon).not.toMatch(/stroke|fill/);

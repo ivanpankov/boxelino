@@ -55,6 +55,10 @@ export function describeCall(name: string, input: unknown, format: (mm: number) 
       const what = Array.isArray(i.edges) ? target({ edges: i.edges }) : `a corner of face ${id('face')}`;
       return `${num('segments') === 1 ? 'Chamfer' : 'Round'} ${what} by ${format(num('radius') ?? 0)}`;
     }
+    case 'loop_cut': {
+      const cuts = num('cuts') ?? 1;
+      return `${cuts > 1 ? `${cuts} loop cuts` : 'Loop cut'} from edge ${id('edge')}`;
+    }
     case 'erase':
       return `Erase ${target(i)}`;
     case 'make_group':

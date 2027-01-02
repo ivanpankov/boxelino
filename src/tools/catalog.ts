@@ -6,6 +6,7 @@ import { EraserTool } from './EraserTool';
 import { FilletTool } from './FilletTool';
 import { SweepTool } from './SweepTool';
 import { LineTool } from './LineTool';
+import { LoopCutTool } from './LoopCutTool';
 import { MoveTool } from './MoveTool';
 import { createNavigationTools } from './NavigationTool';
 import { OffsetTool } from './OffsetTool';
@@ -55,7 +56,15 @@ export function createTools(): ToolGroups {
   return {
     basics: [new SelectTool(), new LineTool(), new EraserTool()],
     draw: [new RectangleTool(), new CircleTool(), new PolygonTool(), new ArcTool()],
-    modify: [new PushPullTool(), new MoveTool(), new RotateTool(), new AlignTool(), new ScaleTool(), new FilletTool()],
+    modify: [
+      new PushPullTool(),
+      new MoveTool(),
+      new RotateTool(),
+      new AlignTool(),
+      new ScaleTool(),
+      new FilletTool(),
+      new LoopCutTool(),
+    ],
     construct: [new OffsetTool(), new SweepTool(), new TapeTool(), new ProtractorTool(), new SectionPlaneTool()],
     annotate: [new DimensionTool(), new TextTool()],
     materials: [new PaintTool()],

@@ -99,7 +99,10 @@ export class FakeOverlay {
     this.grips = points.map((p) => p.clone());
     this.activeGrip = active && points.length ? active.clone() : null;
   }
-  setTooltip() {}
+  tooltip: string | null = null;
+  setTooltip(text: string | null) {
+    this.tooltip = text;
+  }
   setMarquee(rect: unknown, crossing = false) {
     this.marquee = rect ? { rect, crossing } : null;
   }
@@ -110,6 +113,7 @@ export class FakeOverlay {
     this.marquee = null;
     this.preview = null;
     this.segments = null;
+    this.tooltip = null;
     this.protractor = null;
     this.grips = [];
     this.activeGrip = null;

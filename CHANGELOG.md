@@ -6,6 +6,12 @@ The version lives in `package.json` and is shown in Help → About. Newest first
 
 ## 2.1.0 - Unreleased
 
+- **Loop Cut**, a new tool in the Modify group (key `U`). It cuts all the way round a solid in one
+  step, from face to face across their opposite sides, also across rounded and beveled edges. Type a
+  number before you click for that many even cuts, or click and place one cut with the pointer, with
+  the middle marked. You can also type a distance, `3x` for three even cuts or `/4` for four equal
+  parts, and with one edge selected type it without the pointer. The guide's Modify tools page
+  explains where a cut stops. The assistant and Claude Code can cut loops too.
 - **Attach pictures and PDFs to an assistant message.** Show Claude a photo, a sketch, a floor plan
   or a screenshot. Press **Attach** beside **Send**, paste a picture into the message box, or drop
   files on the pane. They wait above the message box with their names and sizes, each with a button
@@ -19,6 +25,9 @@ The version lives in `package.json` and is shown in Help → About. Newest first
   in documents, autosaves or the browser. The guide's AI assistant and Privacy pages explain it.
 - **`Ctrl+K` works while you type in the assistant's message box.** It closes the pane, and again
   opens it. Before, the key did nothing there, and a browser took it for its address bar.
+- **A line stays visible when you round the edge it crosses.** A line drawn across an edge, from one
+  face to the other, is now drawn over the rounded or chamfered part as well. Before, it disappeared
+  there. A line that only reaches the edge still ends where it did.
 - The desktop app's update check uses a newer `semver` (7.8.6), which fixes a slow pattern in how it
   reads version ranges.
 - **Drawing a shape over existing edges gives it a face.** A rectangle, circle, polygon or closed

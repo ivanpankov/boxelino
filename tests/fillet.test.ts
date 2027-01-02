@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest';
+import type { Entities } from '../src/core/Entities';
 import { Model } from '../src/core/Model';
 import { addEdge } from '../src/core/ops/addEdge';
 import { addPolyline } from '../src/core/ops/addPolyline';
+import { setEdgeFlags } from '../src/core/ops/edgeFlags';
+import { eraseEdges } from '../src/core/ops/erase';
 import { planFillet } from '../src/core/ops/fillet';
 import { makeGroup } from '../src/core/ops/group';
 import { pushPull } from '../src/core/ops/pushPull';
+import { smoothNormal } from '../src/core/ops/smooth';
 import {
   box,
+  draw,
   edgeAt,
   expectSolid,
   expectTwoFaces,
@@ -304,6 +309,112 @@ describe('fillet: refusals change nothing', () => {
     const out = planFillet(e, [edgeAt(e, P(0, 0, 1000), P(1000, 0, 1000)), soft], 50);
     expect(out.ok).toBe(false);
     expect(snapshotOf(e)).toBe(before);
+  });
+});
+
+describe('fillet: lines across a rounded edge', () => {
+  /** The edges lying in the plane x = 300: a line there, over whatever it crosses. */
+  const line = (e: Entities) =>
+    [...e.edges.values()].filter((x) => [x.start, x.end].every((v) => Math.abs(v.position.x - 300) < 1e-6));
+  /** The edges of that line over the rounding of the front top edge. */
+  const across = (e: Entities) =>
+    line(e).filter((x) => [x.start, x.end].every((v) => v.position.z >= 900 - 1e-6 && v.position.y <= 100 + 1e-6));
+
+  const onTop = (e: Entities) => draw(e, P(300, 0, 1000), P(300, 1000, 1000));
+  const onFront = (e: Entities) => draw(e, P(300, 0, 0), P(300, 0, 1000));
+
+  /** A box with the given lines drawn on it, its front top edge then rounded. */
+  function roundedWith(lines: ((e: Entities) => void)[], segments = 8): Model {
+    const model = new Model();
+    const e = box(model);
+    for (const l of lines) l(e);
+    const half = [...e.edges.values()].find((x) =>
+      [x.start, x.end].every((v) => v.position.y === 0 && v.position.z === 1000),
+    )!;
+    fillet(e, [half], 100, segments);
+    expectTwoFaces(e);
+    expectSolid(model);
+    return model;
+  }
+
+  it.each([1, 8])('stays visible over the strips, %i segments', (segments) => {
+    const e = roundedWith([onTop, onFront], segments).root;
+    expect(across(e)).toHaveLength(segments);
+    for (const x of across(e)) expect(x.visible).toBe(true);
+    // The top, the strips and the front: drawn from end to end.
+    expect(line(e).filter((x) => x.visible)).toHaveLength(segments + 2);
+  });
+
+  it('leaves the shading of the strips as it is', () => {
+    const e = roundedWith([onTop, onFront]).root;
+    for (const edge of across(e)) {
+      const [a, b] = [...edge.faces];
+      for (const v of [edge.start, edge.end]) {
+        expect(smoothNormal(a!, v).distanceTo(smoothNormal(b!, v))).toBeLessThan(1e-9);
+      }
+    }
+  });
+
+  it.each([
+    ['the top', onTop],
+    ['the front', onFront],
+  ])('ends where it did with a line on %s only', (_, draws) => {
+    const e = roundedWith([draws]).root;
+    const over = across(e);
+    expect(over).toHaveLength(8);
+    for (const x of over) expect([x.soft, x.visible]).toEqual([true, false]);
+  });
+
+  it('stays soft when one of the two lines is not drawn', () => {
+    const e = roundedWith([
+      onTop,
+      onFront,
+      (x) => setEdgeFlags(x, [edgeAt(x, P(300, 0, 1000), P(300, 1000, 1000))], { hidden: true }),
+    ]).root;
+    for (const x of across(e)) expect(x.visible).toBe(false);
+  });
+
+  it('can be erased afterwards, giving back the faces', () => {
+    const model = roundedWith([onTop, onFront]);
+    const e = model.root;
+    const volume = report(model).volume;
+    eraseEdges(e, line(e));
+    expect(e.faces.size).toBe(14);
+    expectSolid(model, volume);
+  });
+
+  it('stays visible across mitred and inside edges', () => {
+    const model = new Model();
+    const e = box(model);
+    onTop(e);
+    onFront(e);
+    const top = [...e.edges.values()].filter((x) =>
+      [x.start, x.end].every((v) => v.position.z === 1000 && (v.position.y === 0 || v.position.x === 0)),
+    );
+    fillet(e, top, 100);
+    expectSolid(model);
+    const strips = line(e).filter((x) =>
+      [x.start, x.end].every((v) => v.position.z >= 900 - 1e-6 && v.position.y <= 100 + 1e-6),
+    );
+    expect(strips).toHaveLength(8);
+    for (const x of strips) expect(x.visible).toBe(true);
+
+    const other = new Model();
+    const l = other.root;
+    polygon(l, [P(0, 0), P(2000, 0), P(2000, 1000), P(1000, 1000), P(1000, 2000), P(0, 2000)]);
+    pushPull(l, [...l.faces.values()][0]!, 1000);
+    draw(l, P(2000, 1000, 500), P(1000, 1000, 500), P(1000, 2000, 500));
+    const inside = [...l.edges.values()].filter((x) =>
+      [x.start, x.end].every((v) => v.position.x === 1000 && v.position.y === 1000),
+    );
+    expect(inside).toHaveLength(2);
+    fillet(l, [inside[0]!], 100);
+    expectSolid(other);
+    const level = [...l.edges.values()].filter(
+      (x) => [x.start, x.end].every((v) => v.position.z === 500) && x.length() < 50,
+    );
+    expect(level).toHaveLength(8);
+    for (const x of level) expect(x.visible).toBe(true);
   });
 });
 

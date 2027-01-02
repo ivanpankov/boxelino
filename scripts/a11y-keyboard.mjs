@@ -324,6 +324,93 @@ export async function keyboardChecks({ browser, check }) {
   await press(browser, 'Escape');
   await press(browser, ' ');
 
+  // ------------------------------------------------ Loop Cut, from the keyboard
+  const statusSays = (text) =>
+    waitFor(browser, `document.querySelector('.status-text').textContent.includes(${JSON.stringify(text)})`, {
+      timeout: 2000,
+    });
+  const undoName = () => evaluate(`document.querySelector('.viewbar button[aria-label="Undo"]').title`);
+  const type = async (text) => {
+    for (const key of text) await press(browser, key);
+    await press(browser, 'Enter');
+  };
+  await press(browser, 'u');
+  await waitFor(
+    browser,
+    `document.querySelector('.tool-button[aria-pressed="true"]')?.getAttribute('aria-label') === 'Loop Cut'`,
+    { timeout: 2000 },
+  );
+  let loopCut = await readout();
+  check(
+    'The key U makes Loop Cut the active tool, and the measurements box is labelled Cuts (Loop Cut by keyboard)',
+    (await activeTool()) === 'Loop Cut' && loopCut.label === 'Cuts',
+    `${await activeTool()}; ${loopCut.label}`,
+  );
+  await type('3');
+  await statusSays('make 3 cuts');
+  loopCut = await readout();
+  check(
+    'A number typed sets the number of cuts for the next click, and the status line says so (Loop Cut by keyboard)',
+    /make 3 cuts/.test(loopCut.status),
+    loopCut.status,
+  );
+  await press(browser, 'Escape');
+  await press(browser, 'a', { ctrl: true });
+  // A fraction is a length, never a number of cuts.
+  await type('0.5');
+  await statusSays('one edge');
+  loopCut = await readout();
+  check(
+    'With everything selected, a typed distance is refused in the status line, which asks for one edge (Loop Cut by keyboard)',
+    /Select one edge/.test(loopCut.status),
+    loopCut.status,
+  );
+  // The mouse only draws a four-sided face on the ground and selects one of its edges. Its slanted sides
+  // stay clear of the axis directions, which would lift a corner off the ground.
+  await press(browser, ' ');
+  await press(browser, 'Escape');
+  await press(browser, 'l');
+  const corners = [inView(0.15, 0.84), inView(0.4, 0.84), inView(0.35, 0.95), inView(0.2, 0.95)];
+  for (const corner of [...corners, corners[0]]) {
+    await mouse(browser, corner.x, corner.y, { event: 'mouseMoved' });
+    await settle(browser);
+    await mouse(browser, corner.x, corner.y);
+    await settle(browser);
+  }
+  await press(browser, 'Escape');
+  await press(browser, ' ');
+  const side = inView(0.275, 0.84);
+  await mouse(browser, side.x, side.y);
+  await settle(browser);
+  await press(browser, 'u');
+  // With a fraction, so that it is a distance even with the pointer resting on the edge.
+  await type('1000.5');
+  await statusSays('shorter than the edge');
+  loopCut = await readout();
+  check(
+    'A distance longer than the selected edge is refused with its reason in the status line (Loop Cut by keyboard)',
+    /shorter than the edge/.test(loopCut.status),
+    loopCut.status,
+  );
+  const before = await undoName();
+  await type('0.3');
+  await statusSays('Cut made');
+  const made = await undoName();
+  await press(browser, 'z', { ctrl: true });
+  await waitFor(
+    browser,
+    `document.querySelector('.viewbar button[aria-label="Undo"]').title === ${JSON.stringify(before)}`,
+    { timeout: 2000 },
+  );
+  check(
+    'A distance typed with one edge selected cuts from it without the pointer, and Ctrl+Z takes the cut back (Loop Cut by keyboard)',
+    /Loop Cut/.test(made) && !/Loop Cut/.test(await undoName()),
+    `${before} → ${made} → ${await undoName()}`,
+  );
+  // The four lines of the face.
+  for (let i = 0; i < 4; i++) await press(browser, 'z', { ctrl: true });
+  await press(browser, ' ');
+
   // ------------------------------------------------ scene tabs
   await fromStart();
   const tab = await tabTo((x) => x.role === 'tab', 'the scene tabs');

@@ -19,6 +19,7 @@ export const WORKING_NOTES = `How geometry behaves
 - Loose geometry sticks to whatever it touches: a box drawn against another merges into it. Build one part, group it (make_group with connected_to_face), then build the next part. Grouped geometry does not stick to anything outside the group.
 - Solids come from a face and push_pull. A positive distance goes along the face's normal; a rectangle drawn on the ground faces up.
 - fillet rounds edges of solids (at most two rounded edges at a corner) or a corner of a flat face; with segments 1 it bevels.
+- loop_cut cuts all the way round a solid from one edge: it crosses four-sided faces and rounded edges, and stops at any other face.
 - Ids belong to the container being edited. Use enter_context to edit inside a group and leave_context when done.
 - Editing tools report the faces they created, with normals and centres. Use those ids rather than guessing, and find_faces or list_entities for others. After an error, or when the person may have changed the model, read it again before editing.
 

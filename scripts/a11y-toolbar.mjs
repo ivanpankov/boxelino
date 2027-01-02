@@ -3,7 +3,7 @@ import { focusPageStart, mouse, press, settle, waitFor } from './a11y-cdp.mjs';
 
 /** The tool buttons in palette order, with "|" for a separator. */
 const ALL =
-  'Select, Line, Eraser, |, Rectangle, Circle, Polygon, Arc, |, Push/Pull, Move, Rotate, Align, Scale, Fillet, |, ' +
+  'Select, Line, Eraser, |, Rectangle, Circle, Polygon, Arc, |, Push/Pull, Move, Rotate, Align, Scale, Fillet, Loop Cut, |, ' +
   'Offset, Sweep, Tape Measure, Protractor, Section Plane, |, Dimension, Text, |, Paint Bucket, |, Orbit, Pan, Zoom';
 const NAMES = ALL.split(', ').filter((name) => name !== '|');
 /** The palette without these buttons, its separators as they are with every group still there. */
@@ -76,7 +76,7 @@ export async function toolbarChecks({ browser, check, checkNames, axTree, menu, 
 
   // ------------------------------------------------ first start
   check(
-    'On first start all 23 tool buttons are on the palette (First start)',
+    'On first start all 25 tool buttons are on the palette (First start)',
     (await palette()) === ALL,
     await palette(),
   );
@@ -146,7 +146,7 @@ export async function toolbarChecks({ browser, check, checkNames, axTree, menu, 
   const some = await palette();
   await click(`[...document.querySelectorAll('dialog button')].find((b) => b.textContent === 'Reset')`);
   check(
-    'Reset ticks every box and puts all 23 buttons back (Reset)',
+    'Reset ticks every box and puts all 25 buttons back (Reset)',
     some === without('Line', 'Arc', 'Text', 'Zoom') && (await unticked()) === '' && (await palette()) === ALL,
     `before: ${some}\nafter: ${await palette()}; unticked: "${await unticked()}"`,
   );
@@ -155,9 +155,9 @@ export async function toolbarChecks({ browser, check, checkNames, axTree, menu, 
   await toggle('Offset', 'Sweep', 'Tape Measure', 'Protractor', 'Section Plane', 'Dimension', 'Text');
   let shown = await palette();
   check(
-    'With the construction and annotation tools hidden, one separator stands between Fillet and Paint Bucket (Hide a whole group)',
+    'With the construction and annotation tools hidden, one separator stands between Loop Cut and Paint Bucket (Hide a whole group)',
     shown ===
-      'Select, Line, Eraser, |, Rectangle, Circle, Polygon, Arc, |, Push/Pull, Move, Rotate, Align, Scale, Fillet, |, Paint Bucket, |, Orbit, Pan, Zoom',
+      'Select, Line, Eraser, |, Rectangle, Circle, Polygon, Arc, |, Push/Pull, Move, Rotate, Align, Scale, Fillet, Loop Cut, |, Paint Bucket, |, Orbit, Pan, Zoom',
     shown,
   );
   await reset();

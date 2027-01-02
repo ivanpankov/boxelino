@@ -3,12 +3,13 @@ import { componentIds, eraseIds, explodeIds, groupIds, type NodeRef } from '../a
 import type { ChangeSet, Entities } from '../core/Entities';
 import type { Edge } from '../core/Edge';
 import type { Face } from '../core/Face';
-import { drawingBasis, from2D } from '../core/geometry';
+import { drawingBasis, from2D, pointSegment } from '../core/geometry';
 import { isPatternTexture, type Texture } from '../core/Material';
 import type { Model } from '../core/Model';
 import { addPolyline } from '../core/ops/addPolyline';
 import { applyFillet, DEFAULT_SEGMENTS, MESSAGES, planFillet } from '../core/ops/fillet';
 import { applyCorner, planCorner } from '../core/ops/filletCorner';
+import { applyLoopCut, planLoopCut, type CutRequest, type LoopCutPlan } from '../core/ops/loopCut';
 import { sweep } from '../core/ops/sweep';
 import { offset } from '../core/ops/offset';
 import { paintFaces, repaintGroup } from '../core/ops/paint';
@@ -128,6 +129,11 @@ export interface ArrayOptions {
   copies?: number;
   /** With `copies`: put the copies between the original and the full move instead of beyond it. */
   divide?: boolean;
+}
+
+/** An `EditReport` that also says where each loop cut was made and whether it closed. */
+export interface LoopCutReport extends EditReport {
+  cuts: { point: Vec3; closed: boolean }[];
 }
 
 export type EntityKind = 'faces' | 'edges' | 'groups' | 'instances' | 'materials';
@@ -322,6 +328,42 @@ export class ModelApi {
     if (report.changed && used < radius - 1e-6)
       report.note = `The radius was reduced to ${round(used)} mm: the faces could not take ${round(radius)} mm`;
     return report;
+  }
+
+  /**
+   * Cuts across four-sided faces from `edge` until the cut closes or has to stop: through `point` on
+   * the edge, or `cuts` evenly spaced times, or once in the middle. As with the Loop Cut tool, a cut
+   * too near a corner is moved, and the note says where to.
+   */
+  loopCut(options: { edge: number; point?: Vec3; cuts?: number }): LoopCutReport {
+    const { point: through, cuts } = options;
+    if (through && cuts !== undefined) throw new ToolError('Give either a point or a number of cuts, not both');
+    const edge = this.edge(options.edge);
+    const start = edge.start.position.clone();
+    const end = edge.end.position.clone();
+    const length = edge.length();
+
+    let request: CutRequest;
+    if (cuts !== undefined) request = { cuts };
+    else {
+      const on = through && pointSegment(vec(through), start, end);
+      if (on && on.dist > 1) throw new ToolError(`The point is not within 1 mm of edge ${edge.id}`);
+      request = { distance: on ? on.t * length : length / 2, from: edge.start };
+    }
+
+    let plan: LoopCutPlan | undefined;
+    const report = this.edit('Loop Cut', (e) => {
+      const out = planLoopCut(e, e.edges.get(options.edge)!, request);
+      if (!out.ok) throw new ToolError(out.reason);
+      plan = out.plan;
+      applyLoopCut(e, out.plan);
+    });
+    const made = plan!.cuts.map((cut) => ({
+      point: point(start.clone().lerp(end, cut.at / length)),
+      closed: cut.closed,
+    }));
+    if (plan!.moved) report.note = `The cut cannot go nearer a corner: it was made at [${made[0]!.point.join(', ')}]`;
+    return { ...report, cuts: made };
   }
 
   /** Sweeps a profile face along a chain of edges. */

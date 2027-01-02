@@ -36,6 +36,8 @@ work. To answer, Claude also reads the model.
   empty list it will tell you.
 - It can round and bevel edges and the corners of flat faces: "round the top edges of the table by
   1.5 cm".
+- It can cut loops around solids, as [Loop Cut](./tools/modify.md#loop-cut) does: "cut the cabinet
+  all round 10 cm above the floor".
 - Its edits appear in the model as it makes them. Each step is a row that you can open to see the
   exact values, and **Thinking** rows summarise its reasoning.
 - While it works you can look around and select, but your own edits and undo wait. **Stop** ends the

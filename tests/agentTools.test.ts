@@ -5,6 +5,7 @@ import { type EditReport, ModelApi } from '../src/agent/ModelApi';
 import { AGENT_TOOLS, resultText, runTool } from '../src/agent/tools';
 import { unsupportedKeywords } from '../src/agent/validate';
 import type { Model } from '../src/core/Model';
+import { LOOP_CUT_MESSAGES } from '../src/core/ops/loopCut';
 import { containerBounds, curveEdges } from '../src/core/ops/query';
 import { snapshotModel } from '../src/core/serialize';
 import { MoveTool } from '../src/tools/MoveTool';
@@ -15,6 +16,7 @@ import { PushPullTool } from '../src/tools/PushPullTool';
 import { RotateTool } from '../src/tools/RotateTool';
 import { buildOutline } from '../src/ui/panels/viewModels';
 import { UnitSettings } from '../src/units/UnitSettings';
+import { edgeAt } from './filletHelpers';
 import { P, World, headlessHost } from './helpers';
 
 function setup() {
@@ -618,6 +620,126 @@ describe('fillet', () => {
   });
 });
 
+describe('loop_cut', () => {
+  type Report = EditReport & { cuts: { point: number[]; closed: boolean }[] };
+  type Point = [number, number, number];
+
+  /** The id of the edge between two points. */
+  const edgeId = (s: Setup, a: Point, b: Point) => edgeAt(s.model.root, P(...a), P(...b)).id;
+  /** The heights of the corners between the ground and the top of a 1000 mm box, each once. */
+  const heights = (s: Setup) =>
+    [...new Set([...s.model.root.vertices.values()].map((v) => Math.round(v.position.z)))]
+      .filter((z) => z > 0 && z < 1000)
+      .sort((a, b) => a - b);
+  const upright = (s: Setup) => edgeId(s, [0, 0, 0], [0, 0, 1000]);
+  const cube = async () => {
+    const s = setup();
+    await box(s, [0, 0, 0], [1000, 1000, 1000]);
+    return s;
+  };
+
+  it('Cut at a height: split all round, the loop closed, and one undo restores the box', async () => {
+    const s = await cube();
+    const before = state(s.model);
+    const report = await s.call<Report>('loop_cut', { edge: upright(s), point: [0, 0, 300] });
+    expect(report.changed).toBe(true);
+    expect(report.cuts).toEqual([{ point: [0, 0, 300], closed: true }]);
+    expect(report.note).toBeUndefined();
+    expect(report.created.faces.length).toBeGreaterThan(0);
+    expect(s.model.root.faces.size).toBe(10);
+    expect(heights(s)).toEqual([300]);
+    expect(s.history.undoLabel).toBe('Loop Cut');
+    s.history.undo();
+    expect(state(s.model)).toBe(before);
+  });
+
+  it('With no point and no number, one cut in the middle; a point within 1 mm counts as on the edge', async () => {
+    const s = await cube();
+    expect((await s.call<Report>('loop_cut', { edge: upright(s) })).cuts[0]!.point).toEqual([0, 0, 500]);
+    s.history.undo();
+    const near = await s.call<Report>('loop_cut', { edge: upright(s), point: [0.6, 0, 200] });
+    expect(near.cuts[0]!.point).toEqual([0, 0, 200]);
+  });
+
+  it('Even cuts on a rounded box: three closed loops across the strips, and the new faces listed', async () => {
+    const s = await cube();
+    await s.call('fillet', { edges: [edgeId(s, [0, 0, 1000], [1000, 0, 1000])], radius: 100 });
+    const faces = s.model.root.faces.size;
+    // The far top edge, parallel to the rounded one, is cut across: the loops cross the strips.
+    const report = await s.call<Report>('loop_cut', {
+      edge: edgeId(s, [0, 1000, 1000], [1000, 1000, 1000]),
+      cuts: 3,
+    });
+    expect(report.cuts.map((c) => c.closed)).toEqual([true, true, true]);
+    expect(report.cuts.map((c) => c.point[0]).sort((a, b) => a! - b!)).toEqual([250, 500, 750]);
+    // The two side faces are not crossed; the top, the bottom, the other side and each of the 8 strips are.
+    expect(s.model.root.faces.size).toBe(faces + 3 * 12);
+    expect(report.created.faces.length).toBeGreaterThanOrEqual(3 * 12);
+    for (const f of report.created.faces) expect(s.model.root.faces.has(f.id)).toBe(true);
+  });
+
+  it('A cut that stops: the reply says it did not close into a loop', async () => {
+    const s = setup();
+    const corners: Point[] = [
+      [0, 0, 0],
+      [1000, 0, 0],
+      [1000, 500, 0],
+      [500, 500, 0],
+      [500, 1000, 0],
+      [0, 1000, 0],
+    ];
+    const drawn = await s.call('draw_lines', { points: corners, closed: true });
+    const face = drawn.created.faces[0]!;
+    await s.call('push_pull', { face: face.id, distance: face.normal[2] > 0 ? 1000 : -1000 });
+    // Up a side and on to the top, which has six sides.
+    const report = await s.call<Report>('loop_cut', { edge: edgeId(s, [0, 0, 0], [1000, 0, 0]) });
+    expect(report.changed).toBe(true);
+    expect(report.cuts.map((c) => c.closed)).toEqual([false]);
+  });
+
+  it('Point moved: clear of a rounded corner, and the reply gives the position', async () => {
+    const s = await cube();
+    await s.call('fillet', { edges: [edgeId(s, [0, 0, 1000], [1000, 0, 1000])], radius: 100 });
+    const bottom = edgeId(s, [0, 0, 0], [0, 1000, 0]);
+    const report = await s.call<Report>('loop_cut', { edge: bottom, point: [0, 50, 0] });
+    expect(report.cuts).toEqual([{ point: [0, 101, 0], closed: true }]);
+    expect(report.note).toContain('[0, 101, 0]');
+  });
+
+  it('Both forms, an edge that is not there, a point off the edge and refusals change nothing', async () => {
+    const s = await cube();
+    const edge = upright(s);
+    const before = state(s.model);
+    const label = s.history.undoLabel;
+    expect(await s.fail('loop_cut', { edge, point: [0, 0, 300], cuts: 2 })).toMatch(/either a point or a number/);
+    expect(await s.fail('loop_cut', { edge: 9999 })).toBe('There is no edge 9999 in the top level');
+    expect(await s.fail('loop_cut', { edge, point: [2, 0, 300] })).toBe(`The point is not within 1 mm of edge ${edge}`);
+    expect(await s.fail('loop_cut', { edge, point: [0, 0, 1002] })).toMatch(/within 1 mm/);
+    // What the tool refuses, with its reason.
+    expect(await s.fail('loop_cut', { edge, point: [0, 0, 0] })).toBe(LOOP_CUT_MESSAGES.zero);
+    expect(await s.fail('loop_cut', { edge, point: [0, 0, 1000] })).toBe(LOOP_CUT_MESSAGES.long);
+    expect(await s.fail('loop_cut', { edge, cuts: 0 })).toMatch(/at least 1/);
+    expect(await s.fail('loop_cut', { edge, cuts: 100 })).toMatch(/at most 99/);
+    expect(state(s.model)).toBe(before);
+    expect(s.history.undoLabel).toBe(label);
+
+    // An arc at the end of a rounded edge is no place to start from.
+    await s.call('fillet', { edges: [edgeId(s, [0, 0, 1000], [1000, 0, 1000])], radius: 100 });
+    const arc = [...s.model.root.edges.values()].find(
+      (e) => e.visible && [e.start, e.end].every((v) => v.position.x === 0 && v.position.z > 900) && e.length() < 30,
+    )!;
+    const rounded = state(s.model);
+    expect(await s.fail('loop_cut', { edge: arc.id })).toBe(LOOP_CUT_MESSAGES.corner);
+    expect(state(s.model)).toBe(rounded);
+  });
+
+  it('is labelled in plain words in the assistant pane', () => {
+    const f = (mm: number) => `${mm}`;
+    expect(describeCall('loop_cut', { edge: 5, point: [0, 0, 300] }, f)).toBe('Loop cut from edge 5');
+    expect(describeCall('loop_cut', { edge: 5, cuts: 3 }, f)).toBe('3 loop cuts from edge 5');
+  });
+});
+
 describe('the tool list', () => {
   it('Listing the tools: every tool, in a fixed order, with a description', () => {
     expect(AGENT_TOOLS.map((t) => t.name)).toEqual([
@@ -638,6 +760,7 @@ describe('the tool list', () => {
       'rotate',
       'scale',
       'fillet',
+      'loop_cut',
       'erase',
       'make_group',
       'make_component',
