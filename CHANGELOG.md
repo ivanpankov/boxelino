@@ -6,6 +6,8 @@ The version lives in `package.json` and is shown in Help → About. Newest first
 
 ## 2.1.0 - 2027-01-02
 
+Adds the Loop Cut tool and attachments for the assistant, and fixes several drawing problems.
+
 - **Loop Cut**, a new tool in the Modify group (key `U`). It cuts all the way round a solid in one
   step, from face to face across their opposite sides, also across rounded and beveled edges. Type a
   number before you click for that many even cuts, or click and place one cut with the pointer, with
