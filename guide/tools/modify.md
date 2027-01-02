@@ -171,6 +171,9 @@ on from face to face until the cut closes into a loop.
    from the nearer end shows beside the pointer. A triangle marks the middle of the edge, and the cut
    snaps to it; hold `Alt` to place it freely. Two clicks without moving cut in the middle.
 
+![A box with Loop Cut placing a cut: a loop runs round the box a quarter of the way along it, a label
+beside the pointer reads 0.500m, and a triangle marks the middle of the top front edge](../images/loop-cut.png)
+
 **Several cuts at once.** Before the first click, type a number and press `Enter`: `3` shows three
 loops evenly spaced, and the next click makes them. There is nothing to place, so there is no second
 click. `1` cuts in the middle, and `0` goes back to placing one cut by hand. The number is for that

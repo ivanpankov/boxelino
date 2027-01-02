@@ -372,6 +372,20 @@ const SCENES = [
     },
   },
   {
+    // A loop being placed on a box, off the middle, before the second click.
+    name: 'loop-cut',
+    async draw({ box, click, hover, key, expect, zoomExtents, picture }) {
+      await box(2, 1.5, 1);
+      await zoomExtents([0, 0, 0], [2000, 1500, 1000]);
+      await key('u');
+      await hover([1000, 0, 1000]);
+      await click([1000, 0, 1000]);
+      await hover([500, 0, 1000]);
+      await expect(`document.querySelector('.overlay-tooltip').textContent.startsWith('0.5')`, 'a distance of 0.5 m');
+      await picture('loop-cut', { viewOnly: true });
+    },
+  },
+  {
     // A room with walls, cut open from the front.
     name: 'section-plane',
     async draw({ click, hover, park, key, tool, enter, zoomExtents, counts, expect, picture }) {
