@@ -426,6 +426,23 @@ describe('loop cut: limits and several cuts', () => {
     expectSolid(model, 1e9);
   });
 
+  // The largest ring the tool offers on a finely divided solid. Drawing it takes most of a minute and
+  // starves the other tests, so it runs only on request: set LOOP_CUT_TIMING=1.
+  it.runIf(process.env.LOOP_CUT_TIMING)(
+    'makes 99 cuts around a 99-segment cylinder',
+    () => {
+      const model = new Model();
+      const e = cylinder(model, 99);
+      const edge = [...e.edges.values()].find((x) => x.soft && x.length() === 1000)!;
+      const plan = planned(e, edge, { cuts: 99 });
+      expect(plan.cuts.every((c) => c.closed && c.segments.length === 99)).toBe(true);
+      expect(applyLoopCut(e, plan).edges).toHaveLength(99 * 99);
+      expect(e.faces.size).toBe(2 + 99 * 100);
+      expectTwoFaces(e);
+    },
+    180_000,
+  );
+
   it('cuts again across the first cut, going round over its points', () => {
     const model = new Model();
     const e = box(model);
