@@ -42,6 +42,12 @@ export function parseSegments(text: string): number | null {
   return m ? Number(m[1]) : null;
 }
 
+/** `3`: a whole number with no sign or unit, which a tool may read as a count instead of a length. */
+export function parseCount(text: string): number | null {
+  const m = /^\s*(\d+)\s*$/.exec(text);
+  return m ? Number(m[1]) : null;
+}
+
 /** `5x` (five copies) or `/5` (five copies spread over the distance). */
 export function parseArray(text: string): { count: number; divide: boolean } | null {
   const times = /^\s*(\d+)\s*x\s*$/i.exec(text);

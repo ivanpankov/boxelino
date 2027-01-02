@@ -167,23 +167,36 @@ on from face to face until the cut closes into a loop.
    middle. Over a face it starts from the side of the face nearest to the pointer, which is how you
    cut round a cylinder.
 2. Click to choose it.
-3. Move along the edge and click again, or press, drag and release. The cut follows, and the
-   measurements box reads its **Distance** from the nearer end. It snaps to the middle; hold `Alt` to
-   place it freely. Two clicks without moving cut in the middle.
+3. Move along the edge and click again, or press, drag and release. The cut follows, and its distance
+   from the nearer end shows beside the pointer. A triangle marks the middle of the edge, and the cut
+   snaps to it; hold `Alt` to place it freely. Two clicks without moving cut in the middle.
+
+**Several cuts at once.** Before the first click, type a number and press `Enter`: `3` shows three
+loops evenly spaced, and the next click makes them. There is nothing to place, so there is no second
+click. `1` cuts in the middle, and `0` goes back to placing one cut by hand. The number is for that
+click only; `Esc` clears it. The measurements box is labeled **Cuts** while a number you type would
+be a number of cuts, and **Distance** while it would be a distance.
 
 The new edges are selected afterwards, ready for **Move** or **Scale**, and one undo takes the whole
 cut back. Erase them and the faces are whole again. A cut round a cylinder is a circle, and selects
 as one.
 
-**Typing.** Instead of the second click, or right after the cut to change it, type:
+**Typing a distance.** Instead of the second click, type:
 
 - a distance from the end of the edge nearer to the pointer, and `Enter`; a negative distance is
   measured from the other end;
 - `3x`, for three cuts evenly spaced, or `/4`, for four equal parts, up to 99 cuts. The number is for
-  that cut only.
+  that cut only. Typed before the first click, these set the number of cuts as a plain number does.
+
+**Changing the last cut.** Right after a cut, type to change it: a plain number is read as the cut
+was given, as a number of cuts or as a distance. A length with its unit, such as `30cm`, is always a
+distance, and `3x` or `/4` a number of cuts. Once you move the pointer on and another loop is shown,
+what you type is for the next cut.
 
 **Without the pointer:** select one edge, choose **Loop Cut** and type. The distance is from the lower
-end of the edge, or for a level edge from its end nearer the origin.
+end of the edge, or for a level edge from its end nearer the origin. While the pointer rests on the
+model and a loop is shown, a plain number is a number of cuts instead: move the pointer off the model,
+or give the distance with its unit.
 
 **Rounded edges.** A cut crosses a rounded or beveled edge through all its strips, straight across,
 and a face with rounded corners counts as four-sided when it has four straight sides. So a box can be

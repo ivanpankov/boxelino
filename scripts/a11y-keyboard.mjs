@@ -342,12 +342,22 @@ export async function keyboardChecks({ browser, check }) {
   );
   let loopCut = await readout();
   check(
-    'The key U makes Loop Cut the active tool, and the measurements box is labelled Distance (Loop Cut by keyboard)',
-    (await activeTool()) === 'Loop Cut' && loopCut.label === 'Distance',
+    'The key U makes Loop Cut the active tool, and the measurements box is labelled Cuts (Loop Cut by keyboard)',
+    (await activeTool()) === 'Loop Cut' && loopCut.label === 'Cuts',
     `${await activeTool()}; ${loopCut.label}`,
   );
+  await type('3');
+  await statusSays('make 3 cuts');
+  loopCut = await readout();
+  check(
+    'A number typed sets the number of cuts for the next click, and the status line says so (Loop Cut by keyboard)',
+    /make 3 cuts/.test(loopCut.status),
+    loopCut.status,
+  );
+  await press(browser, 'Escape');
   await press(browser, 'a', { ctrl: true });
-  await type('1');
+  // A fraction is a length, never a number of cuts.
+  await type('0.5');
   await statusSays('one edge');
   loopCut = await readout();
   check(
@@ -373,7 +383,8 @@ export async function keyboardChecks({ browser, check }) {
   await mouse(browser, side.x, side.y);
   await settle(browser);
   await press(browser, 'u');
-  await type('1000');
+  // With a fraction, so that it is a distance even with the pointer resting on the edge.
+  await type('1000.5');
   await statusSays('shorter than the edge');
   loopCut = await readout();
   check(
