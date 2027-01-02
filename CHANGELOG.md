@@ -4,7 +4,7 @@ Boxelino follows [Semantic Versioning](https://semver.org/): a major version for
 saved `.boxe` files or how people work, a minor version for new features, a patch version for fixes.
 The version lives in `package.json` and is shown in Help → About. Newest first.
 
-## 2.1.0 - Unreleased
+## 2.1.0 - 2027-01-02
 
 - **Loop Cut**, a new tool in the Modify group (key `U`). It cuts all the way round a solid in one
   step, from face to face across their opposite sides, also across rounded and beveled edges. Type a
