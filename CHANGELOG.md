@@ -10,7 +10,7 @@ The version lives in `package.json` and is shown in Help → About. Newest first
   step, from face to face across their opposite sides, also across rounded and beveled edges. Place
   the cut with the pointer or type a distance, `3x` for three even cuts or `/4` for four equal parts,
   and with one edge selected type it without the pointer. The guide's Modify tools page explains
-  where a cut stops.
+  where a cut stops. The assistant and Claude Code can cut loops too.
 - **Attach pictures and PDFs to an assistant message.** Show Claude a photo, a sketch, a floor plan
   or a screenshot. Press **Attach** beside **Send**, paste a picture into the message box, or drop
   files on the pane. They wait above the message box with their names and sizes, each with a button

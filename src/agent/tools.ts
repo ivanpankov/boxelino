@@ -1,3 +1,4 @@
+import { MAX_CUTS } from '../core/ops/loopCut';
 import type { ViewPreset } from '../render/CameraController';
 import {
   type ArrayOptions,
@@ -334,6 +335,24 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
         corner: i.corner as Vec3 | undefined,
         radius: i.radius as number,
         segments: i.segments as number | undefined,
+      }),
+  },
+  {
+    name: 'loop_cut',
+    description: `Cuts a loop around a solid or a surface from one edge, as the Loop Cut tool does: across each four-sided face to the opposite side, over rounded and bevelled edges, until the cut closes or reaches a face that does not have four sides. Give a point on the edge where the cut goes, or a number of evenly spaced cuts, not both; with neither, one cut is made in the middle. A point too near a corner is moved and the reply says where the cut was made. The reply says for each cut whether it closed into a loop. ${EDIT_REPORT}`,
+    input_schema: object(
+      {
+        edge: id('The edge to start from, which the cut crosses'),
+        point: vector('A point on that edge (mm), within 1 mm, where the cut goes'),
+        cuts: integer('How many evenly spaced cuts', 1, MAX_CUTS),
+      },
+      ['edge'],
+    ),
+    run: (api, i) =>
+      api.loopCut({
+        edge: i.edge as number,
+        point: i.point as Vec3 | undefined,
+        cuts: i.cuts as number | undefined,
       }),
   },
   {

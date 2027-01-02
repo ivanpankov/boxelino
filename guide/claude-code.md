@@ -36,6 +36,9 @@ eight), and tells you when a texture is not there: add it with **Get Textures…
 To round or bevel edges, ask for it, for example: "In Boxelino, round the four top edges of the
 tabletop by 15 mm, and chamfer the legs' vertical edges by 3 mm".
 
+Claude Code can also cut loops around solids, as [Loop Cut](./tools/modify.md#loop-cut) does, for
+example: "In Boxelino, divide the cabinet's front and sides with three even cuts".
+
 ## While it works
 
 - Each change Claude Code makes is one undo step, named "Claude Code: …".
