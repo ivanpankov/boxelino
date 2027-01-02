@@ -552,7 +552,8 @@ describe('Align: preview and feedback', () => {
 describe('Align in the app', () => {
   it('sits after Rotate, with no key of its own', () => {
     const tools = createTools();
-    expect(tools.modify.map((t) => t.id)).toEqual(['pushpull', 'move', 'rotate', 'align', 'scale', 'fillet']);
+    const modify = tools.modify.map((t) => t.id);
+    expect(modify).toEqual(['pushpull', 'move', 'rotate', 'align', 'scale', 'fillet', 'loopCut']);
     const keymap = new Keymap(commandsFor(Object.values(tools).flat()));
     // The shortcut editor and sheet list every command of the keymap.
     expect(keymap.commands.find((c) => c.id === 'tool:align')).toMatchObject({ label: 'Align', defaults: [] });

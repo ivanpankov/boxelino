@@ -26,6 +26,7 @@ current ones.
 | Rotate | `Q` |
 | Scale | `S` |
 | Fillet | `I` |
+| Loop Cut | `U` |
 | Offset | `F` |
 | Sweep | `W` |
 | Tape Measure | `T` |

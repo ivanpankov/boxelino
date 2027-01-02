@@ -48,6 +48,11 @@ export async function nameChecks({ browser, check, checkNames, axTree, menu, rel
     String(state('button', 'Fillet', 'pressed')) === 'false',
     `Fillet pressed=${state('button', 'Fillet', 'pressed')}`,
   );
+  check(
+    'The Loop Cut button is named for its tool and is not pressed until the tool is active (Icon button name)',
+    String(state('button', 'Loop Cut', 'pressed')) === 'false',
+    `Loop Cut pressed=${state('button', 'Loop Cut', 'pressed')}`,
+  );
   await menu(browser, 'Hidden Geometry');
   await settle(browser);
   tree = await nodes();

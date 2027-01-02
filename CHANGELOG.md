@@ -6,6 +6,11 @@ The version lives in `package.json` and is shown in Help → About. Newest first
 
 ## 2.1.0 - Unreleased
 
+- **Loop Cut**, a new tool in the Modify group (key `U`). It cuts all the way round a solid in one
+  step, from face to face across their opposite sides, also across rounded and beveled edges. Place
+  the cut with the pointer or type a distance, `3x` for three even cuts or `/4` for four equal parts,
+  and with one edge selected type it without the pointer. The guide's Modify tools page explains
+  where a cut stops.
 - **Attach pictures and PDFs to an assistant message.** Show Claude a photo, a sketch, a floor plan
   or a screenshot. Press **Attach** beside **Send**, paste a picture into the message box, or drop
   files on the pane. They wait above the message box with their names and sizes, each with a button

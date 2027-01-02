@@ -1,5 +1,5 @@
 ---
-description: "Push/Pull, Move, Rotate, Align, Scale and Fillet in Boxelino: turn faces into solids, copy, turn, resize and round edges."
+description: "Push/Pull, Move, Rotate, Align, Scale, Fillet and Loop Cut in Boxelino: make solids, copy, turn, resize, round edges and cut loops."
 ---
 
 # Modify tools
@@ -154,3 +154,47 @@ example a side that a line drawn across it split in two, is rounded as one.
 A corner of a solid, where three edges meet, is not a corner of a flat face: round its edges
 instead. Edges inside a group or component can be rounded once you open it, and a locked group
 cannot.
+
+## Loop Cut
+
+Key: `U`
+
+Cuts all the way round a solid in one step: for the line of a drawer, a band to push in, or a part to
+scale into a taper. From one edge it cuts each four-sided face across to the opposite side, and goes
+on from face to face until the cut closes into a loop.
+
+1. Move the pointer over an edge, or over a face. The loop that would be cut is shown, through the
+   middle. Over a face it starts from the side of the face nearest to the pointer, which is how you
+   cut round a cylinder.
+2. Click to choose it.
+3. Move along the edge and click again, or press, drag and release. The cut follows, and the
+   measurements box reads its **Distance** from the nearer end. It snaps to the middle; hold `Alt` to
+   place it freely. Two clicks without moving cut in the middle.
+
+The new edges are selected afterwards, ready for **Move** or **Scale**, and one undo takes the whole
+cut back. Erase them and the faces are whole again. A cut round a cylinder is a circle, and selects
+as one.
+
+**Typing.** Instead of the second click, or right after the cut to change it, type:
+
+- a distance from the end of the edge nearer to the pointer, and `Enter`; a negative distance is
+  measured from the other end;
+- `3x`, for three cuts evenly spaced, or `/4`, for four equal parts, up to 99 cuts. The number is for
+  that cut only.
+
+**Without the pointer:** select one edge, choose **Loop Cut** and type. The distance is from the lower
+end of the edge, or for a level edge from its end nearer the origin.
+
+**Rounded edges.** A cut crosses a rounded or beveled edge through all its strips, straight across,
+and a face with rounded corners counts as four-sided when it has four straight sides. So a box can be
+cut all round after its edges were rounded. To cut across a rounded edge, point at it or at the arc
+at its end. A cut stays clear of the rounded corner itself: a distance that would run into it is moved
+to the nearest one possible, and the status bar says where.
+
+**Where it stops.** As in other modelers, a cut ends at a face that does not have four sides, such as
+the top of an L-shaped solid or the round end of a cylinder, at a face with a hole, and at a side
+shared with more than one other face. Points along a straight side, such as one left by an earlier
+cut, do not count as corners.
+
+Loop Cut cuts what you are editing. [Open a group or component](../organising.md#editing-inside) to cut inside it;
+a cut in a component shows in every copy.
