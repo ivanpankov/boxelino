@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import type { Face } from '../core/Face';
-import { drawingBasis, type Basis, type PlaneDef } from '../core/geometry';
+import { drawingBasis, onPlane, type Basis, type PlaneDef } from '../core/geometry';
 import type { TouchToggle } from '../input/touchToggles';
 import type { ToolAction, ToolPointerEvent } from '../input/types';
 import type { InferenceContext } from '../render/InferenceEngine';
@@ -14,7 +14,8 @@ export const SHAPE_PICK_FILTER: PickFilter = { vertices: true, edges: true, face
 /**
  * Two clicks or one drag, on a shared drawing plane: the first click picks any point and, from it,
  * the plane (see `pickDrawingPlane`); the second is constrained to that plane. Esc abandons the
- * shape in progress. Subclasses supply the preview and the commit; Rectangle, Circle, Polygon and Arc extend
+ * shape in progress. A plane guessed from the view may turn to reach the second point (see
+ * `turnedPlane`). Subclasses supply the preview and the commit; Rectangle, Circle, Polygon and Arc extend
  * this.
  */
 export abstract class ShapeTool implements Tool {
@@ -69,7 +70,10 @@ export abstract class ShapeTool implements Tool {
   }
 
   onPointerMove(e: ToolPointerEvent): void {
-    if (this.start) this.current = e.inference?.point?.clone() ?? null;
+    if (this.start) {
+      this.current = e.inference?.point?.clone() ?? null;
+      this.orient(this.current);
+    }
     this.updatePreview(e);
   }
 
@@ -98,7 +102,24 @@ export abstract class ShapeTool implements Tool {
   /** Commits the shape (through `ctx.history.run`). `points` is `shapePoints(start, current, basis)`. */
   protected abstract commit(ctx: ToolContext, start: Vector3, current: Vector3, basis: Basis, points: Vector3[]): void;
 
+  /** Another plane to draw on when the second point is off the guessed one, or null to keep it. */
+  protected turnedPlane(_start: Vector3, _current: Vector3): PlaneDef | null {
+    return null;
+  }
+
   // ----------------------------------------------------------------- helpers
+
+  /**
+   * Sets the basis the shape is drawn in with the second point at `current`. Only a plane guessed
+   * from the view, for a first point on a corner or edge, can turn: a face or an arrow-key lock is
+   * a choice. The pointer is still inferred against the first plane.
+   */
+  private orient(current: Vector3 | null): void {
+    if (!this.start || !this.plane) return;
+    const guessed = this.startOnModel && !this.faceAtFirstClick && !this.axisLock;
+    const turned = guessed && current && !onPlane(current, this.plane) ? this.turnedPlane(this.start, current) : null;
+    this.basis = drawingBasis((turned ?? this.plane).n, this.start);
+  }
 
   private begin(p: Vector3, e: ToolPointerEvent): void {
     this.start = p.clone();
@@ -118,10 +139,12 @@ export abstract class ShapeTool implements Tool {
       onModel: this.startOnModel,
       forward: this.ctx.picker.localForward(),
     });
-    this.basis = this.start ? drawingBasis(this.plane.n, this.start) : null;
+    this.basis = null;
+    this.orient(this.current);
   }
 
   protected commitAt(p: Vector3): void {
+    this.orient(p);
     const ctx = this.ctx;
     const start = this.start;
     const basis = this.basis;

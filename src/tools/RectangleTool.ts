@@ -1,8 +1,9 @@
 import type { Vector3 } from 'three';
-import { type Basis, from2D, to2D } from '../core/geometry';
+import { type Basis, from2D, type PlaneDef, to2D } from '../core/geometry';
 import { addPolyline } from '../core/ops/addPolyline';
 import { parseLengthList } from '../units/parse';
 import { ShapeTool } from './ShapeTool';
+import { planeThroughCorners } from './drawingPlane';
 import { NO_SNAP_HINT } from './hints';
 import type { ToolContext } from './Tool';
 
@@ -27,6 +28,11 @@ export class RectangleTool extends ShapeTool {
       from2D(basis, { x: p1.x, y: p1.y }),
       from2D(basis, { x: p0.x, y: p1.y }),
     ];
+  }
+
+  /** The second point is a corner, so a guessed plane turns to hold it, as across an open box. */
+  protected override turnedPlane(start: Vector3, current: Vector3): PlaneDef | null {
+    return planeThroughCorners(start, current);
   }
 
   protected commit(ctx: ToolContext, _start: Vector3, _current: Vector3, _basis: Basis, points: Vector3[]): void {

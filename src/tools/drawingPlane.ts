@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import type { Face } from '../core/Face';
 import type { PlaneDef } from '../core/geometry';
+import { PLANE_EPS } from '../core/tolerance';
 import { HORIZONTAL_VIEW } from '../render/InferenceEngine';
 
 const AXES = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)] as const;
@@ -37,6 +38,14 @@ export function pickDrawingPlane(ctx: DrawingPlaneContext): PlaneDef {
   const level = !ctx.onModel && Math.abs(ctx.forward.z) >= HORIZONTAL_VIEW;
   const n = (level ? AXES[2] : mostFacing(ctx.forward)).clone();
   return { n, d: n.dot(origin) };
+}
+
+/** The axis plane that holds both corners of a rectangle, or null if none or more than one does. */
+export function planeThroughCorners(a: Vector3, b: Vector3): PlaneDef | null {
+  const shared = AXES.filter((axis) => Math.abs(axis.dot(a) - axis.dot(b)) < PLANE_EPS);
+  if (shared.length !== 1) return null;
+  const n = shared[0]!.clone();
+  return { n, d: n.dot(a) };
 }
 
 /** The axis closest to the viewing direction: red, then green, on a tie. */
