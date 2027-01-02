@@ -57,11 +57,11 @@ describe('texture library', () => {
     const slot = library.slotFor(m);
     expect(entry(library, slot)).toEqual([0, 500, 400, 0]);
     const table = library.uniforms.slotTable.value;
-    table.version = 0;
+    const unedited = table.version;
     m.texture = pattern('oak', 600, 700, true);
     expect(library.slotFor(m)).toBe(slot);
     expect(entry(library, slot)).toEqual([0, 600, 700, 1]);
-    expect(table.version).toBeGreaterThan(0);
+    expect(table.version).toBeGreaterThan(unedited);
     // The same values again change nothing, so the table is not sent to the GPU again.
     const version = table.version;
     library.slotFor(m);
