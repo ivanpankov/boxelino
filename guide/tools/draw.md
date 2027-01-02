@@ -13,6 +13,8 @@ on a corner or an edge, or look almost level, the plane may be upright.
 Key: `R`
 
 Click one corner, then the opposite one, or press, drag and release. The sides follow the axes.
+If you start on a corner or an edge and the opposite corner is not on the upright plane chosen for
+you, the rectangle turns to reach it, for example across the top of an open box.
 
 In the measurements box, type `4,3` for a width and a height. One value alone sets the width, and
 the pointer sets the height. A negative value goes the other way.

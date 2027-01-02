@@ -1,5 +1,6 @@
 import { Vector3 } from 'three';
 import { addEdge } from '../core/ops/addEdge';
+import { fillShape } from '../core/ops/fillShape';
 import { POINT_EPS } from '../core/tolerance';
 import type { ToolAction, ToolPointerEvent } from '../input/types';
 import type { InferenceContext } from '../render/InferenceEngine';
@@ -14,7 +15,7 @@ const ALL: PickFilter = { vertices: true, edges: true, faces: true };
 /**
  * Draws connected line segments. Click the start, then each next point; Esc or a click back on the
  * start ends the chain. Press–drag–release draws one segment. Closed coplanar loops become faces
- * automatically (see `addEdge`).
+ * automatically (see `addEdge`), also when the loop was drawn over existing edges (see `fillShape`).
  *
  * Without the mouse: arrow keys lock a direction, a typed length moves along it, and
  * `x,y,z` (absolute) or `[x,y,z]` (relative to the start) gives a point. Typing
@@ -32,7 +33,8 @@ export class LineTool implements Tool {
 
   private ctx: ToolContext | null = null;
   private start: Vector3 | null = null;
-  private chainStart: Vector3 | null = null;
+  /** The points of the chain so far, from its start. */
+  private chain: Vector3[] = [];
   /** The point the rubber band currently ends at, and the direction towards it. */
   private lastPoint: Vector3 | null = null;
   private lastDir: Vector3 | null = null;
@@ -163,7 +165,7 @@ export class LineTool implements Tool {
 
   private begin(p: Vector3): void {
     this.start = p.clone();
-    this.chainStart = p.clone();
+    this.chain = [p.clone()];
     this.lastPoint = null;
     this.lastDir = null;
     this.ctx?.inference.clearLocks();
@@ -175,15 +177,17 @@ export class LineTool implements Tool {
     const start = this.start;
     if (!ctx || !start || start.distanceTo(end) < POINT_EPS) return false;
 
+    const closed = this.chain.length > 0 && end.distanceTo(this.chain[0]!) < POINT_EPS;
     ctx.history.run('Line', (entities) => {
       addEdge(entities, start, end);
+      if (closed) fillShape(entities, this.chain);
     });
     ctx.inference.clearLocks();
     ctx.overlay.setRubberBand(null);
 
-    const closed = this.chainStart !== null && end.distanceTo(this.chainStart) < POINT_EPS;
     if (closed) this.endChain();
     else {
+      this.chain.push(end.clone());
       this.start = end.clone();
       this.lastPoint = null;
       this.lastDir = null;
@@ -211,7 +215,7 @@ export class LineTool implements Tool {
   /** Ends the current chain. Remembered points and the reference edge are kept. */
   private endChain(): void {
     this.start = null;
-    this.chainStart = null;
+    this.chain = [];
     this.lastPoint = null;
     this.lastDir = null;
     this.pressedStart = false;

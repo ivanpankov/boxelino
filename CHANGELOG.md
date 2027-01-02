@@ -29,6 +29,12 @@ The version lives in `package.json` and is shown in Help → About. Newest first
   there. A line that only reaches the edge still ends where it did.
 - The desktop app's update check uses a newer `semver` (7.8.6), which fixes a slow pattern in how it
   reads version ranges.
+- **Drawing a shape over existing edges gives it a face.** A rectangle, circle, polygon or closed
+  chain of lines drawn where all its edges already were, such as across the top of an open box, made
+  nothing before. It now makes the face, if nothing inside the shape has one.
+- **A rectangle from corner to opposite corner reaches the corner.** Started on a corner or an edge,
+  the Rectangle tool could choose an upright plane from the view and flatten a rectangle meant to go
+  across, such as the top of a box. The plane now turns to hold both corners.
 
 ## 2.0.0 - 2026-12-23
 

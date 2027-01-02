@@ -4,6 +4,7 @@ import type { Edge } from '../Edge';
 import type { Entities } from '../Entities';
 import type { Face } from '../Face';
 import { addEdge } from './addEdge';
+import { fillShape } from './fillShape';
 
 export interface AddPolylineOptions {
   closed: boolean;
@@ -19,6 +20,7 @@ export interface AddPolylineResult {
 
 /**
  * Draws a chain of straight segments: `addEdge` per segment, plus the closing segment when `closed`.
+ * A closed shape drawn over edges that were already there gets its face from `fillShape`.
  * When `curve` is given, every resulting segment — including pieces made where a segment crosses
  * existing geometry — is tagged with one new `Curve` record, so the whole polyline selects and erases
  * as one.
@@ -36,6 +38,7 @@ export function addPolyline(entities: Entities, points: Vector3[], options: AddP
     result.edges.push(...r.edges);
     result.faces.push(...r.faces);
   }
+  if (options.closed) result.faces.push(...fillShape(entities, points));
 
   if (options.curve) {
     const curve = entities.addCurve(

@@ -22,6 +22,9 @@ description: "How the Boxelino window works: edges and faces, snapping, the draw
 A model is made of **edges** (straight lines) and **faces** (flat surfaces).
 
 - A closed loop of edges that lie in one plane becomes a face.
+- If the edges of a loop are there but its face is not, as at the top of an open box, draw a shape
+  over them to get the face back: a rectangle from corner to corner, or the Line tool all the way
+  round.
 - A line drawn across a face splits it in two.
 - A shape drawn inside a face becomes its own face, leaving a hole in the one around it.
 - Erasing an edge also removes the faces that need it.
