@@ -72,7 +72,7 @@ src/
                      Annotation, Group (groups, instances, definitions, tags, Registry),
                      Material, Section, Scene, SpatialHash, geometry, tolerance, serialize
     ops/             addEdge, findFaces, regions, splitEdge, erase, cleanup, edgeFlags,
-                     addPolyline, pushPull, reverseFace, mergeCoplanar, refitPlane,
+                     addPolyline, fillShape, pushPull, reverseFace, mergeCoplanar, refitPlane,
                      transform, transformCurve, autoFold, copy, insertGeometry, offset,
                      fillet, filletMath, filletCorner, sweep, group, component, moveNode, paint, query, triangulate, section, smooth
   commands/          Command (DiffCommand, CompoundCommand, SnapshotCommand), History
